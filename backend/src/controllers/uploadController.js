@@ -1,0 +1,69 @@
+const { v4: uuidv4 } = require('uuid');
+const db             = require('../db');
+const storage        = require('../services/storageService');
+
+/**
+ * POST /upload-bloodwork
+ * Body: multipart/form-data { file, discord_id }
+ */
+async function uploadBloodwork(req, res) {
+  const { discord_id } = req.body;
+
+  if (!discord_id || typeof discord_id !== 'string' || !discord_id.trim()) {
+    return res.status(400).json({ error: 'discord_id is required' });
+  }
+
+  if (!req.file) {
+    return res.status(400).json({ error: 'A file is required' });
+  }
+
+  const sanitisedDiscordId = discord_id.trim();
+
+  // Validate file type & size
+  try {
+    storage.validateFile(req.file);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ error: err.message });
+  }
+
+  const submissionId = uuidv4();
+
+  // Upload to S3
+  let s3Key;
+  try {
+    s3Key = await storage.uploadFile(
+      submissionId,
+      req.file.originalname,
+      req.file.mimetype,
+      req.file.buffer
+    );
+  } catch (err) {
+    console.error('[uploadBloodwork] S3 error:', err);
+    return res.status(500).json({ error: 'File upload failed. Please try again.' });
+  }
+
+  // Persist to DB
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO bloodwork_submissions (id, discord_id, file_url, file_name)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, status, created_at`,
+      [submissionId, sanitisedDiscordId, s3Key, req.file.originalname]
+    );
+
+    const submission = rows[0];
+    return res.status(201).json({
+      submission_id: submission.id,
+      status:        submission.status,
+      created_at:    submission.created_at,
+      message:       'Your bloodwork has been submitted and is pending review.',
+    });
+  } catch (err) {
+    console.error('[uploadBloodwork] DB error:', err);
+    // Attempt S3 cleanup on DB failure
+    storage.deleteFile(s3Key).catch(() => {});
+    return res.status(500).json({ error: 'Failed to save submission. Please try again.' });
+  }
+}
+
+module.exports = { uploadBloodwork };
