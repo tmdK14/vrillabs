@@ -1,0 +1,14 @@
+# Environment
+.env
+
+# Generated output
+output/
+
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# TypeScript cache
+*.tsbuildinfo
