@@ -26,7 +26,10 @@ export default function CheckPage() {
     setLoading(true);
     try {
       const res  = await fetch(`${API}/submission-status/${encodeURIComponent(id)}`);
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); }
+      catch { throw new Error(`API unreachable — check backend URL`); }
       if (!res.ok) throw new Error(data.error || 'Not found');
       setSubmission(data);
     } catch (err) {

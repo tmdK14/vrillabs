@@ -58,7 +58,10 @@ export default function UploadPage() {
       body.append('file', file);
 
       const res  = await fetch(`${API}/upload-bloodwork`, { method: 'POST', body });
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try { data = JSON.parse(text); }
+      catch { throw new Error(`API unreachable — check backend URL (got: ${text.slice(0, 60)})`); }
 
       if (!res.ok) throw new Error(data.error || 'Upload failed');
       setResult(data);
