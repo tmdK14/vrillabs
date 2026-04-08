@@ -191,14 +191,14 @@ function Dashboard({ secret, onLogout }) {
 
       <div className="min-h-screen bg-bg text-text">
         {/* ── Top bar ─────────────────────────────────────────────────────── */}
-        <header className="sticky top-0 z-40 bg-bg border-b border-border px-6 py-3 flex items-center justify-between">
+        <header className="sticky top-0 z-40 bg-bg border-b border-border px-4 md:px-6 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <img src="/logo.png" alt="VRIL" className="w-7 h-7 object-contain" />
             <span className="font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase">VRIL</span>
-            <span className="text-border">│</span>
-            <span className="font-mono text-[9.5px] tracking-widest uppercase text-faint">Admin</span>
+            <span className="text-border hidden sm:inline">│</span>
+            <span className="font-mono text-[9.5px] tracking-widest uppercase text-faint hidden sm:inline">Admin</span>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2 md:gap-4">
             <button onClick={load} className="btn-ghost py-1.5 px-3 text-[9px]" disabled={loading}>
               {loading ? '…' : 'Refresh'}
             </button>
@@ -208,9 +208,9 @@ function Dashboard({ secret, onLogout }) {
           </div>
         </header>
 
-        <div className="max-w-6xl mx-auto px-6 py-10">
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-10">
           {/* Stats */}
-          <div className="grid grid-cols-4 gap-3 mb-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 md:mb-8">
             {['all', 'pending', 'approved', 'rejected'].map((s) => (
               <button
                 key={s}
@@ -248,70 +248,95 @@ function Dashboard({ secret, onLogout }) {
                 No submissions found.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border">
-                      {['Discord ID', 'File', 'Status', 'Submitted', 'Actions'].map((h) => (
-                        <th key={h} className="px-5 py-3 text-left section-label font-bold">
-                          {h}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.map((sub) => (
-                      <tr
-                        key={sub.id}
-                        className="border-b border-border last:border-0 hover:bg-surface/50 transition-colors"
-                      >
-                        <td className="px-5 py-3 font-mono text-xs text-muted">{sub.discord_id}</td>
-                        <td className="px-5 py-3">
-                          <button
-                            onClick={() => openFile(sub)}
-                            className="font-mono text-xs text-accent hover:underline truncate max-w-[160px] block"
-                            title={sub.file_name}
-                          >
-                            {sub.file_name}
-                          </button>
-                        </td>
-                        <td className="px-5 py-3">
-                          <span className={`badge badge-${sub.status}`}>
-                            {STATUS_LABELS[sub.status]}
-                          </span>
-                        </td>
-                        <td className="px-5 py-3 text-xs text-muted whitespace-nowrap">
-                          {fmt(sub.created_at)}
-                        </td>
-                        <td className="px-5 py-3">
-                          {sub.status === 'pending' ? (
-                            <div className="flex gap-2">
-                              <button
-                                onClick={() => action(sub.id, 'approve')}
-                                disabled={actionLoading === sub.id}
-                                className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors"
-                              >
-                                {actionLoading === sub.id ? '…' : 'Approve'}
-                              </button>
-                              <button
-                                onClick={() => action(sub.id, 'reject')}
-                                disabled={actionLoading === sub.id}
-                                className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors"
-                              >
-                                {actionLoading === sub.id ? '…' : 'Reject'}
-                              </button>
-                            </div>
-                          ) : (
-                            <span className="font-mono text-[9px] text-faint uppercase tracking-widest">
-                              {sub.reviewed_at ? fmt(sub.reviewed_at) : '—'}
-                            </span>
-                          )}
-                        </td>
+              <>
+                {/* ── Desktop table (md+) ─────────────────────────────────── */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border">
+                        {['Discord ID', 'File', 'Status', 'Submitted', 'Actions'].map((h) => (
+                          <th key={h} className="px-5 py-3 text-left section-label font-bold">
+                            {h}
+                          </th>
+                        ))}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {filtered.map((sub) => (
+                        <tr
+                          key={sub.id}
+                          className="border-b border-border last:border-0 hover:bg-surface/50 transition-colors"
+                        >
+                          <td className="px-5 py-3 font-mono text-xs text-muted">{sub.discord_id}</td>
+                          <td className="px-5 py-3">
+                            <button
+                              onClick={() => openFile(sub)}
+                              className="font-mono text-xs text-accent hover:underline truncate max-w-[160px] block"
+                              title={sub.file_name}
+                            >
+                              {sub.file_name}
+                            </button>
+                          </td>
+                          <td className="px-5 py-3">
+                            <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                          </td>
+                          <td className="px-5 py-3 text-xs text-muted whitespace-nowrap">{fmt(sub.created_at)}</td>
+                          <td className="px-5 py-3">
+                            {sub.status === 'pending' ? (
+                              <div className="flex gap-2">
+                                <button onClick={() => action(sub.id, 'approve')} disabled={actionLoading === sub.id}
+                                  className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
+                                  {actionLoading === sub.id ? '…' : 'Approve'}
+                                </button>
+                                <button onClick={() => action(sub.id, 'reject')} disabled={actionLoading === sub.id}
+                                  className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
+                                  {actionLoading === sub.id ? '…' : 'Reject'}
+                                </button>
+                              </div>
+                            ) : (
+                              <span className="font-mono text-[9px] text-faint uppercase tracking-widest">
+                                {sub.reviewed_at ? fmt(sub.reviewed_at) : '—'}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* ── Mobile cards (< md) ─────────────────────────────────── */}
+                <div className="md:hidden divide-y divide-border">
+                  {filtered.map((sub) => (
+                    <div key={sub.id} className="px-4 py-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                        <span className="font-mono text-[10px] text-faint">{fmt(sub.created_at)}</span>
+                      </div>
+                      <p className="font-mono text-xs text-muted truncate">{sub.discord_id}</p>
+                      <button
+                        onClick={() => openFile(sub)}
+                        className="font-mono text-xs text-accent hover:underline truncate block max-w-full text-left"
+                        title={sub.file_name}
+                      >
+                        {sub.file_name}
+                      </button>
+                      {sub.status === 'pending' && (
+                        <div className="flex gap-2 pt-1">
+                          <button onClick={() => action(sub.id, 'approve')} disabled={actionLoading === sub.id}
+                            className="flex-1 font-mono text-[9px] font-bold tracking-widest uppercase py-2 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
+                            {actionLoading === sub.id ? '…' : 'Approve'}
+                          </button>
+                          <button onClick={() => action(sub.id, 'reject')} disabled={actionLoading === sub.id}
+                            className="flex-1 font-mono text-[9px] font-bold tracking-widest uppercase py-2 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
+                            {actionLoading === sub.id ? '…' : 'Reject'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
           </div>
         </div>
