@@ -51,8 +51,16 @@ export default function Hero() {
         </p>
 
         {/* Primary headline */}
-        <h1 className="anim-fade-up-2 leading-[0.88] tracking-[0.04em] text-white mb-8"
-            style={{ fontFamily: 'var(--f--sans)', fontSize: 'clamp(4.5rem, 12vw, 9rem)' }}>
+        <h1 className="anim-fade-up-2"
+            style={{
+              fontFamily:    'var(--f--sans)',
+              fontSize:      '80px',
+              fontWeight:    900,
+              letterSpacing: '-0.04em',
+              lineHeight:    0.95,
+              color:         'var(--c--text)',
+              marginBottom:  '20px',
+            }}>
           VRIL<br />
           <span className="text-white/80">Labs</span>
         </h1>

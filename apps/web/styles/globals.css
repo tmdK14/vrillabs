@@ -9,6 +9,8 @@
   --f--sans:    'Bebas Neue', Impact, sans-serif;
   --f--body:    'Inter', system-ui, -apple-system, sans-serif;
   --f--mono:    'Space Mono', 'Courier New', monospace;
+
+  --c--text:    #ffffff;
 }
 
 /* ── Base reset ─────────────────────────────────────────────────────────────── */
