@@ -8,7 +8,7 @@ const NAV_LINKS = [
   { label: 'CONTACT', href: 'https://discord.gg/SYcbTDRf',          external: true  },
 ];
 
-/* Shared class strings — font inherits var(--f--sans) from page wrapper */
+/* Shared class strings — font inherits var(--f-sans) from page wrapper */
 const linkCls  = 'text-[17px] tracking-[0.18em] uppercase text-white/55 hover:text-white transition-colors duration-200 no-underline';
 const mLinkCls = 'text-[20px] tracking-[0.18em] uppercase text-white/60 hover:text-white transition-colors duration-200 no-underline';
 
@@ -31,7 +31,7 @@ export default function Navbar() {
         <Link
           href="/"
           className="leading-none tracking-[0.06em] uppercase text-white hover:opacity-70 transition-opacity duration-200 no-underline select-none"
-          style={{ fontFamily: 'var(--f--sans)', fontSize: '1.9rem' }}
+          style={{ fontFamily: 'var(--f-sans)', fontSize: '1.9rem' }}
           aria-label="VRIL Labs — Home"
         >
           VRIL

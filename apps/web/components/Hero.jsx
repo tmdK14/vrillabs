@@ -44,7 +44,7 @@ export default function Hero() {
         <h1
           className="anim-fade-up-2"
           style={{
-            fontFamily:    'var(--f--sans)',
+            fontFamily:    'var(--f-sans)',
             fontSize:      '80px',
             fontWeight:    900,
             letterSpacing: '-0.04em',

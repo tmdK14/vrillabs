@@ -6,7 +6,7 @@
 
 /* ── Design tokens ───────────────────────────────────────────────────────────── */
 :root {
-  --f--sans:    'Bebas Neue', Impact, sans-serif;
+  --f-sans:    'Bebas Neue', Impact, sans-serif;
   --f--body:    'Inter', system-ui, -apple-system, sans-serif;
   --f--mono:    'Space Mono', 'Courier New', monospace;
 
@@ -131,6 +131,6 @@ body {
            no-underline
            transition-all duration-300
            hover:border-white hover:bg-white/[0.06];
-    font-family: var(--f--sans);
+    font-family: var(--f-sans);
   }
 }
