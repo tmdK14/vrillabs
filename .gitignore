@@ -19,3 +19,6 @@ dist/
 
 # TypeScript cache
 *.tsbuildinfo
+
+# Next.js build cache (any location)
+.next/
