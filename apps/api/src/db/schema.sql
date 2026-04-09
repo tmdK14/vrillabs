@@ -21,3 +21,17 @@ CREATE TABLE IF NOT EXISTS bloodwork_submissions (
 CREATE INDEX IF NOT EXISTS idx_submissions_status      ON bloodwork_submissions (status);
 CREATE INDEX IF NOT EXISTS idx_submissions_discord_id  ON bloodwork_submissions (discord_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_created_at  ON bloodwork_submissions (created_at DESC);
+
+-- ── Audit log ─────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS audit_logs (
+  id         BIGSERIAL   PRIMARY KEY,
+  action     TEXT        NOT NULL,
+  actor      TEXT,
+  details    JSONB       NOT NULL DEFAULT '{}',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_logs_action     ON audit_logs (action);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_actor      ON audit_logs (actor);
+CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
