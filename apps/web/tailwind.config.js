@@ -16,8 +16,9 @@ module.exports = {
         'tag-bg':    '#16161f',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-        mono: ['Space Mono', 'Courier New', 'monospace'],
+        sans:    ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+        mono:    ['Space Mono', 'Courier New', 'monospace'],
+        display: ['Bebas Neue', 'Impact', 'sans-serif'],
       },
       borderRadius: {
         sm: '4px',

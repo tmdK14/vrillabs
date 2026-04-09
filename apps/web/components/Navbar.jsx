@@ -42,7 +42,7 @@ export default function Navbar() {
         {/* ── Logo ─────────────────────────────────────────────────────── */}
         <Link
           href="/"
-          className="font-mono text-xl font-bold tracking-[0.22em] uppercase text-white
+          className="font-display text-[1.9rem] leading-none tracking-[0.06em] uppercase text-white
                      hover:opacity-70 transition-opacity duration-200 no-underline select-none"
           aria-label="VRIL Labs — Home"
         >
