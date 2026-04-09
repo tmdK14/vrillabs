@@ -17,7 +17,7 @@ export default function Hero() {
       {/* ── Background video ───────────────────────────────────────────── */}
       <video
         className="absolute inset-0 w-full h-full object-cover"
-        src="/video/bg.mp4"   // ← place your video at public/video/bg.mp4
+        src="/bg.mp4"
         autoPlay
         muted
         loop
