@@ -198,6 +198,37 @@ export default function UploadPage() {
           {loading ? 'Uploading…' : 'Submit Bloodwork'}
         </button>
       </form>
+
+      {/* ── Data privacy ──────────────────────────────────────────────────── */}
+      <PrivacyNote />
     </Layout>
+  );
+}
+
+function PrivacyNote() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-10 border-t border-border pt-6">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 font-mono text-[9px] tracking-widest uppercase text-faint hover:text-muted transition-colors duration-150"
+      >
+        <span
+          className="inline-block border border-faint/40 rounded-sm w-3 h-3 flex items-center justify-center text-[8px] leading-none flex-shrink-0"
+          aria-hidden
+        >
+          {open ? '−' : '+'}
+        </span>
+        Data Privacy
+      </button>
+      {open && (
+        <p className="mt-3 text-[11px] text-faint leading-relaxed max-w-md">
+          Once the samples are uploaded, we have very little insight into who owns which blood
+          sample and generally treat the submitted samples as unassigned. Discord is used to
+          distribute the earned rewards to the correct anonymous uploaders. We value data privacy
+          and security.
+        </p>
+      )}
+    </div>
   );
 }
