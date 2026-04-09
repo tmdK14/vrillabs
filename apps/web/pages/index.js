@@ -35,8 +35,9 @@ export default function LandingPage() {
         <meta name="twitter:description" content="Autonomous research. Real-world validation." />
       </Head>
 
-      {/* Full-bleed black shell — Navbar + Hero live inside */}
-      <div className="relative w-full min-h-screen bg-black overflow-hidden">
+      {/* Full-bleed black shell — var(--f--sans) cascades to all children */}
+      <div className="relative w-full min-h-screen bg-black overflow-hidden"
+           style={{ fontFamily: 'var(--f--sans)' }}>
         <Navbar />
         <Hero />
       </div>

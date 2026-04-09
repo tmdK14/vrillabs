@@ -1,12 +1,5 @@
 import Link from 'next/link';
 
-/**
- * Hero — fullscreen video background with animated content overlay.
- *
- * VIDEO SETUP:
- *   Place your background video at:  public/video/bg.mp4
- *   Recommended: H.264, 1920×1080, ≤ 10 MB, no audio track.
- */
 export default function Hero() {
   return (
     <section
@@ -26,16 +19,13 @@ export default function Hero() {
         tabIndex={-1}
       />
 
-      {/* ── Layered overlays for depth & readability ───────────────────── */}
-      {/* Main dark veil */}
+      {/* ── Overlays ───────────────────────────────────────────────────── */}
       <div className="absolute inset-0 bg-black/50" aria-hidden="true" />
-      {/* Left-side gradient (pulls focus toward content) */}
       <div
         className="absolute inset-0"
         style={{ background: 'linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.35) 55%, rgba(0,0,0,0.10) 100%)' }}
         aria-hidden="true"
       />
-      {/* Bottom vignette */}
       <div
         className="absolute bottom-0 inset-x-0 h-40"
         style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.65) 0%, rgba(0,0,0,0) 100%)' }}
@@ -45,45 +35,44 @@ export default function Hero() {
       {/* ── Content ────────────────────────────────────────────────────── */}
       <div className="relative z-10 flex flex-col justify-center h-full px-8 md:px-16 lg:px-24 max-w-5xl">
 
-        {/* Eyebrow label */}
-        <p className="anim-fade-up-1 font-mono text-[9.5px] font-bold tracking-[0.35em] uppercase text-white/40 mb-7">
+        {/* Eyebrow */}
+        <p className="anim-fade-up-1 text-[13px] tracking-[0.35em] uppercase text-white/40 mb-6">
           Autonomous Research · Real-World Validation
         </p>
 
-        {/* Primary headline */}
-        <h1 className="anim-fade-up-2"
-            style={{
-              fontFamily:    'var(--f--sans)',
-              fontSize:      '80px',
-              fontWeight:    900,
-              letterSpacing: '-0.04em',
-              lineHeight:    0.95,
-              color:         'var(--c--text)',
-              marginBottom:  '20px',
-            }}>
-          VRIL<br />
-          <span className="text-white/80">Labs</span>
+        {/* Headline — two display:block spans instead of <br> to avoid ghost line-height gap */}
+        <h1
+          className="anim-fade-up-2"
+          style={{
+            fontFamily:    'var(--f--sans)',
+            fontSize:      '80px',
+            fontWeight:    900,
+            letterSpacing: '-0.04em',
+            lineHeight:    0.95,
+            color:         'var(--c--text)',
+            marginBottom:  '20px',
+          }}
+        >
+          <span style={{ display: 'block' }}>VRIL</span>
+          <span style={{ display: 'block', color: 'rgba(255,255,255,0.75)' }}>LABS</span>
         </h1>
 
         {/* Subheadline */}
-        <p className="anim-fade-up-3 text-base md:text-lg text-white/60 mb-3 max-w-md leading-relaxed font-light tracking-wide">
+        <p className="anim-fade-up-3 text-[17px] text-white/60 mb-2 max-w-md tracking-[0.06em]">
           Autonomous research. Real-world validation.
         </p>
 
-        {/* Descriptor line */}
-        <p className="anim-fade-up-3 font-mono text-[11px] tracking-[0.18em] uppercase text-white/30 mb-12">
+        {/* Descriptor */}
+        <p className="anim-fade-up-3 text-[13px] tracking-[0.2em] uppercase text-white/30 mb-10">
           AI-powered scientific auditing and experimentation
         </p>
 
-        {/* CTA button */}
+        {/* CTA */}
         <div className="anim-fade-up-4">
-          <Link
-            href="/upload"
-            className="hero-cta-btn"
-          >
+          <Link href="/upload" className="hero-cta-btn">
             Enter Lab
             <svg
-              className="w-3.5 h-3.5 ml-3 flex-shrink-0 transition-transform duration-300 group-hover:translate-x-1"
+              className="w-3.5 h-3.5 ml-3 flex-shrink-0"
               fill="none"
               stroke="currentColor"
               strokeWidth={2}
@@ -96,9 +85,9 @@ export default function Hero() {
         </div>
       </div>
 
-      {/* ── Subtle corner accent ───────────────────────────────────────── */}
+      {/* Corner accent */}
       <div
-        className="absolute bottom-8 right-8 md:right-12 font-mono text-[8px] tracking-[0.25em] uppercase text-white/15 select-none"
+        className="absolute bottom-8 right-8 md:right-12 text-[11px] tracking-[0.25em] uppercase text-white/15 select-none"
         aria-hidden="true"
       >
         VRIL LABS © {new Date().getFullYear()}

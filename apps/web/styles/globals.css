@@ -124,12 +124,13 @@ body {
   /* ── Landing page: hero CTA button ─────────────────────────────────────── */
   .hero-cta-btn {
     @apply inline-flex items-center
-           font-mono text-[10.5px] font-bold tracking-[0.25em] uppercase
+           text-[17px] tracking-[0.25em] uppercase
            text-white
            border border-white/35
-           px-8 py-4
+           px-8 py-3
            no-underline
            transition-all duration-300
            hover:border-white hover:bg-white/[0.06];
+    font-family: var(--f--sans);
   }
 }
