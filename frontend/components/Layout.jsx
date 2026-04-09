@@ -71,7 +71,8 @@ export default function Layout({ title = 'VRIL', children }) {
       <Head>
         <title>{title} — VRIL</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon" href="/favicon.ico" />
+        <link rel="icon" type="image/png" href="/logo.png" />
+        <link rel="apple-touch-icon" href="/logo.png" />
       </Head>
 
       <div className="flex min-h-screen">

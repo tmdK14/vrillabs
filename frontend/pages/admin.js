@@ -50,7 +50,7 @@ export default function AdminPage() {
 function LoginScreen({ auth }) {
   return (
     <>
-      <Head><title>Admin — VRIL</title></Head>
+      <Head><title>Admin — VRIL</title><link rel="icon" type="image/png" href="/logo.png" /></Head>
       <div className="min-h-screen bg-bg flex items-center justify-center px-4">
         <div className="w-full max-w-sm">
           <div className="mb-8">
@@ -187,7 +187,7 @@ function Dashboard({ secret, onLogout }) {
 
   return (
     <>
-      <Head><title>Admin Dashboard — VRIL</title></Head>
+      <Head><title>Admin Dashboard — VRIL</title><link rel="icon" type="image/png" href="/logo.png" /><link rel="apple-touch-icon" href="/logo.png" /></Head>
 
       <div className="min-h-screen bg-bg text-text">
         {/* ── Top bar ─────────────────────────────────────────────────────── */}
