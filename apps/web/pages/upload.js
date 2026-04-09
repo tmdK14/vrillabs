@@ -1,24 +1,29 @@
 import { useState, useRef } from 'react';
-import Layout from '../components/Layout';
+import Head from 'next/head';
+import Link from 'next/link';
+import Navbar from '../components/Navbar';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
+const API      = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png';
 const MAX_MB   = 10;
 
+/* ── Shared style tokens (match landing page) ─────────────────────────────── */
+const label  = 'block text-[11px] tracking-[0.22em] uppercase text-white/40 mb-2';
+const hint   = 'text-[11px] text-white/25 mt-1.5 tracking-wide';
+
 export default function UploadPage() {
-  const [discordId, setDiscordId]   = useState('');
-  const [file, setFile]             = useState(null);
-  const [dragOver, setDragOver]     = useState(false);
-  const [loading, setLoading]       = useState(false);
-  const [result, setResult]         = useState(null); // { submission_id, status, message }
-  const [error, setError]           = useState(null);
-  const fileInputRef                = useRef(null);
+  const [discordId, setDiscordId] = useState('');
+  const [file, setFile]           = useState(null);
+  const [dragOver, setDragOver]   = useState(false);
+  const [loading, setLoading]     = useState(false);
+  const [result, setResult]       = useState(null);
+  const [error, setError]         = useState(null);
+  const fileInputRef              = useRef(null);
 
   function handleFile(f) {
     if (!f) return;
-    const allowedTypes = ['application/pdf', 'image/jpeg', 'image/png'];
-    if (!allowedTypes.includes(f.type)) {
+    const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
+    if (!allowed.includes(f.type)) {
       setError('Invalid file type. Please upload a PDF, JPG, or PNG.');
       return;
     }
@@ -33,8 +38,7 @@ export default function UploadPage() {
   function onDrop(e) {
     e.preventDefault();
     setDragOver(false);
-    const f = e.dataTransfer.files?.[0];
-    handleFile(f);
+    handleFile(e.dataTransfer.files?.[0]);
   }
 
   async function handleSubmit(e) {
@@ -42,14 +46,8 @@ export default function UploadPage() {
     setError(null);
     setResult(null);
 
-    if (!discordId.trim()) {
-      setError('Discord ID is required.');
-      return;
-    }
-    if (!file) {
-      setError('Please select a file to upload.');
-      return;
-    }
+    if (!discordId.trim()) { setError('Discord ID is required.'); return; }
+    if (!file)              { setError('Please select a file to upload.'); return; }
 
     setLoading(true);
     try {
@@ -61,7 +59,7 @@ export default function UploadPage() {
       const text = await res.text();
       let data;
       try { data = JSON.parse(text); }
-      catch { throw new Error(`API unreachable — check backend URL (got: ${text.slice(0, 60)})`); }
+      catch { throw new Error(`API unreachable (got: ${text.slice(0, 60)})`); }
 
       if (!res.ok) throw new Error(data.error || 'Upload failed');
       setResult(data);
@@ -75,154 +73,205 @@ export default function UploadPage() {
   }
 
   return (
-    <Layout title="Submit Bloodwork">
-      {/* ── Hero ──────────────────────────────────────────────────────────── */}
-      <div className="mb-10">
-        <p className="section-label mb-3">Bloodwork Portal</p>
-        <h1 className="font-mono text-2xl font-bold tracking-tight text-text mb-3">
-          Submit Your Bloodwork
-        </h1>
-        <p className="text-muted text-sm max-w-lg">
-          Upload your bloodwork results to gain access to the VRIL community tier.
-          Your file will be reviewed by an admin and your Discord role will be assigned
-          upon approval.
-        </p>
-      </div>
+    <>
+      <Head>
+        <title>Submit Bloodwork — VRIL Labs</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" type="image/png" href="/logo.png" />
+      </Head>
 
-      {/* ── Disclaimer ────────────────────────────────────────────────────── */}
-      <div className="card px-4 py-3 mb-8 border-l-2 border-l-accent">
-        <p className="font-mono text-[10px] font-bold tracking-widest uppercase text-faint mb-1">
-          Disclaimer
-        </p>
-        <p className="text-xs text-muted leading-relaxed">
-          This platform does not provide medical advice.
-          Upload at your own discretion.
-        </p>
-      </div>
+      <div
+        className="min-h-screen bg-black text-white"
+        style={{ fontFamily: 'var(--f-sans)' }}
+      >
+        <Navbar />
 
-      {/* ── Success state ─────────────────────────────────────────────────── */}
-      {result && (
-        <div className="card px-5 py-5 mb-8 border-green-900/40">
-          <p className="section-label text-green-400 mb-2">Submission Received</p>
-          <p className="text-sm text-text mb-3">{result.message}</p>
-          <div className="bg-tag-bg border border-border rounded-sm px-3 py-2 font-mono text-xs text-muted break-all">
-            <span className="text-faint">ID  </span>{result.submission_id}
+        {/* ── Page content ────────────────────────────────────────────────── */}
+        <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-lg">
+
+          {/* ── Header ────────────────────────────────────────────────────── */}
+          <div className="anim-fade-up-1 mb-12">
+            <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">
+              Bloodwork Portal
+            </p>
+            <h1 className="text-4xl font-bold tracking-tight text-white mb-4 leading-tight">
+              Submit Your<br />Bloodwork
+            </h1>
+            <p className="text-[14px] text-white/45 leading-relaxed max-w-sm">
+              Upload your results to gain access to the VRIL community tier.
+              An admin will review your file and assign your Discord role upon approval.
+            </p>
           </div>
-          <p className="text-xs text-faint mt-3">
-            Save this ID to check your submission status.
-          </p>
-        </div>
-      )}
 
-      {/* ── Form ──────────────────────────────────────────────────────────── */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Discord ID */}
-        <div>
-          <label className="section-label block mb-2" htmlFor="discord-id">
-            Discord User ID
-          </label>
-          <input
-            id="discord-id"
-            type="text"
-            className="input-field"
-            placeholder="e.g. 123456789012345678"
-            value={discordId}
-            onChange={(e) => setDiscordId(e.target.value)}
-            disabled={loading}
-            autoComplete="off"
-          />
-          <p className="text-[11px] text-faint mt-1.5">
-            Enable Developer Mode in Discord › copy your User ID (not username).
-          </p>
-        </div>
+          {/* ── Disclaimer ────────────────────────────────────────────────── */}
+          <div className="anim-fade-up-2 border-l border-white/20 pl-4 mb-10">
+            <p className="text-[10px] tracking-[0.25em] uppercase text-white/25 mb-1">
+              Disclaimer
+            </p>
+            <p className="text-[13px] text-white/40 leading-relaxed">
+              This platform does not provide medical advice. Upload at your own discretion.
+            </p>
+          </div>
 
-        {/* File drop zone */}
-        <div>
-          <label className="section-label block mb-2">Bloodwork File</label>
-          <div
-            className={[
-              'border border-dashed rounded-sm px-6 py-10 text-center cursor-pointer transition-colors duration-150',
-              dragOver
-                ? 'border-accent bg-glow'
-                : file
-                  ? 'border-accent/50 bg-surface'
-                  : 'border-border bg-surface hover:border-accent/50',
-            ].join(' ')}
-            onClick={() => fileInputRef.current?.click()}
-            onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => e.key === 'Enter' && fileInputRef.current?.click()}
-          >
-            {file ? (
-              <div>
-                <p className="font-mono text-xs font-bold text-accent mb-1">{file.name}</p>
-                <p className="text-[11px] text-faint">{(file.size / 1024 / 1024).toFixed(2)} MB</p>
-                <button
-                  type="button"
-                  className="mt-3 text-[11px] text-faint hover:text-text underline"
-                  onClick={(e) => { e.stopPropagation(); setFile(null); }}
-                >
-                  Remove
-                </button>
+          {/* ── Success ───────────────────────────────────────────────────── */}
+          {result && (
+            <div className="anim-fade-up-1 border border-white/10 bg-white/[0.03] px-5 py-5 mb-10">
+              <p className="text-[10px] tracking-[0.25em] uppercase text-green-400/80 mb-3">
+                Submission Received
+              </p>
+              <p className="text-[14px] text-white/70 mb-4">{result.message}</p>
+              <div className="bg-white/[0.04] border border-white/10 px-3 py-2 font-mono text-xs text-white/40 break-all">
+                <span className="text-white/20">ID  </span>{result.submission_id}
               </div>
-            ) : (
-              <div>
-                <div className="text-faint text-2xl mb-3">↑</div>
-                <p className="font-mono text-xs text-muted mb-1">
-                  Drop file here or click to browse
-                </p>
-                <p className="text-[11px] text-faint">PDF, JPG, PNG · max {MAX_MB} MB</p>
+              <p className="text-[11px] text-white/25 mt-3">
+                Save this ID to check your submission status.{' '}
+                <Link href="/check" className="text-white/40 underline hover:text-white/70 transition-colors">
+                  Check status →
+                </Link>
+              </p>
+            </div>
+          )}
+
+          {/* ── Form ──────────────────────────────────────────────────────── */}
+          <form onSubmit={handleSubmit} className="anim-fade-up-3 space-y-7">
+
+            {/* Discord ID */}
+            <div>
+              <label className={label} htmlFor="discord-id">
+                Discord User ID
+              </label>
+              <input
+                id="discord-id"
+                type="text"
+                placeholder="e.g. 123456789012345678"
+                value={discordId}
+                onChange={(e) => setDiscordId(e.target.value)}
+                disabled={loading}
+                autoComplete="off"
+                className="w-full bg-transparent border border-white/15 text-white placeholder-white/20
+                           px-4 py-3 text-[14px] outline-none tracking-wide
+                           transition-colors duration-200
+                           focus:border-white/50
+                           disabled:opacity-40"
+              />
+              <p className={hint}>
+                Enable Developer Mode in Discord › copy your User ID (not username).
+              </p>
+            </div>
+
+            {/* Drop zone */}
+            <div>
+              <label className={label}>Bloodwork File</label>
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={onDrop}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => e.key === 'Enter' && fileInputRef.current?.click()}
+                className={[
+                  'border border-dashed px-6 py-12 text-center cursor-pointer transition-all duration-200',
+                  dragOver
+                    ? 'border-white/50 bg-white/[0.04]'
+                    : file
+                      ? 'border-white/30 bg-white/[0.03]'
+                      : 'border-white/15 hover:border-white/30',
+                ].join(' ')}
+              >
+                {file ? (
+                  <div>
+                    <p className="text-[13px] font-semibold text-white/80 mb-1 tracking-wide">
+                      {file.name}
+                    </p>
+                    <p className="text-[11px] text-white/30">
+                      {(file.size / 1024 / 1024).toFixed(2)} MB
+                    </p>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setFile(null); }}
+                      className="mt-3 text-[11px] text-white/30 hover:text-white/60 underline transition-colors"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ) : (
+                  <div>
+                    <div className="text-white/20 text-xl mb-3">↑</div>
+                    <p className="text-[13px] text-white/40 mb-1 tracking-wide">
+                      Drop file here or click to browse
+                    </p>
+                    <p className="text-[11px] text-white/20">
+                      PDF, JPG, PNG · max {MAX_MB} MB
+                    </p>
+                  </div>
+                )}
               </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept={ACCEPTED}
+                className="absolute opacity-0 w-0 h-0 pointer-events-none"
+                onChange={(e) => handleFile(e.target.files?.[0])}
+              />
+            </div>
+
+            {/* Error */}
+            {error && (
+              <p className="text-[12px] text-red-400/80 border border-red-500/20 bg-red-500/[0.04] px-4 py-3 tracking-wide">
+                {error}
+              </p>
             )}
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={ACCEPTED}
-            className="absolute opacity-0 w-0 h-0 pointer-events-none"
-            onChange={(e) => handleFile(e.target.files?.[0])}
-          />
-        </div>
 
-        {/* Error */}
-        {error && (
-          <p className="font-mono text-xs text-red-400 bg-[#1a0a0a] border border-red-900/40 rounded-sm px-3 py-2">
-            {error}
-          </p>
-        )}
+            {/* Submit */}
+            <button
+              type="submit"
+              disabled={loading}
+              className="inline-flex items-center gap-3
+                         text-[13px] tracking-[0.22em] uppercase text-white
+                         border border-white/35 px-8 py-3.5
+                         transition-all duration-300
+                         hover:border-white hover:bg-white/[0.06]
+                         disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <>
+                  <span className="w-3.5 h-3.5 border border-white/40 border-t-white/80 rounded-full animate-spin" />
+                  Uploading…
+                </>
+              ) : (
+                <>
+                  Submit Bloodwork
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                  </svg>
+                </>
+              )}
+            </button>
+          </form>
 
-        <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? 'Uploading…' : 'Submit Bloodwork'}
-        </button>
-      </form>
-
-      {/* ── Data privacy ──────────────────────────────────────────────────── */}
-      <PrivacyNote />
-    </Layout>
+          {/* ── Privacy note ──────────────────────────────────────────────── */}
+          <PrivacyNote />
+        </main>
+      </div>
+    </>
   );
 }
 
 function PrivacyNote() {
   const [open, setOpen] = useState(false);
   return (
-    <div className="mt-10 border-t border-border pt-6">
+    <div className="mt-12 pt-8 border-t border-white/10">
       <button
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 font-mono text-[9px] tracking-widest uppercase text-faint hover:text-muted transition-colors duration-150"
+        className="flex items-center gap-2 text-[10px] tracking-[0.25em] uppercase text-white/25
+                   hover:text-white/45 transition-colors duration-200"
       >
-        <span
-          className="inline-block border border-faint/40 rounded-sm w-3 h-3 flex items-center justify-center text-[8px] leading-none flex-shrink-0"
-          aria-hidden
-        >
-          {open ? '−' : '+'}
-        </span>
+        <span className="text-[10px]">{open ? '−' : '+'}</span>
         Data Privacy
       </button>
       {open && (
-        <p className="mt-3 text-[11px] text-faint leading-relaxed max-w-md">
+        <p className="mt-4 text-[12px] text-white/30 leading-relaxed max-w-sm">
           Once the samples are uploaded, we have very little insight into who owns which blood
           sample and generally treat the submitted samples as unassigned. Discord is used to
           distribute the earned rewards to the correct uploaders. We value data privacy and
