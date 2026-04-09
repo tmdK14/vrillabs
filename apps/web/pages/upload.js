@@ -223,6 +223,18 @@ export default function UploadPage() {
               </p>
             )}
 
+            {/* Optional: personalized peptide stack */}
+            <label className="flex items-start gap-3 cursor-pointer group">
+              <input
+                type="checkbox"
+                className="mt-0.5 w-3.5 h-3.5 flex-shrink-0 accent-white cursor-pointer"
+              />
+              <span className="text-[11px] tracking-[0.12em] text-white/30 group-hover:text-white/45 transition-colors duration-200">
+                I'm interested in a personalized peptide stack{' '}
+                <span className="text-white/20">(optional)</span>
+              </span>
+            </label>
+
             {/* Submit */}
             <button
               type="submit"

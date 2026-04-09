@@ -14,7 +14,7 @@ export default function LandingPage() {
   return (
     <>
       <Head>
-        <title>VRIL Labs — Autonomous Research. Real-World Validation.</title>
+        <title>Home | Vrillabs</title>
         <meta
           name="description"
           content="AI-powered scientific auditing and experimentation. Autonomous research, real-world validation."
