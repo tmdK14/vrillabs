@@ -182,7 +182,7 @@ export default function UploadPage() {
             ref={fileInputRef}
             type="file"
             accept={ACCEPTED}
-            className="hidden"
+            className="absolute opacity-0 w-0 h-0 pointer-events-none"
             onChange={(e) => handleFile(e.target.files?.[0])}
           />
         </div>
