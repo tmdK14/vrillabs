@@ -1,10 +1,20 @@
 const db             = require('../db');
 const storage        = require('../services/storageService');
 const { assignRole } = require('../services/discordService');
+const { auditLog }   = require('../middleware/auditLog');
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function validateId(id, res) {
+  if (!UUID_RE.test(id)) {
+    res.status(400).json({ error: 'Invalid submission ID format' });
+    return false;
+  }
+  return true;
+}
 
 /**
  * GET /admin/submissions
- * Returns all submissions sorted newest first.
  */
 async function listSubmissions(req, res) {
   const { rows } = await db.query(
@@ -12,18 +22,19 @@ async function listSubmissions(req, res) {
      FROM bloodwork_submissions
      ORDER BY created_at DESC`
   );
+  await auditLog('admin_list_submissions', null, { ip: req.ip, count: rows.length });
   return res.json(rows);
 }
 
 /**
  * GET /admin/submission/:id/view-url
- * Returns a short-lived signed S3 URL for viewing the file.
  */
 async function getViewUrl(req, res) {
   const { id } = req.params;
+  if (!validateId(id, res)) return;
 
   const { rows } = await db.query(
-    `SELECT file_url FROM bloodwork_submissions WHERE id = $1`,
+    `SELECT file_url, discord_id FROM bloodwork_submissions WHERE id = $1`,
     [id]
   );
 
@@ -33,9 +44,10 @@ async function getViewUrl(req, res) {
 
   try {
     const url = await storage.getSignedViewUrl(rows[0].file_url);
+    await auditLog('admin_view_url', rows[0].discord_id, { submission_id: id, ip: req.ip });
     return res.json({ url });
   } catch (err) {
-    console.error('[getViewUrl] S3 error:', err);
+    console.error('[getViewUrl] Storage error');
     return res.status(500).json({ error: 'Could not generate view URL' });
   }
 }
@@ -45,6 +57,7 @@ async function getViewUrl(req, res) {
  */
 async function approveSubmission(req, res) {
   const { id } = req.params;
+  if (!validateId(id, res)) return;
 
   const { rows } = await db.query(
     `UPDATE bloodwork_submissions
@@ -59,16 +72,15 @@ async function approveSubmission(req, res) {
   }
 
   const submission = rows[0];
+  await auditLog('admin_approve', submission.discord_id, { submission_id: id, ip: req.ip });
 
-  // Assign Discord role — non-blocking; log failures instead of crashing
   try {
     await assignRole(submission.discord_id);
   } catch (err) {
-    console.error(`[approveSubmission] Discord role assignment failed for ${submission.discord_id}:`, err.message);
-    // Still return success; admin can retry role manually
+    console.error('[approveSubmission] Discord role assignment failed');
     return res.json({
       ...submission,
-      discord_warning: `Role assignment failed: ${err.message}`,
+      discord_warning: 'Role assignment failed. Please assign manually.',
     });
   }
 
@@ -80,6 +92,7 @@ async function approveSubmission(req, res) {
  */
 async function rejectSubmission(req, res) {
   const { id } = req.params;
+  if (!validateId(id, res)) return;
 
   const { rows } = await db.query(
     `UPDATE bloodwork_submissions
@@ -93,6 +106,7 @@ async function rejectSubmission(req, res) {
     return res.status(404).json({ error: 'Submission not found or already reviewed' });
   }
 
+  await auditLog('admin_reject', rows[0].discord_id, { submission_id: id, ip: req.ip });
   return res.json(rows[0]);
 }
 

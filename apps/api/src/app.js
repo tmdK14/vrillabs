@@ -2,8 +2,22 @@ require('dotenv').config();
 
 const express = require('express');
 const cors    = require('cors');
+const helmet  = require('helmet');
 
-// ── Startup debug ─────────────────────────────────────────────────────────────
+// ── Startup validation ────────────────────────────────────────────────────────
+
+const REQUIRED_ENV = ['DATABASE_URL', 'ADMIN_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+for (const key of REQUIRED_ENV) {
+  if (!process.env[key]) {
+    console.error(`[startup] Missing required environment variable: ${key}`);
+    process.exit(1);
+  }
+}
+
+if (!process.env.CORS_ORIGIN && process.env.NODE_ENV === 'production') {
+  console.error('[startup] CORS_ORIGIN must be set in production');
+  process.exit(1);
+}
 
 console.log('Starting server...');
 console.log('PORT:', process.env.PORT);
@@ -11,20 +25,32 @@ console.log('NODE_ENV:', process.env.NODE_ENV);
 
 const app = express();
 
-// ── Middleware ────────────────────────────────────────────────────────────────
+// ── Security headers ──────────────────────────────────────────────────────────
+
+app.use(helmet());
+
+// ── CORS ──────────────────────────────────────────────────────────────────────
+
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
+  : [];
 
 app.use(cors({
-  origin:      process.env.CORS_ORIGIN || '*',
-  credentials: false,          // must be false when origin is '*'
+  origin: allowedOrigins.length > 0 ? allowedOrigins : false,
+  credentials: false,
+  methods: ['GET', 'POST'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// ── Body parsers ──────────────────────────────────────────────────────────────
+
+app.use(express.json({ limit: '16kb' }));
+app.use(express.urlencoded({ extended: true, limit: '16kb' }));
 
 // ── Health checks ─────────────────────────────────────────────────────────────
 
 app.get('/',       (_req, res) => res.status(200).send('OK'));
-app.get('/health', (_req, res) => res.status(200).json({ status: 'ok', ts: new Date().toISOString() }));
+app.get('/health', (_req, res) => res.status(200).json({ status: 'ok' }));
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 
@@ -35,12 +61,17 @@ app.use(require('./routes/admin'));
 // ── Global error handler ──────────────────────────────────────────────────────
 
 // eslint-disable-next-line no-unused-vars
-app.use((err, _req, res, _next) => {
-  console.error('[unhandled error]', err.message);
-  res.status(err.statusCode || err.status || 500).json({ error: err.message || 'Internal server error' });
+app.use((err, req, res, _next) => {
+  console.error('[unhandled error]', err.message, err.stack);
+
+  const message = process.env.NODE_ENV === 'production'
+    ? 'Internal server error'
+    : (err.message || 'Internal server error');
+
+  res.status(err.statusCode || err.status || 500).json({ error: message });
 });
 
-// ── Bind port SYNCHRONOUSLY — must happen before any async work ───────────────
+// ── Bind port ─────────────────────────────────────────────────────────────────
 
 const PORT   = process.env.PORT || 4000;
 const server = app.listen(PORT, () => {
@@ -55,7 +86,6 @@ function shutdown(signal) {
     console.log('[server] HTTP server closed');
     process.exit(0);
   });
-  // Force-exit if close hangs beyond 10 s
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 
@@ -65,16 +95,16 @@ process.on('SIGINT',  () => shutdown('SIGINT'));
 // ── Safety nets ───────────────────────────────────────────────────────────────
 
 process.on('uncaughtException', (err) => {
-  console.error('[uncaughtException]', err.message);
-  // Keep running — do not exit
+  console.error('[CRITICAL] uncaughtException:', err.message, err.stack);
+  shutdown('uncaughtException');
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[unhandledRejection]', reason);
-  // Keep running — do not exit
+  console.error('[CRITICAL] unhandledRejection:', reason);
+  shutdown('unhandledRejection');
 });
 
-// ── Discord bot — fire-and-forget, NEVER blocks the server ───────────────────
+// ── Discord bot — fire-and-forget ─────────────────────────────────────────────
 
 const { initDiscord } = require('./services/discordService');
 

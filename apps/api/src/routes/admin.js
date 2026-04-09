@@ -1,4 +1,5 @@
-const express = require('express');
+const express  = require('express');
+const crypto   = require('crypto');
 const {
   listSubmissions,
   getViewUrl,
@@ -6,23 +7,31 @@ const {
   rejectSubmission,
 } = require('../controllers/adminController');
 const { asyncHandler } = require('../middleware/errorHandler');
+const { adminLimiter } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
 /**
  * Middleware: verify admin secret passed as Bearer token.
- * Header:  Authorization: Bearer <ADMIN_SECRET>
+ * Uses constant-time comparison to prevent timing attacks.
  */
 function requireAdmin(req, res, next) {
-  const auth = req.headers['authorization'] || '';
-  const [scheme, token] = auth.split(' ');
+  const auth             = req.headers['authorization'] || '';
+  const [scheme, token]  = auth.split(' ');
+  const secret           = process.env.ADMIN_SECRET || '';
 
-  if (scheme !== 'Bearer' || !token || token !== process.env.ADMIN_SECRET) {
+  const provided = Buffer.from(token  || '');
+  const expected = Buffer.from(secret);
+  const valid    = provided.length === expected.length &&
+                   crypto.timingSafeEqual(provided, expected);
+
+  if (scheme !== 'Bearer' || !token || !valid) {
     return res.status(401).json({ error: 'Unauthorised' });
   }
   next();
 }
 
+router.use(adminLimiter);
 router.use(requireAdmin);
 
 router.get('/admin/submissions',             asyncHandler(listSubmissions));

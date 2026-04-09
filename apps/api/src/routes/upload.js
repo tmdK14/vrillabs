@@ -1,14 +1,14 @@
 const express  = require('express');
 const multer   = require('multer');
-const { uploadBloodwork }   = require('../controllers/uploadController');
-const { asyncHandler }      = require('../middleware/errorHandler');
+const { uploadBloodwork } = require('../controllers/uploadController');
+const { asyncHandler }    = require('../middleware/errorHandler');
+const { uploadLimiter }   = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
-// Store file in memory buffer — we push directly to S3
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB hard limit at transport layer
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter(_req, file, cb) {
     const allowed = ['application/pdf', 'image/jpeg', 'image/png'];
     if (allowed.includes(file.mimetype)) {
@@ -24,13 +24,14 @@ function multerErrorHandler(err, _req, res, next) {
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(400).json({ error: 'File exceeds the 10 MB size limit.' });
     }
-    return res.status(400).json({ error: err.message });
+    return res.status(400).json({ error: 'Invalid file.' });
   }
   next(err);
 }
 
 router.post(
   '/upload-bloodwork',
+  uploadLimiter,
   upload.single('file'),
   multerErrorHandler,
   asyncHandler(uploadBloodwork)

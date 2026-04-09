@@ -1,21 +1,38 @@
 const { createClient } = require('@supabase/supabase-js');
+const { v4: uuidv4 }   = require('uuid');
 
 const supabase = createClient(
   process.env.SUPABASE_URL,
   process.env.SUPABASE_SERVICE_ROLE_KEY
 );
 
-const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'bloodwork-uploads';
+const BUCKET    = process.env.SUPABASE_STORAGE_BUCKET || 'bloodwork-uploads';
+const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
 
-// Allowed MIME types
 const ALLOWED_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png']);
-const MAX_BYTES      = 10 * 1024 * 1024; // 10 MB
 
 /**
- * Validate a file before uploading.
- * @param {{ mimetype: string, size: number }} file
+ * Magic-byte signatures — verifies actual file content matches declared MIME type.
  */
-function validateFile(file) {
+const MAGIC_BYTES = {
+  'application/pdf': { bytes: [0x25, 0x50, 0x44, 0x46], offset: 0 }, // %PDF
+  'image/jpeg':      { bytes: [0xFF, 0xD8, 0xFF],        offset: 0 },
+  'image/png':       { bytes: [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A], offset: 0 },
+};
+
+function checkMagicBytes(buffer, mimetype) {
+  const sig = MAGIC_BYTES[mimetype];
+  if (!sig) return false;
+  for (let i = 0; i < sig.bytes.length; i++) {
+    if (buffer[sig.offset + i] !== sig.bytes[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Validate file type, size, and magic bytes.
+ */
+async function validateFile(file) {
   if (!ALLOWED_TYPES.has(file.mimetype)) {
     const err = new Error('Invalid file type. Only PDF, JPG, and PNG are accepted.');
     err.statusCode = 400;
@@ -26,18 +43,21 @@ function validateFile(file) {
     err.statusCode = 400;
     throw err;
   }
+  if (!file.buffer || !checkMagicBytes(file.buffer, file.mimetype)) {
+    const err = new Error('File content does not match its declared type.');
+    err.statusCode = 400;
+    throw err;
+  }
 }
 
 /**
- * Upload a buffer to Supabase Storage at the canonical path.
- * @param {string} submissionId
- * @param {string} originalName
- * @param {string} mimetype
- * @param {Buffer} buffer
- * @returns {Promise<string>} Storage path (used as file_url in DB)
+ * Upload buffer to Supabase Storage using a UUID-based filename.
+ * Never uses the user-supplied filename in the storage path.
  */
 async function uploadFile(submissionId, originalName, mimetype, buffer) {
-  const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const EXT_MAP = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+  const ext      = EXT_MAP[mimetype] || 'bin';
+  const safeName = `${uuidv4()}.${ext}`;
   const path     = `bloodwork_uploads/${submissionId}/${safeName}`;
 
   const { error } = await supabase.storage
@@ -51,9 +71,6 @@ async function uploadFile(submissionId, originalName, mimetype, buffer) {
 
 /**
  * Generate a short-lived signed URL for viewing a private object.
- * @param {string} path  Storage path stored as file_url in DB
- * @param {number} ttl   Seconds until expiry (default 15 min)
- * @returns {Promise<string>} Signed URL
  */
 async function getSignedViewUrl(path, ttl = 900) {
   const { data, error } = await supabase.storage
@@ -67,7 +84,6 @@ async function getSignedViewUrl(path, ttl = 900) {
 
 /**
  * Delete an object from Supabase Storage.
- * @param {string} path
  */
 async function deleteFile(path) {
   const { error } = await supabase.storage.from(BUCKET).remove([path]);
