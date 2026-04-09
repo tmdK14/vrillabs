@@ -12,13 +12,14 @@ const label  = 'block text-[11px] tracking-[0.22em] uppercase text-white/40 mb-2
 const hint   = 'text-[11px] text-white/25 mt-1.5 tracking-wide';
 
 export default function UploadPage() {
-  const [discordId, setDiscordId] = useState('');
-  const [file, setFile]           = useState(null);
-  const [dragOver, setDragOver]   = useState(false);
-  const [loading, setLoading]     = useState(false);
-  const [result, setResult]       = useState(null);
-  const [error, setError]         = useState(null);
-  const fileInputRef              = useRef(null);
+  const [discordId, setDiscordId]       = useState('');
+  const [file, setFile]                 = useState(null);
+  const [dragOver, setDragOver]         = useState(false);
+  const [loading, setLoading]           = useState(false);
+  const [result, setResult]             = useState(null);
+  const [error, setError]               = useState(null);
+  const [peptideInterest, setPeptide]   = useState(false);
+  const fileInputRef                    = useRef(null);
 
   function handleFile(f) {
     if (!f) return;
@@ -54,6 +55,7 @@ export default function UploadPage() {
       const body = new FormData();
       body.append('discord_id', discordId.trim());
       body.append('file', file);
+      body.append('peptide_stack_interest', String(peptideInterest));
 
       const res  = await fetch(`${API}/upload-bloodwork`, { method: 'POST', body });
       const text = await res.text();
@@ -227,6 +229,8 @@ export default function UploadPage() {
             <label className="flex items-start gap-3 cursor-pointer group">
               <input
                 type="checkbox"
+                checked={peptideInterest}
+                onChange={(e) => setPeptide(e.target.checked)}
                 className="mt-0.5 w-3.5 h-3.5 flex-shrink-0 accent-white cursor-pointer"
               />
               <span className="text-[11px] tracking-[0.12em] text-white/30 group-hover:text-white/45 transition-colors duration-200">

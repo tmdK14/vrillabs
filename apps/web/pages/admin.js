@@ -254,7 +254,7 @@ function Dashboard({ secret, onLogout }) {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border">
-                        {['Discord ID', 'File', 'Status', 'Submitted', 'Actions'].map((h) => (
+                        {['Discord ID', 'File', 'Status', 'Stack', 'Submitted', 'Actions'].map((h) => (
                           <th key={h} className="px-5 py-3 text-left section-label font-bold">
                             {h}
                           </th>
@@ -279,6 +279,11 @@ function Dashboard({ secret, onLogout }) {
                           </td>
                           <td className="px-5 py-3">
                             <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                          </td>
+                          <td className="px-5 py-3">
+                            {sub.peptide_stack_interest
+                              ? <span className="badge bg-[#0d1a2a] text-blue-400 border border-blue-900/40">Yes</span>
+                              : <span className="font-mono text-[9px] text-faint">—</span>}
                           </td>
                           <td className="px-5 py-3 text-xs text-muted whitespace-nowrap">{fmt(sub.created_at)}</td>
                           <td className="px-5 py-3">
@@ -314,6 +319,11 @@ function Dashboard({ secret, onLogout }) {
                         <span className="font-mono text-[10px] text-faint">{fmt(sub.created_at)}</span>
                       </div>
                       <p className="font-mono text-xs text-muted truncate">{sub.discord_id}</p>
+                      {sub.peptide_stack_interest && (
+                        <span className="badge bg-[#0d1a2a] text-blue-400 border border-blue-900/40">
+                          Peptide Stack Interest
+                        </span>
+                      )}
                       <button
                         onClick={() => openFile(sub)}
                         className="font-mono text-xs text-accent hover:underline truncate block max-w-full text-left"

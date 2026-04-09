@@ -35,3 +35,8 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 CREATE INDEX IF NOT EXISTS idx_audit_logs_action     ON audit_logs (action);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_actor      ON audit_logs (actor);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created_at ON audit_logs (created_at DESC);
+
+-- ── Migrations ────────────────────────────────────────────────────────────────
+
+ALTER TABLE bloodwork_submissions
+  ADD COLUMN IF NOT EXISTS peptide_stack_interest BOOLEAN NOT NULL DEFAULT FALSE;

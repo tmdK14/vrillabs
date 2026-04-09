@@ -11,7 +11,8 @@ const DISCORD_ID_RE = /^\d{17,19}$/;
  * Body: multipart/form-data { file, discord_id }
  */
 async function uploadBloodwork(req, res) {
-  const rawDiscordId = (req.body.discord_id || '').trim();
+  const rawDiscordId          = (req.body.discord_id || '').trim();
+  const peptideStackInterest  = req.body.peptide_stack_interest === 'true';
 
   if (!rawDiscordId) {
     return res.status(400).json({ error: 'discord_id is required' });
@@ -49,10 +50,10 @@ async function uploadBloodwork(req, res) {
 
   try {
     const { rows } = await db.query(
-      `INSERT INTO bloodwork_submissions (id, discord_id, file_url, file_name)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO bloodwork_submissions (id, discord_id, file_url, file_name, peptide_stack_interest)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING id, status, created_at`,
-      [submissionId, rawDiscordId, s3Key, req.file.originalname]
+      [submissionId, rawDiscordId, s3Key, req.file.originalname, peptideStackInterest]
     );
 
     const submission = rows[0];
