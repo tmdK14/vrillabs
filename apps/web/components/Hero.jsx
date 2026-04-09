@@ -35,14 +35,9 @@ export default function Hero() {
       {/* ── Content ────────────────────────────────────────────────────── */}
       <div className="relative z-10 flex flex-col justify-center h-full px-8 md:px-16 lg:px-24 max-w-5xl">
 
-        {/* Eyebrow */}
-        <p className="anim-fade-up-1 text-[13px] tracking-[0.35em] uppercase text-white/40 mb-6">
-          Autonomous Research · Real-World Validation
-        </p>
-
-        {/* Headline — two display:block spans instead of <br> to avoid ghost line-height gap */}
+        {/* Headline */}
         <h1
-          className="anim-fade-up-2"
+          className="anim-fade-up-1"
           style={{
             fontFamily:    'var(--f-sans)',
             fontSize:      '80px',
@@ -50,22 +45,12 @@ export default function Hero() {
             letterSpacing: '-0.04em',
             lineHeight:    0.95,
             color:         'var(--c--text)',
-            marginBottom:  '20px',
+            marginBottom:  '32px',
           }}
         >
           <span style={{ display: 'block' }}>VRIL</span>
           <span style={{ display: 'block', color: 'rgba(255,255,255,0.75)' }}>LABS</span>
         </h1>
-
-        {/* Subheadline */}
-        <p className="anim-fade-up-3 text-[17px] text-white/60 mb-2 max-w-md tracking-[0.06em]">
-          Autonomous research. Real-world validation.
-        </p>
-
-        {/* Descriptor */}
-        <p className="anim-fade-up-3 text-[13px] tracking-[0.2em] uppercase text-white/30 mb-10">
-          AI-powered scientific auditing and experimentation
-        </p>
 
         {/* CTA */}
         <div className="anim-fade-up-4">
