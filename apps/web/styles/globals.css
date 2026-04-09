@@ -39,6 +39,36 @@ body {
   color: #ffffff;
 }
 
+/* ── Landing page animations ────────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/*
+ * Usage: add class anim-fade-up-N to stagger children.
+ * `animation-fill-mode: both` = start at keyframe-from before delay,
+ * stay at keyframe-to after completion.
+ */
+.anim-fade-up-1 {
+  animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+}
+.anim-fade-up-2 {
+  animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+.anim-fade-up-3 {
+  animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+}
+.anim-fade-up-4 {
+  animation: fadeInUp 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.46s both;
+}
+
 /* ── Utility: glow border on focus ─────────────────────────────────────────── */
 @layer components {
   .input-field {
@@ -80,5 +110,17 @@ body {
   }
   .section-label {
     @apply font-mono text-[9.5px] font-bold tracking-[0.16em] uppercase text-faint;
+  }
+
+  /* ── Landing page: hero CTA button ─────────────────────────────────────── */
+  .hero-cta-btn {
+    @apply inline-flex items-center
+           font-mono text-[10.5px] font-bold tracking-[0.25em] uppercase
+           text-white
+           border border-white/35
+           px-8 py-4
+           no-underline
+           transition-all duration-300
+           hover:border-white hover:bg-white/[0.06];
   }
 }

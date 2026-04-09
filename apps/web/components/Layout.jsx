@@ -11,8 +11,8 @@ export default function Layout({ title = 'VRIL', children }) {
   useEffect(() => { setOpen(false); }, [router.pathname]);
 
   const navLinks = [
-    { href: '/',      label: 'Submit Bloodwork' },
-    { href: '/check', label: 'Check Status'     },
+    { href: '/upload', label: 'Submit Bloodwork' },
+    { href: '/check',  label: 'Check Status'     },
   ];
 
   const SidebarContent = () => (
