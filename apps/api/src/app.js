@@ -25,6 +25,10 @@ console.log('NODE_ENV:', process.env.NODE_ENV);
 
 const app = express();
 
+// Trust the first proxy hop (Railway / any reverse proxy).
+// Required for express-rate-limit to correctly read X-Forwarded-For.
+app.set('trust proxy', 1);
+
 // ── Security headers ──────────────────────────────────────────────────────────
 
 app.use(helmet());
