@@ -225,8 +225,8 @@ function PrivacyNote() {
         <p className="mt-3 text-[11px] text-faint leading-relaxed max-w-md">
           Once the samples are uploaded, we have very little insight into who owns which blood
           sample and generally treat the submitted samples as unassigned. Discord is used to
-          distribute the earned rewards to the correct anonymous uploaders. We value data privacy
-          and security.
+          distribute the earned rewards to the correct uploaders. We value data privacy and
+          security.
         </p>
       )}
     </div>
