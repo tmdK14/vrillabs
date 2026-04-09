@@ -55,13 +55,9 @@ export default function Layout({ title = 'VRIL', children }) {
 
       {/* Footer */}
       <div className="px-5 py-4 border-t border-border flex-shrink-0">
-        <p className="section-label mb-1">Admin</p>
-        <Link
-          href="/admin"
-          className="font-mono text-[10.5px] font-bold text-text hover:underline no-underline"
-        >
-          Dashboard →
-        </Link>
+        <p className="font-mono text-[9px] text-faint tracking-[0.1em] uppercase">
+          VRIL — Transcend the Threshold
+        </p>
       </div>
     </>
   );
