@@ -1,10 +1,36 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npm install:*)",
-      "Bash(npm run:*)",
-      "Bash(npx vril:*)",
-      "Bash(echo \"exit: $?\")"
+      "WebFetch(domain:protocol.bryanjohnson.com)",
+      "mcp__Claude_Preview__preview_start",
+      "Bash(where python)",
+      "Bash(where python3)",
+      "Bash(where node)",
+      "Bash(python -c \"import http.server\")",
+      "Bash(taskkill /F /IM node.exe)",
+      "Bash(cmd /c \"taskkill /F /IM node.exe\")",
+      "Bash(netstat -ano)",
+      "Bash(cmd /c \"taskkill /PID 15044 /F && taskkill /PID 8524 /F\")",
+      "Bash(powershell -Command \"Stop-Process -Id 15044, 8524 -Force -ErrorAction SilentlyContinue\")",
+      "Bash(NODE_ENV=production PORT=8080 node src/app.js)",
+      "Bash(curl -s http://localhost:8080/)",
+      "Bash(curl -s http://localhost:8080/health)",
+      "Bash(kill %1)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:8080/)",
+      "Bash(curl -s https://bio.vrillabs.com/)",
+      "Bash(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type')",
+      "Bash(curl -s -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=123 -F 'file=@/dev/null;type=application/pdf')",
+      "Bash(printf '%PDF-1.0\\\\n1:*)",
+      "Bash(curl -s -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@/tmp/test.pdf;type=application/pdf')",
+      "Bash(curl -s -w '\\\\nHTTP_STATUS:%{http_code}' -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@/tmp/test.pdf;type=application/pdf')",
+      "Bash(curl -s https://bio.vrillabs.com/health)",
+      "Bash(curl -s -w \"HTTP:%{http_code}\" -X POST https://bio.vrillabs.com/upload-bloodwork -H \"Content-Type: application/json\" -d '{}')",
+      "Bash(curl -sI https://bio.vrillabs.com/)",
+      "Bash(python3 -c:*)",
+      "Bash(curl -s -w '\\\\n---STATUS:%{http_code}---' -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@/tmp/test.pdf;type=application/pdf')",
+      "Bash(node -e \"require\\('fs'\\).writeFileSync\\('/tmp/test.pdf', Buffer.from\\('255044462d312e340a312030206f626a0a3c3c2f547970652f436174616c6f673e3e0a656e646f626a0a', 'hex'\\)\\)\")",
+      "Bash(node -e \"require\\('fs'\\).writeFileSync\\('C:/vril/test.pdf', '%PDF-1.4 test'\\)\")",
+      "Bash(curl -s -w '\\\\n---STATUS:%{http_code}---' -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@C:/vril/test.pdf;type=application/pdf')"
     ]
   }
 }

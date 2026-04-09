@@ -7,7 +7,11 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build --workspace=apps/cli"
+    "build": "npm run build --workspace=packages/schemas && npm run build --workspace=packages/core && npm run build --workspace=packages/agents && npm run build --workspace=apps/cli",
+    "dev:api": "npm run dev --workspace=apps/api",
+    "dev:web": "npm run dev --workspace=apps/web",
+    "start:api": "npm run start --workspace=apps/api",
+    "start:web": "npm run start --workspace=apps/web"
   },
   "bin": {
     "vril": "apps/cli/dist/index.js"

@@ -1,5 +1,5 @@
 {
-  "name": "vril-bloodwork-frontend",
+  "name": "@vrillabs/web",
   "version": "1.0.0",
   "private": true,
   "scripts": {

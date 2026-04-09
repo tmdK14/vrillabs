@@ -8,6 +8,7 @@
     "build": "tsc"
   },
   "dependencies": {
+    "@vrillabs/schemas": "*",
     "fs-extra": "^11.0.0",
     "glob": "^10.0.0"
   },

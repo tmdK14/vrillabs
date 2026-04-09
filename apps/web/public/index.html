@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VRIL — Transcend the Threshold</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400&display=swap" rel="stylesheet" />
+  <style>
+    /* ─── TOKENS ─────────────────────────────── */
+    :root {
+      --sidebar-w: 240px;
+      --content-max: 760px;
+      --gap: 64px;
+
+      --c-bg:         #0a0a0f;
+      --c-surface:    #111118;
+      --c-border:     #1e1e2a;
+      --c-border-dark:#2a2a3a;
+      --c-text:       #ffffff;
+      --c-muted:      #7a7a8a;
+      --c-faint:      #4a4a5a;
+      --c-link:       #8b7aff;
+      --c-tag-bg:     #16161f;
+      --c-accent:     #8b7aff;
+      --c-glow:       rgba(139, 122, 255, 0.12);
+
+      --f-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --f-mono: 'Space Mono', 'Courier New', monospace;
+
+      --radius: 4px;
+      --transition: 0.15s ease;
+    }
+
+    /* ─── RESET ──────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 15px; scroll-behavior: smooth; }
+    body {
+      font-family: var(--f-sans);
+      background: var(--c-bg);
+      color: var(--c-text);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    a { color: var(--c-link); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    img { display: block; max-width: 100%; }
+
+    /* ─── LAYOUT ─────────────────────────────── */
+    .layout {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* ─── SIDEBAR ────────────────────────────── */
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: var(--sidebar-w);
+      background: var(--c-bg);
+      border-right: 1px solid var(--c-border);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 50;
+    }
+
+    /* scrollbar */
+    .sidebar::-webkit-scrollbar { width: 4px; }
+    .sidebar::-webkit-scrollbar-track { background: transparent; }
+    .sidebar::-webkit-scrollbar-thumb { background: var(--c-border); border-radius: 2px; }
+
+    .sidebar-head {
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid var(--c-border);
+      flex-shrink: 0;
+    }
+    .sidebar-head a {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--c-text);
+    }
+    .sidebar-logo {
+      width: 32px;
+      height: 32px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .sidebar-brand-text { display: flex; flex-direction: column; }
+    .sidebar-brand {
+      font-family: var(--f-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      line-height: 1.3;
+      color: var(--c-text);
+    }
+    .sidebar-tagline {
+      font-family: var(--f-mono);
+      font-size: 9px;
+      color: var(--c-faint);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* nav */
+    .sidebar-nav {
+      flex: 1;
+      padding: 10px 0 16px;
+    }
+
+    .nav-group { margin-bottom: 2px; }
+
+    .nav-btn {
+      all: unset;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 7px 20px;
+      cursor: pointer;
+      font-family: var(--f-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--c-text);
+      transition: background var(--transition);
+    }
+    .nav-btn:hover { background: var(--c-surface); color: var(--c-text); }
+
+    .nav-chevron {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-right: 1.5px solid var(--c-faint);
+      border-bottom: 1.5px solid var(--c-faint);
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform var(--transition);
+      flex-shrink: 0;
+    }
+    .nav-btn.is-open .nav-chevron {
+      transform: rotate(-135deg) translateY(-2px);
+    }
+
+    .nav-links {
+      display: none;
+      flex-direction: column;
+      padding: 2px 0 6px;
+    }
+    .nav-links.is-open { display: flex; }
+
+    .nav-links a {
+      padding: 5px 20px 5px 28px;
+      font-family: var(--f-sans);
+      font-size: 12.5px;
+      font-weight: 400;
+      color: var(--c-muted);
+      text-decoration: none;
+      transition: color var(--transition), background var(--transition);
+      line-height: 1.5;
+    }
+    .nav-links a:hover {
+      color: var(--c-text);
+      background: var(--c-surface);
+      text-decoration: none;
+    }
+
+    .nav-solo {
+      display: block;
+      padding: 7px 20px;
+      font-family: var(--f-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--c-text);
+      text-decoration: none;
+      transition: background var(--transition);
+    }
+    .nav-solo:hover { background: var(--c-surface); text-decoration: none; }
+
+    .nav-divider {
+      height: 1px;
+      background: var(--c-border);
+      margin: 6px 20px;
+    }
+
+    .sidebar-foot {
+      padding: 16px 20px;
+      border-top: 1px solid var(--c-border);
+      flex-shrink: 0;
+    }
+    .sidebar-foot-label {
+      font-family: var(--f-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      margin-bottom: 5px;
+    }
+    .sidebar-foot a {
+      font-family: var(--f-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--c-text);
+      text-decoration: none;
+    }
+    .sidebar-foot a:hover { text-decoration: underline; }
+
+    /* ─── MAIN ───────────────────────────────── */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      min-width: 0;
+    }
+
+    .content {
+      max-width: calc(var(--content-max) + 120px);
+      padding: 72px 80px 120px 80px;
+    }
+
+    /* ─── SECTIONS ───────────────────────────── */
+    .section {
+      padding-bottom: var(--gap);
+      margin-bottom: var(--gap);
+      border-bottom: 1px solid var(--c-border);
+    }
+    .section:last-of-type { border-bottom: none; }
+
+    /* ─── SECTION LABEL ──────────────────────── */
+    .s-label {
+      font-family: var(--f-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      margin-bottom: 20px;
+    }
+
+    /* ─── HEADINGS ───────────────────────────── */
+    .h-hero {
+      font-family: var(--f-sans);
+      font-size: 80px;
+      font-weight: 900;
+      letter-spacing: -0.04em;
+      line-height: 0.95;
+      color: var(--c-text);
+      margin-bottom: 20px;
+    }
+
+    .h1 {
+      font-family: var(--f-sans);
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      color: var(--c-text);
+      margin-bottom: 18px;
+    }
+
+    .h2 {
+      font-family: var(--f-sans);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      color: var(--c-text);
+      margin-top: 40px;
+      margin-bottom: 14px;
+      padding-top: 28px;
+      border-top: 1px solid var(--c-border);
+    }
+    .h2:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    /* ─── PROSE ──────────────────────────────── */
+    .prose p {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: #9a99a8;
+      margin-bottom: 14px;
+    }
+    .prose p:last-child { margin-bottom: 0; }
+    .prose strong { color: var(--c-text); font-weight: 600; }
+    .prose a { color: var(--c-link); text-decoration: underline; }
+
+    .prose ul, .prose ol {
+      padding-left: 20px;
+      margin-bottom: 14px;
+    }
+    .prose li {
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: #9a99a8;
+      margin-bottom: 5px;
+    }
+    .prose li strong { color: var(--c-text); }
+
+    /* ─── HERO SECTION ───────────────────────── */
+    .hero {
+      padding-bottom: var(--gap);
+      margin-bottom: var(--gap);
+      border-bottom: 1px solid var(--c-border);
+    }
+
+    .hero-eyebrow {
+      font-family: var(--f-mono);
+      font-size: 10px;
+      font-weight: 400;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      margin-bottom: 18px;
+    }
+
+    .hero-sub {
+      font-size: 19px;
+      font-weight: 400;
+      color: var(--c-muted);
+      line-height: 1.5;
+      max-width: 520px;
+      margin-bottom: 18px;
+      letter-spacing: -0.015em;
+    }
+
+    .hero-desc {
+      font-size: 14.5px;
+      color: #8888a0;
+      line-height: 1.78;
+      max-width: 560px;
+      margin-bottom: 0;
+    }
+
+    .hero-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--c-border-dark);
+      border: 1px solid var(--c-border-dark);
+      margin-top: 48px;
+    }
+
+    .hero-stat {
+      background: var(--c-bg);
+      padding: 22px 24px 20px;
+      transition: background var(--transition);
+    }
+
+    .hero-stat:hover { background: var(--c-surface); }
+
+    .hero-stat-num {
+      font-family: var(--f-sans);
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: -0.035em;
+      line-height: 1;
+      color: var(--c-text);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .hero-stat-label {
+      font-family: var(--f-mono);
+      font-size: 9px;
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      line-height: 1.5;
+    }
+
+    /* ─── BIOMARKER GRID ─────────────────────── */
+    .bm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px;
+      background: var(--c-border-dark);
+      border: 1px solid var(--c-border-dark);
+      margin: 28px 0;
+    }
+
+    .bm-cell {
+      background: var(--c-bg);
+      padding: 16px 18px;
+      transition: background var(--transition);
+    }
+    .bm-cell:hover { background: var(--c-surface); }
+
+    .bm-label {
+      font-family: var(--f-mono);
+      font-size: 9px;
+      font-weight: 400;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      margin-bottom: 5px;
+    }
+
+    .bm-val {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--c-text);
+      line-height: 1.3;
+    }
+
+    /* ─── CALLOUT ────────────────────────────── */
+    .callout {
+      border-left: 2px solid var(--c-accent);
+      padding: 18px 24px;
+      margin: 32px 0;
+      background: var(--c-surface);
+      box-shadow: inset 0 0 30px var(--c-glow);
+    }
+
+    .callout-text {
+      font-size: 17px;
+      font-weight: 600;
+      line-height: 1.5;
+      color: var(--c-text);
+      letter-spacing: -0.01em;
+    }
+
+    /* ─── NUMBERED LIST ──────────────────────── */
+    .step-list {
+      list-style: none;
+      padding: 0;
+      margin: 24px 0;
+    }
+
+    .step-item {
+      display: flex;
+      gap: 18px;
+      align-items: flex-start;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--c-border);
+    }
+    .step-item:first-child { border-top: 1px solid var(--c-border); }
+
+    .step-n {
+      font-family: var(--f-mono);
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--c-faint);
+      min-width: 22px;
+      padding-top: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .step-body {
+      font-size: 14.5px;
+      line-height: 1.7;
+      color: #9a99a8;
+      flex: 1;
+    }
+    .step-body strong { color: var(--c-text); font-weight: 600; }
+
+    /* ─── TABLE ──────────────────────────────── */
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 24px 0;
+      font-size: 13.5px;
+    }
+
+    .data-table thead tr {
+      border-bottom: 2px solid var(--c-border-dark);
+    }
+
+    .data-table th {
+      font-family: var(--f-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      padding: 10px 14px 10px 0;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .data-table th:last-child { padding-right: 0; }
+
+    .data-table td {
+      padding: 11px 14px 11px 0;
+      border-bottom: 1px solid var(--c-border);
+      vertical-align: top;
+      line-height: 1.55;
+      color: #8888a0;
+    }
+    .data-table td:last-child { padding-right: 0; }
+    .data-table td:first-child {
+      font-weight: 500;
+      color: var(--c-text);
+      white-space: nowrap;
+    }
+    .data-table tbody tr:last-child td { border-bottom: none; }
+
+    /* ─── MACRO ROW ──────────────────────────── */
+    .macro-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--c-border-dark);
+      border: 1px solid var(--c-border-dark);
+      margin: 28px 0;
+    }
+
+    .macro-cell {
+      background: var(--c-bg);
+      padding: 22px 24px 20px;
+      transition: background var(--transition);
+    }
+    .macro-cell:hover { background: var(--c-surface); }
+
+    .macro-num {
+      display: block;
+      font-family: var(--f-sans);
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      color: var(--c-text);
+      line-height: 1;
+      margin-bottom: 5px;
+    }
+
+    .macro-unit {
+      font-family: var(--f-mono);
+      font-size: 9px;
+      font-weight: 400;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--c-faint);
+      line-height: 1.4;
+    }
+
+    /* ─── ROUTINE ────────────────────────────── */
+    .routine-list {
+      margin: 24px 0;
+    }
+
+    .routine-row {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 20px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--c-border);
+      align-items: baseline;
+    }
+    .routine-row:first-child { border-top: 1px solid var(--c-border); }
+
+    .routine-time {
+      font-family: var(--f-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--c-faint);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+
+    .routine-desc {
+      font-size: 14px;
+      line-height: 1.65;
+      color: #9a99a8;
+    }
+    .routine-desc strong { color: var(--c-text); font-weight: 600; }
+
+    /* ─── PILL ───────────────────────────────── */
+    .pill {
+      display: inline-block;
+      font-family: var(--f-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      background: var(--c-tag-bg);
+      border: 1px solid var(--c-border-dark);
+      border-radius: 2px;
+      padding: 3px 8px;
+      color: #8888a0;
+      margin-right: 5px;
+      margin-bottom: 4px;
+    }
+
+    /* ─── DISCLAIMER ─────────────────────────── */
+    .disclaimer {
+      margin-top: 56px;
+      padding: 20px 24px;
+      border: 1px solid var(--c-border);
+      background: var(--c-surface);
+      font-size: 12px;
+      line-height: 1.7;
+      color: var(--c-muted);
+    }
+    .disclaimer strong { color: #9a99a8; }
+
+    /* ─── FOOTER ─────────────────────────────── */
+    footer {
+      margin-left: var(--sidebar-w);
+      border-top: 1px solid var(--c-border);
+      padding: 24px 80px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    footer span,
+    footer a {
+      font-family: var(--f-mono);
+      font-size: 10px;
+      font-weight: 400;
+      letter-spacing: 0.06em;
+      color: var(--c-faint);
+      text-decoration: none;
+    }
+    footer a:hover { color: var(--c-text); text-decoration: underline; }
+
+    .foot-dot {
+      width: 3px;
+      height: 3px;
+      background: var(--c-border-dark);
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ─── UTIL ───────────────────────────────── */
+    .mt-sm { margin-top: 16px; }
+    .mt-md { margin-top: 28px; }
+    .mt-lg { margin-top: 40px; }
+    .caption {
+      font-family: var(--f-mono);
+      font-size: 10px;
+      color: var(--c-faint);
+      letter-spacing: 0.05em;
+      margin-top: 10px;
+      line-height: 1.6;
+    }
+
+    /* ─── ACTIVE NAV ─────────────────────────── */
+    .nav-links a.is-active {
+      color: var(--c-accent);
+      font-weight: 500;
+      background: var(--c-surface);
+    }
+    .nav-links a.is-active::before {
+      content: '';
+      display: inline-block;
+      width: 3px;
+      height: 3px;
+      background: var(--c-accent);
+      border-radius: 50%;
+      margin-right: 7px;
+      vertical-align: middle;
+      margin-bottom: 1px;
+      box-shadow: 0 0 6px var(--c-accent);
+    }
+
+    /* ─── TABLE ALTERNATING ─────────────────── */
+    .data-table tbody tr:nth-child(even) td {
+      background: var(--c-surface);
+    }
+
+    /* ─── SECTION DIVIDER LABEL ─────────────── */
+    .section-break {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 36px 0 10px;
+    }
+    .section-break::before {
+      content: '';
+      display: block;
+      width: 20px;
+      height: 1px;
+      background: var(--c-border-dark);
+      flex-shrink: 0;
+    }
+
+    /* ─── PROSE UL/OL RESET ──────────────────── */
+    .prose ul { list-style: disc; }
+    .prose ol { list-style: decimal; }
+
+    /* ─── RESPONSIVE ─────────────────────────── */
+    @media (max-width: 1100px) {
+      :root { --sidebar-w: 210px; }
+      .content { padding: 56px 56px 100px; }
+      footer { padding: 20px 56px; }
+    }
+
+    @media (max-width: 800px) {
+      .sidebar { display: none; }
+      .main { margin-left: 0; }
+      footer { margin-left: 0; padding: 20px 24px; }
+      .content { padding: 40px 24px 80px; }
+      .h-hero { font-size: 52px; }
+      .hero-stats, .bm-grid, .macro-strip { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 500px) {
+      .hero-stats, .macro-strip { grid-template-columns: 1fr 1fr; }
+      .bm-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+
+<!-- ══════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="sidebar-head">
+    <a href="#top">
+      <img src="logo.png" alt="VRIL Logo" class="sidebar-logo" />
+      <div class="sidebar-brand-text">
+        <div class="sidebar-brand">VRIL</div>
+        <div class="sidebar-tagline">Transcend the Threshold</div>
+      </div>
+    </a>
+  </div>
+
+  <nav class="sidebar-nav">
+
+    <div class="nav-group">
+      <button class="nav-btn is-open" onclick="toggleNav(this)">
+        About
+        <span class="nav-chevron"></span>
+      </button>
+      <div class="nav-links is-open">
+        <a href="#intro">The Protocol</a>
+        <a href="#biomarkers">Biomarkers</a>
+        <a href="#five-habits">5 Master Habits</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <button class="nav-btn is-open" onclick="toggleNav(this)">
+        Protocols
+        <span class="nav-chevron"></span>
+      </button>
+      <div class="nav-links is-open">
+        <a href="#sleep">Sleep</a>
+        <a href="#exercise">Exercise</a>
+        <a href="#nutrition">Nutrition</a>
+        <a href="#skin">Skin Care</a>
+        <a href="#oral">Oral Care</a>
+        <a href="#hair">Hair</a>
+        <a href="#water">Clean Water</a>
+        <a href="#female">Female Protocol</a>
+        <a href="#pregnancy">Pregnancy</a>
+        <a href="#measurement">Measurement</a>
+      </div>
+    </div>
+
+    <div class="nav-divider"></div>
+
+    <a class="nav-solo" href="#routine">My Daily Routine</a>
+
+    <div class="nav-divider"></div>
+
+    <div class="nav-group">
+      <button class="nav-btn" onclick="toggleNav(this)">
+        Advanced Therapies
+        <span class="nav-chevron"></span>
+      </button>
+      <div class="nav-links">
+        <a href="#hbot">HBOT</a>
+        <a href="#sauna">Sauna</a>
+        <a href="#stemcells">Stem Cells</a>
+        <a href="#genetherapy">Gene Therapy</a>
+        <a href="#prescriptions">Prescriptions</a>
+        <a href="#redlight">Red / NIR Light</a>
+      </div>
+    </div>
+
+    <div class="nav-group">
+      <button class="nav-btn" onclick="toggleNav(this)">
+        Connect
+        <span class="nav-chevron"></span>
+      </button>
+      <div class="nav-links">
+        <a href="#" target="_blank" rel="noopener">X / Twitter ↗</a>
+        <a href="#" target="_blank" rel="noopener">Instagram ↗</a>
+        <a href="#" target="_blank" rel="noopener">YouTube ↗</a>
+        <a href="#" target="_blank" rel="noopener">Discord ↗</a>
+        <a href="#" target="_blank" rel="noopener">TikTok ↗</a>
+      </div>
+    </div>
+
+  </nav>
+
+  <div class="sidebar-foot">
+    <div class="sidebar-foot-label">Transmissions</div>
+    <a href="mailto:signal@vrilprotocol.com">signal@vrilprotocol.com</a>
+  </div>
+</aside>
+
+<!-- ══════════════════════════════════════
+     MAIN
+══════════════════════════════════════ -->
+<main class="main" id="top">
+<div class="content">
+
+  <!-- ── HERO ── -->
+  <section class="hero">
+    <div class="hero-eyebrow">VRIL · Protocol</div>
+    <h1 class="h-hero">VRIL</h1>
+    <p class="hero-sub">Awaken the dormant energy within.<br>Transcend biological limitation.</p>
+    <p class="hero-desc">The VRIL Protocol is a comprehensive framework for radical human optimization — thousands of biomarkers tracked, ancient wisdom fused with cutting-edge science, every intervention rigorously measured. We are the bridge between what humanity is and what it will become.</p>
+
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <span class="hero-stat-num">18</span>
+        <span class="hero-stat-label">Biological Age<br>(skin)</span>
+      </div>
+      <div class="hero-stat">
+        <span class="hero-stat-num">98th</span>
+        <span class="hero-stat-label">Muscle<br>Percentile</span>
+      </div>
+      <div class="hero-stat">
+        <span class="hero-stat-num">99th</span>
+        <span class="hero-stat-label">Bone Density<br>Percentile</span>
+      </div>
+      <div class="hero-stat">
+        <span class="hero-stat-num">5 yrs</span>
+        <span class="hero-stat-label">Protocol<br>Duration</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── INTRO ── -->
+  <section class="section" id="intro">
+    <div class="s-label">The VRIL Protocol</div>
+    <h2 class="h1">The most measured human experiment on Earth</h2>
+    <div class="prose">
+      <p>The VRIL Protocol began as a radical commitment: override biological default. After years of self-destructive patterns, the decision was made to surrender every health decision to data — to let measurement, not instinct, guide the body toward its maximum potential.</p>
+      <p>Every protocol shared here has been self-applied, measured, and iterated on. The objective is singular: <strong>transcend the threshold</strong> — and open the path for every human willing to follow.</p>
+      <p>Results previously thought impossible have been achieved. Everything is shared openly because human optimization should be accessible to all — not locked behind privilege. The fundamentals are free and account for 80–90% of results.</p>
+      <p>The protocol is organized from most impactful to least. Start at the top and work your way down.</p>
+    </div>
+    <div class="callout">
+      <p class="callout-text">"We are the bridge between what humanity is and what it will become."</p>
+    </div>
+  </section>
+
+  <!-- ── BIOMARKERS ── -->
+  <section class="section" id="biomarkers">
+    <div class="s-label">VRIL Biomarkers</div>
+    <h2 class="h1">Measured results after 5 years</h2>
+    <div class="prose">
+      <p>All improvements occurred over five years of sustained protocol implementation. Results measured against population norms by age and sex unless otherwise noted.</p>
+    </div>
+
+    <div class="bm-grid">
+      <div class="bm-cell">
+        <div class="bm-label">Muscle</div>
+        <div class="bm-val">98th percentile (all men)</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Bone Mineral Density</div>
+        <div class="bm-val">99th percentile (all ages)</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Telomeres</div>
+        <div class="bm-val">Age equivalent: 10–15 year old</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Skin Age</div>
+        <div class="bm-val">Reversed from 64 → 36 years</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Cardiovascular Fitness (VO₂ max)</div>
+        <div class="bm-val">Top 1.5% for age</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Inflammation (hsCRP)</div>
+        <div class="bm-val">Below detectable levels</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Speed of Aging (DunedinPACE)</div>
+        <div class="bm-val">0.67 — slowing aging by 33%</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Night-time Erections</div>
+        <div class="bm-val">18-year-old equivalent</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Body Fat</div>
+        <div class="bm-val">~5–6% (lean mass preserved)</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">pTAU217 (dementia marker)</div>
+        <div class="bm-val">28.6% reduction after HBOT</div>
+      </div>
+    </div>
+    <p class="caption">Biological age measurements are preliminary and subject to peer review. Results are individual and experimental.</p>
+  </section>
+
+  <!-- ── FIVE HABITS ── -->
+  <section class="section" id="five-habits">
+    <div class="s-label">Foundations</div>
+    <h2 class="h1">Five Master Habits</h2>
+    <div class="prose">
+      <p>The protocol distills to five foundational habits. Master these before pursuing any advanced intervention. They account for 80–90% of achievable results and cost nothing.</p>
+    </div>
+    <ul class="step-list mt-md">
+      <li class="step-item">
+        <span class="step-n">01</span>
+        <span class="step-body"><strong>Sleep.</strong> Non-negotiable. Sleep is the world's #1 longevity drug. Every system in your body is repaired during sleep. Nothing else comes close.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">02</span>
+        <span class="step-body"><strong>Nutrition.</strong> Eat whole foods. Eliminate ultra-processed products. Every calorie must fight for its life.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">03</span>
+        <span class="step-body"><strong>Exercise.</strong> Move your body six hours per week — strength, cardio, balance, and flexibility.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">04</span>
+        <span class="step-body"><strong>Community &amp; Family.</strong> Strong social bonds are as protective as not smoking. Cultivate them intentionally.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">05</span>
+        <span class="step-body"><strong>Avoid Addictive Substances.</strong> Alcohol, drugs, tobacco, ultra-processed food — these are the primary saboteurs of longevity.</span>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ── SLEEP ── -->
+  <section class="section" id="sleep">
+    <div class="s-label">Protocol · Sleep</div>
+    <h2 class="h1">High-quality sleep changed my life</h2>
+    <div class="prose">
+      <p>Sleep is the most powerful health intervention available. No supplement, drug, or therapy surpasses consistently excellent sleep. I treat my 8:30 PM bedtime as sacred — I schedule my life around it, not the other way around.</p>
+    </div>
+
+    <div class="callout">
+      <p class="callout-text">"Sleep is the world's #1 longevity drug."</p>
+    </div>
+
+    <h3 class="h2">10 Master Sleep Habits</h3>
+    <ul class="step-list">
+      <li class="step-item">
+        <span class="step-n">01</span>
+        <span class="step-body"><strong>Eat your last meal 4 hours before bed.</strong> A full stomach raises core temperature and disrupts sleep architecture. My last meal is at noon.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">02</span>
+        <span class="step-body"><strong>Stop all screens 60 minutes before sleep.</strong> Blue light suppresses melatonin; mental stimulation is equally disruptive.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">03</span>
+        <span class="step-body"><strong>Consistent bedtime and wake time.</strong> Circadian rhythm consistency is more important than duration alone. I wake at 5:00 AM every single day.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">04</span>
+        <span class="step-body"><strong>Cool, dark, quiet room.</strong> 65–68°F (18–20°C) is optimal. Blackout curtains or sleep mask. Earplugs or white noise if needed.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">05</span>
+        <span class="step-body"><strong>Morning bright light exposure.</strong> 10–20 minutes of sunlight within 30 minutes of waking anchors your circadian clock for the entire day.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">06</span>
+        <span class="step-body"><strong>No caffeine after noon.</strong> Caffeine has a 5–7 hour half-life. A 3 PM coffee still has meaningful concentration at midnight.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">07</span>
+        <span class="step-body"><strong>No alcohol.</strong> Even moderate amounts devastate sleep architecture — suppressing REM, increasing night wakings, elevating resting heart rate.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">08</span>
+        <span class="step-body"><strong>Wind-down routine.</strong> Signal to your body that sleep is coming. Reading, gentle stretching, journaling. No news, no social media, nothing stimulating.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">09</span>
+        <span class="step-body"><strong>Track your sleep.</strong> Use a wearable (Oura Ring, Whoop, Garmin) for objective feedback. You cannot optimize what you don't measure.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">10</span>
+        <span class="step-body"><strong>Address sleep apnea.</strong> Undiagnosed sleep apnea is catastrophic for health. If you snore or feel unrefreshed, get a sleep study immediately.</span>
+      </li>
+    </ul>
+    <div class="prose mt-sm">
+      <p>My schedule: <strong>Bedtime 8:30 PM · Wake 5:00 AM.</strong> 8.5 hours in bed, targeting 8 hours of sleep. I wear an Oura Ring every night without exception.</p>
+    </div>
+  </section>
+
+  <!-- ── EXERCISE ── -->
+  <section class="section" id="exercise">
+    <div class="s-label">Protocol · Exercise</div>
+    <h2 class="h1">Exercise 6 hours a week</h2>
+    <div class="prose">
+      <p>Exercise is medicine. Six hours per week is the research-supported sweet spot for longevity benefit. Structure it across multiple modalities — each serves a distinct and irreplaceable purpose.</p>
+    </div>
+
+    <table class="data-table mt-md">
+      <thead>
+        <tr>
+          <th>Modality</th>
+          <th>Frequency</th>
+          <th>Target</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Strength Training</td>
+          <td>3× per week</td>
+          <td>Full body compound movements; progressive overload every session</td>
+        </tr>
+        <tr>
+          <td>Zone 2 Cardio</td>
+          <td>150 min / week</td>
+          <td>Moderate intensity — can hold a full conversation</td>
+        </tr>
+        <tr>
+          <td>High-Intensity Cardio</td>
+          <td>75 min / week</td>
+          <td>Vigorous; Zone 4–5 (counts as 2× Zone 2 minutes)</td>
+        </tr>
+        <tr>
+          <td>Flexibility</td>
+          <td>Daily</td>
+          <td>15–30 minutes stretching or yoga</td>
+        </tr>
+        <tr>
+          <td>Balance</td>
+          <td>3× per week</td>
+          <td>Single-leg exercises, balance board work</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 class="h2">My workout structure</h3>
+    <div class="prose">
+      <p>I work out for 60–90 minutes every morning at 6 AM: <strong>20 minutes high-intensity cardio</strong>, then <strong>40–60 minutes full-body resistance training</strong>. Every session is logged. Progressive overload is non-negotiable.</p>
+    </div>
+
+    <h3 class="h2">For women — premenopausal</h3>
+    <div class="prose">
+      <p>Adjust exercise intensity across the menstrual cycle. <strong>Follicular phase (days 1–14):</strong> prioritize higher intensity and heavier loads — estrogen is high, strength peaks here. <strong>Luteal phase (days 15–28):</strong> moderate intensity, emphasize recovery and flexibility. Fatigue signals are stronger — listen to them.</p>
+    </div>
+
+    <h3 class="h2">For women — postmenopausal</h3>
+    <div class="prose">
+      <p>Strength training becomes even more critical post-menopause. Loss of estrogen accelerates muscle and bone loss. Prioritize heavy resistance training 3× per week, weight-bearing cardio, and higher protein (2.0 g/kg body weight).</p>
+    </div>
+  </section>
+
+  <!-- ── NUTRITION ── -->
+  <section class="section" id="nutrition">
+    <div class="s-label">Protocol · Nutrition</div>
+    <h2 class="h1">Every calorie must fight for its life</h2>
+    <div class="prose">
+      <p>My nutrition philosophy starts with the Don't Die Food Guide. Eat whole, minimally processed foods. Eliminate ultra-processed products, added sugar, and seed oil–dominated foods. Every food I eat earns its place by delivering maximum nutrition per calorie.</p>
+    </div>
+
+    <div class="callout">
+      <p class="callout-text">"Every calorie must fight for its life."</p>
+    </div>
+
+    <h3 class="h2">Daily Macro Targets</h3>
+    <div class="macro-strip">
+      <div class="macro-cell">
+        <span class="macro-num">2,250</span>
+        <span class="macro-unit">Calories<br>(10% restriction)</span>
+      </div>
+      <div class="macro-cell">
+        <span class="macro-num">130g</span>
+        <span class="macro-unit">Protein</span>
+      </div>
+      <div class="macro-cell">
+        <span class="macro-num">206g</span>
+        <span class="macro-unit">Carbohydrates</span>
+      </div>
+      <div class="macro-cell">
+        <span class="macro-num">101g</span>
+        <span class="macro-unit">Fat</span>
+      </div>
+    </div>
+
+    <h3 class="h2">Core Principles</h3>
+    <div class="prose">
+      <ul>
+        <li><strong>Time-restricted eating:</strong> My last meal is at noon. All calories consumed within a 6–8 hour window, finishing at least 4 hours before bed.</li>
+        <li><strong>Whole foods first:</strong> Vegetables, legumes, nuts, seeds, whole grains, fruits. Minimal animal products.</li>
+        <li><strong>Protein at every meal:</strong> 130 g daily target, distributed across meals for optimal muscle protein synthesis.</li>
+        <li><strong>Zero alcohol:</strong> Alcohol is a metabolic toxin. No safe amount has been established for longevity.</li>
+        <li><strong>Eliminate ultra-processed food:</strong> Engineered to override satiety signals and drive addiction-like consumption.</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Morning Meal — "Super Veggie"</h3>
+    <div class="prose">
+      <p>Black lentils, broccoli, cauliflower, mushrooms, garlic, ginger, lime juice, olive oil, hemp seeds, pumpkin seeds. High fiber, high phytonutrient density, anti-inflammatory profile.</p>
+    </div>
+
+    <h3 class="h2">Foods That Raise Resting Heart Rate</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Food / Substance</th>
+          <th>Effect</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Alcohol</td><td>+7–10 bpm the night after consumption</td></tr>
+        <tr><td>Ultra-processed food</td><td>Elevated RHR, worsened HRV</td></tr>
+        <tr><td>High-sugar meals</td><td>Blood glucose spikes raise sympathetic tone</td></tr>
+        <tr><td>Late-night eating</td><td>Disrupts sleep, elevates overnight HR</td></tr>
+        <tr><td>Excessive caffeine</td><td>Elevated RHR and anxiety response</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ── SKIN ── -->
+  <section class="section" id="skin">
+    <div class="s-label">Protocol · Skin Care</div>
+    <h2 class="h1">Skin age reversed from 64 to 36</h2>
+    <div class="prose">
+      <p>Skin is a window into systemic biological aging. My measured skin age improved from an equivalent of 64 to 36 years — a 28-year reversal. Both basic habits and advanced interventions contributed.</p>
+    </div>
+
+    <h3 class="h2">Foundation — everyone should do these</h3>
+    <div class="prose">
+      <ul>
+        <li><strong>Daily SPF 50+ sunscreen.</strong> UV exposure is the #1 driver of skin aging. Non-negotiable.</li>
+        <li><strong>Quality sleep.</strong> Growth hormone released during deep sleep repairs skin. Poor sleep = accelerated aging.</li>
+        <li><strong>Collagen peptides:</strong> 15–20 g daily. Vitamin C, niacinamide, zinc as cofactors.</li>
+        <li><strong>Hydration.</strong> Adequate water intake supports skin barrier function.</li>
+        <li><strong>Zero alcohol.</strong> Directly toxic to skin health — causes dehydration and collagen breakdown.</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Topical Protocol — daily</h3>
+    <div class="prose">
+      <ul>
+        <li>Tretinoin (prescription-strength retinoic acid — requires physician)</li>
+        <li>Niacinamide serum (10%)</li>
+        <li>Vitamin C serum (15–20%)</li>
+        <li>SPF 50+ broad-spectrum sunscreen every morning</li>
+        <li>Peptide-based moisturizer</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Advanced Therapies — VRIL Protocol</h3>
+    <div class="prose">
+      <ul>
+        <li><strong>Fraxel laser:</strong> 1927 nm (surface, pigmentation) and 1550 nm (deeper remodeling). 1–2× per year.</li>
+        <li><strong>Sofwave ultrasound:</strong> Non-invasive skin tightening via focused ultrasound energy.</li>
+        <li><strong>Red/NIR light therapy:</strong> Daily photobiomodulation for collagen stimulation.</li>
+        <li><strong>RF microneedling:</strong> Radiofrequency-assisted collagen induction.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── ORAL ── -->
+  <section class="section" id="oral">
+    <div class="s-label">Protocol · Oral Care</div>
+    <h2 class="h1">9-Step Oral Care Protocol</h2>
+    <div class="prose">
+      <p>Oral health is directly linked to cardiovascular disease, dementia, and all-cause mortality. Gum bacteria enter the bloodstream and drive systemic inflammation. The mouth is not separate from the body.</p>
+    </div>
+
+    <ul class="step-list mt-md">
+      <li class="step-item">
+        <span class="step-n">01</span>
+        <span class="step-body"><strong>Waterpik (water flosser)</strong> — daily. Removes biofilm between teeth and below the gumline that floss alone misses.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">02</span>
+        <span class="step-body"><strong>Floss</strong> — daily. Traditional floss after water flosser for mechanical disruption.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">03</span>
+        <span class="step-body"><strong>Electric toothbrush</strong> — twice daily. Oscillating/rotating heads remove significantly more plaque than manual brushing.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">04</span>
+        <span class="step-body"><strong>Tongue scraper</strong> — daily. Removes bacteria responsible for bad breath and systemic bacterial load.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">05</span>
+        <span class="step-body"><strong>Fluoride toothpaste</strong> — evidence-based cavity prevention. Prescription-strength if cavity-prone.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">06</span>
+        <span class="step-body"><strong>Antiseptic mouthwash</strong> — after brushing. Alcohol-free rinse daily; chlorhexidine periodically.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">07</span>
+        <span class="step-body"><strong>Professional cleaning every 6 months</strong> — more frequently if periodontal disease is present.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">08</span>
+        <span class="step-body"><strong>Night guard if bruxism</strong> — teeth grinding accelerates wear and can cause jaw dysfunction.</span>
+      </li>
+      <li class="step-item">
+        <span class="step-n">09</span>
+        <span class="step-body"><strong>Eliminate sugar and refined carbs</strong> — the primary substrate for cariogenic bacteria (<em>Streptococcus mutans</em>).</span>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ── HAIR ── -->
+  <section class="section" id="hair">
+    <div class="s-label">Protocol · Hair</div>
+    <h2 class="h1">Maintaining full hair despite genetic predisposition to baldness</h2>
+    <div class="prose">
+      <p>Hair loss is largely genetic but highly treatable with modern interventions. I have maintained full hair coverage despite significant genetic risk. The key is starting early and applying evidence-based interventions consistently.</p>
+    </div>
+
+    <h3 class="h2">Evidence-Based Protocol</h3>
+    <div class="prose">
+      <ul>
+        <li><strong>Minoxidil topical 5%</strong> — applied daily to scalp. Vasodilator that increases follicle blood flow. Gold standard, OTC.</li>
+        <li><strong>Minoxidil oral 3.75 mg</strong> — daily. More systemic effect. Requires physician supervision.</li>
+        <li><strong>Finasteride / Dutasteride</strong> — DHT blocker. Most effective intervention for androgenetic alopecia. Prescription required. Discuss risks with your physician.</li>
+        <li><strong>Peptide serum</strong> — growth factor-rich topical applied daily to scalp.</li>
+        <li><strong>Ketoconazole shampoo</strong> — reduces scalp inflammation linked to hair loss.</li>
+        <li><strong>Red light therapy cap (655 nm)</strong> — 6 minutes daily. Low-level laser therapy has clinical evidence for stimulating follicle activity.</li>
+        <li><strong>Scalp massage</strong> — 4–5 minutes daily. Mechanical stimulation improves blood flow to follicles.</li>
+      </ul>
+    </div>
+    <div class="prose">
+      <p>Track with monthly photos in consistent lighting. Results require 6–12 months of consistent application to assess properly.</p>
+    </div>
+  </section>
+
+  <!-- ── WATER ── -->
+  <section class="section" id="water">
+    <div class="s-label">Protocol · Clean Water</div>
+    <h2 class="h1">Clean Water Protocol</h2>
+    <div class="prose">
+      <p>Water quality matters. Municipal tap water contains variable levels of chlorine, chloramines, fluoride, pharmaceuticals, PFAS ("forever chemicals"), and heavy metals. Filtering your water is one of the lowest-cost, highest-impact interventions available.</p>
+    </div>
+
+    <h3 class="h2">Filtration — ranked by efficacy</h3>
+    <div class="prose">
+      <ul>
+        <li><strong>Reverse Osmosis (RO):</strong> Gold standard. Removes 95–99% of contaminants including PFAS, heavy metals, nitrates, and most pharmaceuticals. Remineralize with electrolytes after filtering.</li>
+        <li><strong>Carbon block filter:</strong> Effective against chlorine, VOCs, some pesticides. Less effective than RO for PFAS and heavy metals.</li>
+        <li><strong>Pitcher filters (Brita, etc.):</strong> Better than nothing. Limited efficacy for PFAS and heavy metals.</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Hydration Target</h3>
+    <div class="prose">
+      <p>~3 liters daily for most adults. Adjust upward for exercise, heat, and body mass. Urine color: pale yellow — not clear (over-hydration) or dark (under-hydration).</p>
+    </div>
+
+    <h3 class="h2">Avoid</h3>
+    <div class="prose">
+      <ul>
+        <li>Single-use plastic bottles — leach microplastics and BPA/BPS</li>
+        <li>Unfiltered tap water in areas with known contamination</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── FEMALE ── -->
+  <section class="section" id="female">
+    <div class="s-label">Protocol · Female</div>
+    <h2 class="h1">Female Protocol</h2>
+    <div class="prose">
+      <p>Female physiology is distinct from male physiology. The menstrual cycle creates monthly variations in hormones that affect optimal exercise intensity, nutrition, recovery, and supplementation. This section addresses those differences directly.</p>
+    </div>
+
+    <h3 class="h2">Follicular Phase — Days 1–14</h3>
+    <div class="prose">
+      <p>Estrogen rises. Energy and strength are typically higher. Prioritize:</p>
+      <ul>
+        <li>Higher-intensity training, heavier loads</li>
+        <li>Compound strength movements</li>
+        <li>Moderate carbohydrate intake to fuel performance</li>
+        <li>Standard protein target (1.6–2.0 g/kg)</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Luteal Phase — Days 15–28</h3>
+    <div class="prose">
+      <p>Progesterone rises, body temperature elevates. Prioritize:</p>
+      <ul>
+        <li>Moderate-intensity training; reduce maximal efforts</li>
+        <li>Flexibility, yoga, recovery-focused work</li>
+        <li>Slightly higher caloric intake (100–300 kcal) — metabolic rate elevates</li>
+        <li>Higher protein to counter increased muscle protein breakdown</li>
+        <li>Magnesium glycinate for sleep and PMS symptoms</li>
+        <li>Iron-rich foods if menstrual blood loss is significant</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Perimenopause &amp; Menopause</h3>
+    <div class="prose">
+      <p>Declining estrogen accelerates muscle and bone loss. This is a critical intervention window:</p>
+      <ul>
+        <li><strong>Increase strength training</strong> to 3–4× per week, with heavy loads</li>
+        <li><strong>Protein to 2.0 g/kg</strong> body weight — higher than standard recommendations</li>
+        <li><strong>Weight-bearing cardio</strong> daily for bone health</li>
+        <li><strong>Discuss HRT with your physician</strong> — hormone replacement has well-documented benefits for muscle, bone, cardiovascular, and cognitive health when initiated early in menopause</li>
+        <li><strong>Creatine 5 g daily</strong> — particularly beneficial for women, bone density, and muscle preservation</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── PREGNANCY ── -->
+  <section class="section" id="pregnancy">
+    <div class="s-label">Protocol · Pregnancy</div>
+    <h2 class="h1">Pregnancy Guidance</h2>
+    <div class="prose">
+      <p>Always consult a licensed physician before starting, stopping, or modifying any supplement or medication during pregnancy. This reflects general evidence-based guidance — individual circumstances vary significantly.</p>
+    </div>
+
+    <h3 class="h2">Nutritional Targets</h3>
+    <table class="data-table mt-md">
+      <thead>
+        <tr>
+          <th>Nutrient</th>
+          <th>Target</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Protein</td><td>100 g+ / day</td><td>Fetal tissue development</td></tr>
+        <tr><td>Folate / Folic Acid</td><td>400–800 mcg / day</td><td>Neural tube defect prevention — begin before conception</td></tr>
+        <tr><td>Iron</td><td>27 mg / day</td><td>Plasma volume expands ~50%; iron needs increase substantially</td></tr>
+        <tr><td>DHA / Omega-3</td><td>200–300 mg DHA / day</td><td>Fetal brain and retinal development</td></tr>
+        <tr><td>Iodine</td><td>220 mcg / day</td><td>Fetal thyroid and neurological development</td></tr>
+        <tr><td>Vitamin D</td><td>1,500–2,000 IU / day</td><td>Most women are deficient; bone and immune support</td></tr>
+        <tr><td>Choline</td><td>450 mg / day</td><td>Brain development; often missing from prenatal vitamins</td></tr>
+      </tbody>
+    </table>
+
+    <h3 class="h2">Exercise During Pregnancy</h3>
+    <div class="prose">
+      <ul>
+        <li>150 minutes moderate aerobic activity per week</li>
+        <li>90 minutes strength training per week</li>
+        <li>Avoid supine exercise after first trimester (pressure on vena cava)</li>
+        <li>Avoid contact sports and activities with fall risk</li>
+        <li>Listen to your body; reduce intensity as needed</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Supplement Safety</h3>
+    <div class="prose mt-sm">
+      <p><span class="pill">Generally safe</span> Folate · Iron · DHA · Vitamin D · Iodine · Choline · Magnesium glycinate · Probiotics</p>
+      <p><span class="pill">Generally avoid</span> High-dose retinol · Herbal supplements (ashwagandha, ginkgo, etc.) · Most non-prenatal supplements</p>
+    </div>
+  </section>
+
+  <!-- ── MEASUREMENT ── -->
+  <section class="section" id="measurement">
+    <div class="s-label">Protocol · Measurement</div>
+    <h2 class="h1">Measurement Protocol</h2>
+    <div class="prose">
+      <p>You cannot optimize what you don't measure. The protocol prioritizes high-signal measurements that directly guide decision-making. Start with the basics; add advanced testing as you build discipline and consistency.</p>
+    </div>
+
+    <table class="data-table mt-md">
+      <thead>
+        <tr>
+          <th>Measurement</th>
+          <th>Frequency</th>
+          <th>Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Sleep quality &amp; duration</td><td>Nightly</td><td>Primary recovery signal; guides next-day training</td></tr>
+        <tr><td>Resting heart rate</td><td>Daily</td><td>Overtraining, illness, alcohol, poor sleep detector</td></tr>
+        <tr><td>HRV</td><td>Daily</td><td>Autonomic nervous system recovery status</td></tr>
+        <tr><td>Body weight</td><td>Daily</td><td>Trend tracking; water fluctuations are normal day-to-day</td></tr>
+        <tr><td>Blood glucose (CGM)</td><td>Continuous</td><td>Post-meal glucose response; metabolic health</td></tr>
+        <tr><td>Comprehensive blood panel</td><td>Quarterly</td><td>Lipids, glucose, HbA1c, liver, kidney, hormones, CRP</td></tr>
+        <tr><td>DEXA scan</td><td>Annually</td><td>Body composition, bone mineral density</td></tr>
+        <tr><td>VO₂ max test</td><td>Annually</td><td>Strongest single longevity predictor</td></tr>
+        <tr><td>Epigenetic clock (biological age)</td><td>Annually</td><td>Rate of biological aging; protocol efficacy</td></tr>
+        <tr><td>Coronary calcium score (CAC)</td><td>Every 3–5 years</td><td>Cardiovascular disease risk quantification</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ── ROUTINE ── -->
+  <section class="section" id="routine">
+    <div class="s-label">My Daily Routine</div>
+    <h2 class="h1">A day in the life</h2>
+    <div class="prose">
+      <p>This is my complete daily schedule — documented precisely. I follow this routine 365 days per year. <strong>Consistency is the active ingredient.</strong></p>
+    </div>
+
+    <div class="routine-list mt-md">
+      <div class="routine-row">
+        <div class="routine-time">8:30 PM</div>
+        <div class="routine-desc"><strong>Bedtime.</strong> Room at 67°F. Blackout curtains. No phone. Oura Ring on. Sleep tracker recording.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">5:00 AM</div>
+        <div class="routine-desc"><strong>Wake up.</strong> Morning measurements: weight, HRV, RHR, sleep score. 5 minutes meditation.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">5:10 AM</div>
+        <div class="routine-desc"><strong>Morning supplements.</strong> VRIL Longevity Mix, creatine (5 g), NMN (1 g), collagen peptides (15 g), vitamin D (2,000 IU), omega-3 (4 g EPA/DHA), zinc (15 mg), magnesium (500 mg).</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">5:25 AM</div>
+        <div class="routine-desc"><strong>Pre-workout.</strong> VRIL Longevity Mix with water. Creatine already taken.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">5:30 AM</div>
+        <div class="routine-desc"><strong>Morning light.</strong> 10–20 minutes outdoor sunlight exposure to anchor circadian rhythm.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">6:00 AM</div>
+        <div class="routine-desc"><strong>Workout.</strong> 60–90 minutes. 20-minute high-intensity cardio, then full-body resistance training. Every session logged.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">7:30 AM</div>
+        <div class="routine-desc"><strong>Sauna.</strong> 20 minutes at 175°F (79°C). Dry Finnish sauna. Ice pack for testicular protection. Cold rinse after.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">8:00 AM</div>
+        <div class="routine-desc"><strong>First Meal — "Super Veggie."</strong> Black lentils (45 g dry), broccoli, cauliflower, mushrooms, garlic, ginger, lime juice, olive oil, hemp seeds, pumpkin seeds. With morning supplement stack.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">8:30 AM</div>
+        <div class="routine-desc"><strong>Skin care.</strong> Tretinoin, vitamin C serum, niacinamide, SPF 50 sunscreen. Red/NIR light panel (10 min).</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">9:00 AM</div>
+        <div class="routine-desc"><strong>Deep work.</strong> Focused cognitive work block. No meetings before noon when possible.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">11:00 AM</div>
+        <div class="routine-desc"><strong>Second Meal — "Nutty Pudding."</strong> Macadamia, walnuts, Brazil nuts, flaxseed, chia, sunflower seeds, hemp seeds, pumpkin seeds, cacao nibs, berries. ~30–40 g protein. Second supplement stack.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">12:00 PM</div>
+        <div class="routine-desc"><strong>Third and final meal of the day.</strong> Completes daily macros. Fasting begins — no food for the next ~17–18 hours.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">1:00 PM</div>
+        <div class="routine-desc"><strong>Afternoon work.</strong> Meetings, collaboration, creative work.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">4:00 PM</div>
+        <div class="routine-desc"><strong>Evening movement (optional).</strong> Light walking, flexibility work. Not high-intensity — too close to bedtime.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">7:30 PM</div>
+        <div class="routine-desc"><strong>Wind-down.</strong> All screens off. Red light only. Reading, journaling, gentle stretching. Full 9-step oral care routine.</div>
+      </div>
+      <div class="routine-row">
+        <div class="routine-time">8:30 PM</div>
+        <div class="routine-desc"><strong>Bedtime. Repeat.</strong></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── HBOT ── -->
+  <section class="section" id="hbot">
+    <div class="s-label">Advanced · HBOT</div>
+    <h2 class="h1">Hyperbaric Oxygen Therapy</h2>
+    <div class="prose">
+      <p>HBOT ranks among my highest-value health therapies based on measured outcomes. Breathing 100% oxygen at elevated atmospheric pressure dramatically increases dissolved oxygen in plasma, reaching tissues that red blood cells cannot access.</p>
+    </div>
+
+    <h3 class="h2">The Protocol</h3>
+    <div class="prose">
+      <ul>
+        <li>60 sessions (intensive initial course)</li>
+        <li>90 minutes per session</li>
+        <li>100% oxygen at 2.0 atmospheres absolute (ATA)</li>
+        <li>5 sessions per week</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Measured Results</h3>
+    <div class="bm-grid">
+      <div class="bm-cell">
+        <div class="bm-label">Inflammation (hsCRP)</div>
+        <div class="bm-val">Below detectable limits</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Telomere Length</div>
+        <div class="bm-val">+2.6% (10.3 → 11.4 kb)</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">pTAU217 (dementia marker)</div>
+        <div class="bm-val">28.6% reduction</div>
+      </div>
+      <div class="bm-cell">
+        <div class="bm-label">Senescent Cells</div>
+        <div class="bm-val">Significant reduction (Efrati protocol)</div>
+      </div>
+    </div>
+
+    <div class="prose">
+      <p><strong>Important:</strong> HBOT requires physician supervision and prescription in most countries. Not all chambers are equivalent — soft chambers at lower pressures have limited clinical evidence compared to hard-shell chambers at ≥1.5 ATA.</p>
+    </div>
+  </section>
+
+  <!-- ── SAUNA ── -->
+  <section class="section" id="sauna">
+    <div class="s-label">Advanced · Sauna</div>
+    <h2 class="h1">Sauna Protocol</h2>
+    <div class="prose">
+      <p>Daily sauna use is one of my highest-ROI interventions. Finnish population studies consistently show dramatic mortality reduction correlated with regular sauna use — results comparable to aerobic exercise.</p>
+    </div>
+
+    <div class="callout">
+      <p class="callout-text">63% reduction in cardiovascular mortality and 40% reduction in all-cause mortality in Finnish cohort studies (4–7 sessions/week vs. 1 session/week).</p>
+    </div>
+
+    <h3 class="h2">The Protocol</h3>
+    <div class="prose">
+      <ul>
+        <li>Daily, 7 days per week</li>
+        <li>20 minutes at 175°F (79°C)</li>
+        <li>Dry Finnish sauna</li>
+        <li>Ice pack on testes (heat damages sperm production and testosterone)</li>
+        <li>Cold shower after</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Toxin Elimination — after 15 sessions</h3>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Toxin</th>
+          <th>Change</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>2,4-D (herbicide)</td><td>−65%</td></tr>
+        <tr><td>MEP (phthalate metabolite)</td><td>−100%</td></tr>
+        <tr><td>MEHP (phthalate metabolite)</td><td>−100%</td></tr>
+      </tbody>
+    </table>
+
+    <h3 class="h2">Key Mechanisms</h3>
+    <div class="prose">
+      <ul>
+        <li>Heat shock protein induction (cellular stress response, protein quality control)</li>
+        <li>Cardiovascular conditioning (heart rate elevation to 100–150 bpm)</li>
+        <li>Growth hormone release (acute 2× spike)</li>
+        <li>Toxin elimination through sweat</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ── STEM CELLS ── -->
+  <section class="section" id="stemcells">
+    <div class="s-label">Advanced · Stem Cells</div>
+    <h2 class="h1">Stem Cell Therapy</h2>
+    <div class="prose">
+      <p>I have received mesenchymal stem cell (MSC) injections as part of my experimental protocol. <strong>This is research-stage therapy.</strong> I include it for transparency — not as a recommendation.</p>
+      <ul>
+        <li>Cell type: Mesenchymal stem cells (MSCs)</li>
+        <li>Quantity: 300 million cells per session</li>
+        <li>Administration: Intravenous infusion</li>
+        <li>Purpose: Anti-inflammatory signaling, potential tissue regeneration</li>
+      </ul>
+      <p>Evidence for longevity benefit in healthy humans remains preliminary. Risks include immune reactions, contamination, and unknown long-term effects. Pursue only through regulated, peer-reviewed clinical settings.</p>
+    </div>
+  </section>
+
+  <!-- ── GENE THERAPY ── -->
+  <section class="section" id="genetherapy">
+    <div class="s-label">Advanced · Gene Therapy</div>
+    <h2 class="h1">Gene Therapy — Follistatin</h2>
+    <div class="prose">
+      <p>I have undergone experimental gene therapy targeting follistatin — a protein that inhibits myostatin, thereby promoting muscle growth and potentially longevity. <strong>This is cutting-edge, high-risk experimental research.</strong></p>
+      <p>Follistatin gene therapy is not approved for human use in most jurisdictions. I underwent this in a research context under physician supervision. I share this for transparency and to advance scientific understanding — not as a recommendation. The risk-benefit calculation for healthy individuals remains highly uncertain.</p>
+    </div>
+  </section>
+
+  <!-- ── PRESCRIPTIONS ── -->
+  <section class="section" id="prescriptions">
+    <div class="s-label">Advanced · Prescriptions</div>
+    <h2 class="h1">Prescription Medications</h2>
+    <div class="prose">
+      <p>I take several prescription medications for longevity rationales beyond their standard indications. These require physician supervision. Listed for transparency and scientific discussion — not as recommendations.</p>
+    </div>
+
+    <table class="data-table mt-md">
+      <thead>
+        <tr>
+          <th>Medication</th>
+          <th>Dose</th>
+          <th>Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Acarbose</td>
+          <td>200 mg with meals</td>
+          <td>Alpha-glucosidase inhibitor; blunts post-meal glucose spikes; extends lifespan in ITP mouse studies</td>
+        </tr>
+        <tr>
+          <td>Tadalafil</td>
+          <td>2.5 mg daily</td>
+          <td>PDE5 inhibitor; endothelial function, penile blood flow, potential cardiovascular benefit</td>
+        </tr>
+        <tr>
+          <td>Candesartan</td>
+          <td>8 mg daily</td>
+          <td>ARB; blood pressure optimization; RAAS modulation; possible neuroprotection</td>
+        </tr>
+        <tr>
+          <td>Empagliflozin (Jardiance)</td>
+          <td>10 mg daily</td>
+          <td>SGLT2 inhibitor; metabolic benefits beyond glucose; cardiovascular and renal protection</td>
+        </tr>
+        <tr>
+          <td>Minoxidil</td>
+          <td>3.75 mg daily</td>
+          <td>Hair retention; oral form has more systemic effect than topical</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="caption">All medications taken under physician supervision with ongoing monitoring. Do not start prescription medications without a licensed physician.</p>
+  </section>
+
+  <!-- ── RED LIGHT ── -->
+  <section class="section" id="redlight">
+    <div class="s-label">Advanced · Red / NIR Light</div>
+    <h2 class="h1">Red &amp; Near-Infrared Light Therapy</h2>
+    <div class="prose">
+      <p>Photobiomodulation (PBM) using red (630–680 nm) and near-infrared (800–1100 nm) light has growing evidence for mitochondrial stimulation, collagen synthesis, inflammation reduction, and hair follicle activation.</p>
+    </div>
+
+    <h3 class="h2">VRIL Use Cases</h3>
+    <div class="prose">
+      <ul>
+        <li><strong>Full-body panel:</strong> 10–20 minutes daily. Supports skin health, mitochondrial function, and systemic recovery.</li>
+        <li><strong>Hair growth cap (655 nm):</strong> 6 minutes daily. Low-level laser therapy for androgenetic alopecia.</li>
+        <li><strong>Face panel:</strong> Skin collagen stimulation and anti-inflammatory signaling.</li>
+      </ul>
+    </div>
+
+    <h3 class="h2">Device Notes</h3>
+    <div class="prose">
+      <p>Not all devices are equal. Key parameters: irradiance (mW/cm²) at treatment distance, wavelength accuracy, pulsing vs. continuous wave. Avoid cheap devices with inflated specifications. Look for peer-reviewed clinical wavelengths: 630 nm, 660 nm, 810 nm, 850 nm, 1064 nm.</p>
+    </div>
+  </section>
+
+  <!-- DISCLAIMER -->
+  <div class="disclaimer" id="disclaimer">
+    <strong>Medical Disclaimer.</strong> This website is for informational and educational purposes only. It does not constitute medical advice, diagnosis, or treatment. Biological age claims presented here are preliminary and subject to peer review. All protocols described are experimental and reflect a personal regimen under physician supervision. Results are individual, not guaranteed, and may not be replicable. Always consult a licensed physician before starting any new health protocol, supplement, medication, or therapy. Some interventions described carry significant risks.<br><br>
+    © VRIL Protocol. All rights reserved.
+  </div>
+
+</div><!-- /content -->
+</main>
+
+</div><!-- /layout -->
+
+<!-- ── FOOTER ── -->
+<footer>
+  <span>© VRIL Protocol</span>
+  <span class="foot-dot"></span>
+  <a href="#top">vrilprotocol.com</a>
+  <span class="foot-dot"></span>
+  <a href="#top">Back to Top</a>
+  <span class="foot-dot"></span>
+  <a href="#disclaimer">Disclaimer</a>
+</footer>
+
+<script>
+  /* ── Toggle nav sections ── */
+  function toggleNav(btn) {
+    const isOpen = btn.classList.toggle('is-open');
+    const links = btn.nextElementSibling;
+    links.classList.toggle('is-open', isOpen);
+  }
+
+  /* ── Active sidebar link on scroll ── */
+  (function () {
+    const sections = Array.from(document.querySelectorAll('section[id], div[id]'));
+    const navLinks = Array.from(document.querySelectorAll('.nav-links a'));
+
+    function getActive() {
+      const scrollY = window.scrollY + 120;
+      let active = null;
+      for (const sec of sections) {
+        if (sec.offsetTop <= scrollY) active = sec.id;
+      }
+      return active;
+    }
+
+    function update() {
+      const id = getActive();
+      navLinks.forEach(a => {
+        const href = a.getAttribute('href');
+        a.classList.toggle('is-active', href === '#' + id);
+      });
+    }
+
+    window.addEventListener('scroll', update, { passive: true });
+    update();
+  })();
+
+  /* ── Smooth scroll offset for fixed header ── */
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
+    a.addEventListener('click', e => {
+      const target = document.querySelector(a.getAttribute('href'));
+      if (!target) return;
+      e.preventDefault();
+      const top = target.getBoundingClientRect().top + window.scrollY - 32;
+      window.scrollTo({ top, behavior: 'smooth' });
+    });
+  });
+</script>
+</body>
+</html>

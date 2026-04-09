@@ -6,10 +6,10 @@
 *.log
 
 # Next.js
-frontend/.next/
+apps/web/.next/
 
 # Generated output
-output/
+vril-output/
 
 # Dependencies
 node_modules/

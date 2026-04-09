@@ -1,5 +1,5 @@
 {
-  "name": "vril-bloodwork-backend",
+  "name": "@vrillabs/api",
   "version": "1.0.0",
   "description": "VRIL Bloodwork Upload System — Backend API",
   "main": "src/app.js",
