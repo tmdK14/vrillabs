@@ -1,18 +1,21 @@
 version: '3.9'
 
+# ── Local development only ─────────────────────────────────────────────────────
+# Copy .env.example → .env and fill in values before running.
+# NEVER commit real credentials to this file.
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER:     vril
-      POSTGRES_PASSWORD: vril_secret
-      POSTGRES_DB:       vril_bloodwork
+      POSTGRES_USER:     ${POSTGRES_USER:-vril}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB:       ${POSTGRES_DB:-vril_bloodwork}
     ports:
       - '5432:5432'
     volumes:
       - pg_data:/var/lib/postgresql/data
-      - ./apps/api/src/db/schema.sql:/docker-entrypoint-initdb.d/schema.sql
 
   api:
     build:
