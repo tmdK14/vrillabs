@@ -4,6 +4,13 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Design tokens ───────────────────────────────────────────────────────────── */
+:root {
+  --f--sans:    'Bebas Neue', Impact, sans-serif;
+  --f--body:    'Inter', system-ui, -apple-system, sans-serif;
+  --f--mono:    'Space Mono', 'Courier New', monospace;
+}
+
 /* ── Base reset ─────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -15,7 +22,7 @@ html {
 body {
   background: #0a0a0f;
   color: #ffffff;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  font-family: var(--f--body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.65;

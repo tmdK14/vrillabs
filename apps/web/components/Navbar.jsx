@@ -14,7 +14,7 @@ const NAV_LINKS = [
   },
   {
     label: 'GITHUB',
-    href: 'https://github.com/vrillabs', // placeholder — update when repo is public
+    href: 'https://github.com/devrilled/vrillabs', // placeholder — update when repo is public
     external: true,
   },
   {
@@ -42,8 +42,9 @@ export default function Navbar() {
         {/* ── Logo ─────────────────────────────────────────────────────── */}
         <Link
           href="/"
-          className="font-display text-[1.9rem] leading-none tracking-[0.06em] uppercase text-white
+          className="leading-none tracking-[0.06em] uppercase text-white
                      hover:opacity-70 transition-opacity duration-200 no-underline select-none"
+          style={{ fontFamily: 'var(--f--sans)', fontSize: '1.9rem' }}
           aria-label="VRIL Labs — Home"
         >
           VRIL
