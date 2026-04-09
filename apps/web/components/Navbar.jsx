@@ -30,11 +30,16 @@ export default function Navbar() {
         {/* Logo */}
         <Link
           href="/"
-          className="leading-none tracking-[0.06em] uppercase text-white hover:opacity-70 transition-opacity duration-200 no-underline select-none"
-          style={{ fontFamily: 'var(--f-sans)', fontSize: '1.9rem' }}
+          className="flex items-center gap-2.5 leading-none no-underline select-none hover:opacity-70 transition-opacity duration-200"
           aria-label="VRIL Labs — Home"
         >
-          VRIL
+          <img src="/logo.png" alt="VRIL logo" className="w-6 h-6 object-contain" />
+          <span
+            className="tracking-[0.06em] uppercase text-white"
+            style={{ fontFamily: 'var(--f-sans)', fontSize: '1.9rem', lineHeight: 1 }}
+          >
+            VRIL
+          </span>
         </Link>
 
         {/* Desktop nav */}
