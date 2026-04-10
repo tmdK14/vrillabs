@@ -55,10 +55,10 @@ async function runAnalysis(submissionId) {
 
   // Create analysis record in processing state
   const { rows: anaRows } = await db.query(
-    `INSERT INTO bloodwork_analyses (submission_id, discord_id, status)
-     VALUES ($1, $2, 'processing')
+    `INSERT INTO bloodwork_analyses (submission_id, discord_id, email, status)
+     VALUES ($1, $2, $3, 'processing')
      RETURNING id`,
-    [submissionId, sub.discord_id]
+    [submissionId, sub.discord_id || null, sub.email || null]
   );
   const analysisId = anaRows[0].id;
 
@@ -107,7 +107,7 @@ async function runAnalysis(submissionId) {
  * Returns all completed analyses for a user, newest first.
  */
 async function getHistory(req, res) {
-  const { discordId } = req.params;
+  const { userKey } = req.params; // discord_id OR email
 
   const { rows } = await db.query(
     `SELECT a.id, a.submission_id, a.status, a.overall_score, a.biological_age,
@@ -115,10 +115,10 @@ async function getHistory(req, res) {
             s.file_name
      FROM bloodwork_analyses a
      LEFT JOIN bloodwork_submissions s ON s.id = a.submission_id
-     WHERE a.discord_id = $1
+     WHERE a.discord_id = $1 OR a.email = $1
      ORDER BY a.created_at DESC
      LIMIT 50`,
-    [discordId]
+    [userKey]
   );
 
   return res.status(200).json(rows);

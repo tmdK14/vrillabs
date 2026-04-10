@@ -7,6 +7,33 @@ const db = require('./index');
 
 const migrations = [
   {
+    name: '002_email_login_support',
+    sql: `
+      -- OTP verification tokens for email login
+      CREATE TABLE IF NOT EXISTS email_verifications (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        email      VARCHAR(255) NOT NULL,
+        otp        VARCHAR(6)   NOT NULL,
+        expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+        used       BOOLEAN NOT NULL DEFAULT FALSE,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_email_verifications_email
+        ON email_verifications(email);
+
+      -- Allow email-based users (no Discord ID)
+      ALTER TABLE bloodwork_submissions
+        ALTER COLUMN discord_id DROP NOT NULL;
+      ALTER TABLE bloodwork_submissions
+        ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+
+      ALTER TABLE bloodwork_analyses
+        ALTER COLUMN discord_id DROP NOT NULL;
+      ALTER TABLE bloodwork_analyses
+        ADD COLUMN IF NOT EXISTS email VARCHAR(255);
+    `,
+  },
+  {
     name: '001_create_bloodwork_analyses',
     sql: `
       CREATE TABLE IF NOT EXISTS bloodwork_analyses (

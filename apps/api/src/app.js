@@ -60,6 +60,7 @@ app.get('/health', (_req, res) => res.status(200).json({ status: 'ok' }));
 
 // ── Routes ────────────────────────────────────────────────────────────────────
 
+app.use(require('./routes/auth'));
 app.use(require('./routes/upload'));
 app.use(require('./routes/submission'));
 app.use(require('./routes/analysis'));

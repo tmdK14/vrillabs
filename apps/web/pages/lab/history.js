@@ -112,13 +112,13 @@ export default function HistoryPage() {
   const [loading, setLoading] = useState(true);
   const [downloading, setDownloading] = useState(null);
 
-  const discordId = session?.user?.discordId;
-  const username  = session?.user?.username || session?.user?.name || '';
+  const userKey  = session?.user?.discordId || session?.user?.email;
+  const username = session?.user?.username || session?.user?.name || '';
 
   useEffect(() => {
-    if (!discordId) return;
+    if (!userKey) return;
 
-    fetch(`${API}/history/${discordId}`)
+    fetch(`${API}/history/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
       .then(data => { setRows(Array.isArray(data) ? data : []); setLoading(false); })
       .catch(() => setLoading(false));

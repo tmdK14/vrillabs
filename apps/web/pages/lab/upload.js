@@ -24,6 +24,7 @@ export default function LabUploadPage() {
   const fileInputRef                  = useRef(null);
 
   const discordId = session?.user?.discordId;
+  const userEmail = session?.user?.email;
 
   function handleFile(f) {
     if (!f) return;
@@ -50,13 +51,14 @@ export default function LabUploadPage() {
     e.preventDefault();
     setError(null);
 
-    if (!discordId) { setError('Session error — please sign in again.'); return; }
-    if (!file)      { setError('Please select a file to upload.'); return; }
+    if (!discordId && !userEmail) { setError('Session error — please sign in again.'); return; }
+    if (!file)                    { setError('Please select a file to upload.'); return; }
 
     setLoading(true);
     try {
       const body = new FormData();
-      body.append('discord_id', discordId);
+      if (discordId) body.append('discord_id', discordId);
+      if (userEmail) body.append('email', userEmail);
       body.append('file', file);
       body.append('peptide_stack_interest', String(peptideInterest));
 

@@ -12,15 +12,16 @@ const DISCORD_ID_RE = /^\d{17,19}$/;
  * Body: multipart/form-data { file, discord_id }
  */
 async function uploadBloodwork(req, res) {
-  const rawDiscordId          = (req.body.discord_id || '').trim();
-  const peptideStackInterest  = req.body.peptide_stack_interest === 'true';
+  const rawDiscordId         = (req.body.discord_id || '').trim();
+  const rawEmail             = (req.body.email       || '').trim().toLowerCase();
+  const peptideStackInterest = req.body.peptide_stack_interest === 'true';
 
-  if (!rawDiscordId) {
-    return res.status(400).json({ error: 'discord_id is required' });
-  }
+  // Must have either a valid Discord ID or an email
+  const hasDiscord = DISCORD_ID_RE.test(rawDiscordId);
+  const hasEmail   = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail);
 
-  if (!DISCORD_ID_RE.test(rawDiscordId)) {
-    return res.status(400).json({ error: 'Invalid discord_id format' });
+  if (!hasDiscord && !hasEmail) {
+    return res.status(400).json({ error: 'A valid discord_id or email is required.' });
   }
 
   if (!req.file) {
@@ -38,10 +39,10 @@ async function uploadBloodwork(req, res) {
   const { rows: recentRows } = await db.query(
     `SELECT COUNT(*) AS cnt
      FROM bloodwork_analyses
-     WHERE discord_id = $1
+     WHERE (discord_id = $1 OR email = $2)
        AND status IN ('processing', 'complete')
        AND created_at > NOW() - INTERVAL '7 days'`,
-    [rawDiscordId]
+    [hasDiscord ? rawDiscordId : null, hasEmail ? rawEmail : null]
   );
   if (parseInt(recentRows[0].cnt, 10) >= 2) {
     return res.status(429).json({
@@ -64,17 +65,21 @@ async function uploadBloodwork(req, res) {
     return res.status(500).json({ error: 'File upload failed. Please try again.' });
   }
 
+  const discordId = hasDiscord ? rawDiscordId : null;
+  const email     = hasEmail   ? rawEmail     : null;
+  const userKey   = discordId || email;
+
   try {
     const { rows } = await db.query(
-      `INSERT INTO bloodwork_submissions (id, discord_id, file_url, file_name, peptide_stack_interest)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO bloodwork_submissions (id, discord_id, email, file_url, file_name, peptide_stack_interest)
+       VALUES ($1, $2, $3, $4, $5, $6)
        RETURNING id, status, created_at`,
-      [submissionId, rawDiscordId, s3Key, req.file.originalname, peptideStackInterest]
+      [submissionId, discordId, email, s3Key, req.file.originalname, peptideStackInterest]
     );
 
     const submission = rows[0];
 
-    await auditLog('upload', rawDiscordId, { submission_id: submissionId, ip: req.ip });
+    await auditLog('upload', userKey, { submission_id: submissionId, ip: req.ip });
 
     // Fire-and-forget: run Claude analysis in background — don't block the response
     if (process.env.ANTHROPIC_API_KEY) {

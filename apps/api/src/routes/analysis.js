@@ -4,7 +4,7 @@ const { asyncHandler }                 = require('../middleware/errorHandler');
 
 const router = express.Router();
 
-router.get('/history/:discordId',        asyncHandler(getHistory));
+router.get('/history/:userKey',          asyncHandler(getHistory));
 router.get('/analysis/:submissionId',    asyncHandler(getAnalysis));
 
 module.exports = router;
