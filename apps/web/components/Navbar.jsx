@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSession, signOut } from 'next-auth/react';
 
 const NAV_LINKS = [
-  { label: 'LAB',     href: '/upload',                              external: false },
   { label: 'SHOP',    href: 'https://vrilpeptides.shop',            external: true  },
   { label: 'GITHUB',  href: 'https://github.com/devrilled/vril-ai', external: true  },
   { label: 'CONTACT', href: 'https://discord.gg/SYcbTDRf',          external: true  },
 ];
 
-/* Shared class strings — font inherits var(--f-sans) from page wrapper */
 const linkCls  = 'text-[17px] tracking-[0.18em] uppercase text-white/55 hover:text-white transition-colors duration-200 no-underline';
 const mLinkCls = 'text-[20px] tracking-[0.18em] uppercase text-white/60 hover:text-white transition-colors duration-200 no-underline';
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const { data: session } = useSession();
 
   return (
     <header className="fixed top-0 inset-x-0 z-50">
@@ -44,6 +44,9 @@ export default function Navbar() {
 
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-9" aria-label="Main navigation">
+          {/* LAB — special entry with session awareness */}
+          <LabNavItem session={session} className={linkCls} />
+
           {NAV_LINKS.map(({ label, href, external }) =>
             external ? (
               <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={linkCls}>
@@ -72,13 +75,15 @@ export default function Navbar() {
 
       {/* Mobile menu */}
       <div
-        className={`md:hidden overflow-hidden transition-all duration-300 ease-in-out ${menuOpen ? 'max-h-64 opacity-100' : 'max-h-0 opacity-0'}`}
+        className={`md:hidden overflow-hidden transition-all duration-300 ease-in-out ${menuOpen ? 'max-h-80 opacity-100' : 'max-h-0 opacity-0'}`}
         aria-hidden={!menuOpen}
       >
         <nav
           className="relative bg-black/95 border-t border-white/10 px-6 pt-5 pb-6 flex flex-col gap-5"
           aria-label="Mobile navigation"
         >
+          <LabNavItem session={session} className={mLinkCls} onNavigate={() => setMenuOpen(false)} />
+
           {NAV_LINKS.map(({ label, href, external }) =>
             external ? (
               <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={mLinkCls} onClick={() => setMenuOpen(false)}>
@@ -93,5 +98,38 @@ export default function Navbar() {
         </nav>
       </div>
     </header>
+  );
+}
+
+function LabNavItem({ session, className, onNavigate }) {
+  if (session) {
+    return (
+      <div className="flex items-center gap-3">
+        <Link href="/lab" className={className} onClick={onNavigate}>
+          LAB
+        </Link>
+        <button
+          onClick={() => signOut({ callbackUrl: '/' })}
+          className="flex items-center gap-1.5 group"
+          title={`Signed in as ${session.user.username || session.user.name}`}
+        >
+          {session.user.avatar ? (
+            <img
+              src={session.user.avatar}
+              alt={session.user.username || session.user.name}
+              className="w-6 h-6 rounded-full opacity-70 group-hover:opacity-100 transition-opacity duration-200"
+            />
+          ) : (
+            <div className="w-6 h-6 rounded-full bg-white/10 group-hover:bg-white/20 transition-colors duration-200" />
+          )}
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <Link href="/lab" className={className} onClick={onNavigate}>
+      LAB
+    </Link>
   );
 }
