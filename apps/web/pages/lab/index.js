@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useSession, signOut } from 'next-auth/react';
+import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 
 const card = 'border border-white/10 bg-white/[0.02] p-8 flex flex-col justify-between min-h-[320px] hover:border-white/25 hover:bg-white/[0.04] transition-all duration-300';
@@ -11,7 +11,6 @@ export default function LabPage() {
   const { data: session } = useSession();
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
-  const avatar   = session?.user?.avatar;
 
   return (
     <>
@@ -27,32 +26,14 @@ export default function LabPage() {
         <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-6xl">
 
           {/* ── Header ──────────────────────────────────────────────────── */}
-          <div className="anim-fade-up-1 flex items-start justify-between mb-16 flex-wrap gap-6">
-            <div>
-              <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">
-                The Lab
-              </p>
-              <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
-                Welcome back,<br />
-                <span className="text-white/50">{username}</span>
-              </h1>
-            </div>
-
-            <div className="flex items-center gap-4">
-              {avatar && (
-                <img
-                  src={avatar}
-                  alt={username}
-                  className="w-10 h-10 rounded-full border border-white/15"
-                />
-              )}
-              <button
-                onClick={() => signOut({ callbackUrl: '/' })}
-                className="text-[11px] tracking-[0.2em] uppercase text-white/25 hover:text-white/50 transition-colors duration-200"
-              >
-                Sign out
-              </button>
-            </div>
+          <div className="anim-fade-up-1 mb-16">
+            <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">
+              The Lab
+            </p>
+            <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
+              Welcome back,<br />
+              <span className="text-white/50">{username}</span>
+            </h1>
           </div>
 
           {/* ── Three feature cards ──────────────────────────────────────── */}

@@ -46,7 +46,6 @@ export default function Navbar() {
         <nav className="hidden md:flex items-center gap-9" aria-label="Main navigation">
           {session ? (
             <>
-              <Link href="/lab" className={linkCls}>LAB</Link>
               {session.user.avatar ? (
                 <img
                   src={session.user.avatar}
@@ -99,7 +98,6 @@ export default function Navbar() {
         >
           {session ? (
             <>
-              <Link href="/lab" className={mLinkCls} onClick={() => setMenuOpen(false)}>LAB</Link>
               <button
                 onClick={() => { setMenuOpen(false); signOut({ callbackUrl: '/' }); }}
                 className={mLinkCls + ' text-left'}
