@@ -22,7 +22,15 @@ async function getAnalysis(req, res) {
     return res.status(404).json({ error: 'Analysis not found' });
   }
 
-  return res.status(200).json(rows[0]);
+  const row = rows[0];
+  console.log('[getAnalysis] status:', row.status,
+    '| biomarkers type:', typeof row.biomarkers,
+    '| is array:', Array.isArray(row.biomarkers),
+    '| count:', Array.isArray(row.biomarkers) ? row.biomarkers.length : 'N/A',
+    '| insights type:', typeof row.insights
+  );
+
+  return res.status(200).json(row);
 }
 
 /**
