@@ -44,19 +44,34 @@ export default function Navbar() {
 
         {/* Desktop nav */}
         <nav className="hidden md:flex items-center gap-9" aria-label="Main navigation">
-          {/* LAB — special entry with session awareness */}
-          <LabNavItem session={session} className={linkCls} />
-
-          {NAV_LINKS.map(({ label, href, external }) =>
-            external ? (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={linkCls}>
-                {label}
-              </a>
-            ) : (
-              <Link key={label} href={href} className={linkCls}>
-                {label}
-              </Link>
-            )
+          {session ? (
+            <>
+              <Link href="/lab" className={linkCls}>LAB</Link>
+              {session.user.avatar ? (
+                <img
+                  src={session.user.avatar}
+                  alt={session.user.username || session.user.name}
+                  className="w-6 h-6 rounded-full opacity-70"
+                />
+              ) : (
+                <div className="w-6 h-6 rounded-full bg-white/10" />
+              )}
+              <button
+                onClick={() => signOut({ callbackUrl: '/' })}
+                className={linkCls}
+              >
+                SIGN OUT
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/lab" className={linkCls}>LAB</Link>
+              {NAV_LINKS.map(({ label, href }) => (
+                <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={linkCls}>
+                  {label}
+                </a>
+              ))}
+            </>
           )}
         </nav>
 
@@ -82,18 +97,25 @@ export default function Navbar() {
           className="relative bg-black/95 border-t border-white/10 px-6 pt-5 pb-6 flex flex-col gap-5"
           aria-label="Mobile navigation"
         >
-          <LabNavItem session={session} className={mLinkCls} onNavigate={() => setMenuOpen(false)} />
-
-          {NAV_LINKS.map(({ label, href, external }) =>
-            external ? (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={mLinkCls} onClick={() => setMenuOpen(false)}>
-                {label}
-              </a>
-            ) : (
-              <Link key={label} href={href} className={mLinkCls} onClick={() => setMenuOpen(false)}>
-                {label}
-              </Link>
-            )
+          {session ? (
+            <>
+              <Link href="/lab" className={mLinkCls} onClick={() => setMenuOpen(false)}>LAB</Link>
+              <button
+                onClick={() => { setMenuOpen(false); signOut({ callbackUrl: '/' }); }}
+                className={mLinkCls + ' text-left'}
+              >
+                SIGN OUT
+              </button>
+            </>
+          ) : (
+            <>
+              <Link href="/lab" className={mLinkCls} onClick={() => setMenuOpen(false)}>LAB</Link>
+              {NAV_LINKS.map(({ label, href }) => (
+                <a key={label} href={href} target="_blank" rel="noopener noreferrer" className={mLinkCls} onClick={() => setMenuOpen(false)}>
+                  {label}
+                </a>
+              ))}
+            </>
           )}
         </nav>
       </div>
@@ -101,35 +123,3 @@ export default function Navbar() {
   );
 }
 
-function LabNavItem({ session, className, onNavigate }) {
-  if (session) {
-    return (
-      <div className="flex items-center gap-3">
-        <Link href="/lab" className={className} onClick={onNavigate}>
-          LAB
-        </Link>
-        <button
-          onClick={() => signOut({ callbackUrl: '/' })}
-          className="flex items-center gap-1.5 group"
-          title={`Signed in as ${session.user.username || session.user.name}`}
-        >
-          {session.user.avatar ? (
-            <img
-              src={session.user.avatar}
-              alt={session.user.username || session.user.name}
-              className="w-6 h-6 rounded-full opacity-70 group-hover:opacity-100 transition-opacity duration-200"
-            />
-          ) : (
-            <div className="w-6 h-6 rounded-full bg-white/10 group-hover:bg-white/20 transition-colors duration-200" />
-          )}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <Link href="/lab" className={className} onClick={onNavigate}>
-      LAB
-    </Link>
-  );
-}
