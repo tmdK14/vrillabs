@@ -34,6 +34,21 @@ async function uploadBloodwork(req, res) {
     return res.status(err.statusCode || 400).json({ error: err.message });
   }
 
+  // Rate limit: max 2 analyses per user per rolling 7-day window
+  const { rows: recentRows } = await db.query(
+    `SELECT COUNT(*) AS cnt
+     FROM bloodwork_analyses
+     WHERE discord_id = $1
+       AND status IN ('processing', 'complete')
+       AND created_at > NOW() - INTERVAL '7 days'`,
+    [rawDiscordId]
+  );
+  if (parseInt(recentRows[0].cnt, 10) >= 2) {
+    return res.status(429).json({
+      error: 'Weekly limit reached. You can submit 2 analyses per 7-day period.',
+    });
+  }
+
   const submissionId = uuidv4();
 
   let s3Key;
