@@ -54,7 +54,7 @@ export default function Hero() {
 
         {/* CTA */}
         <div className="anim-fade-up-4">
-          <Link href="/upload" className="hero-cta-btn">
+          <Link href="/lab" className="hero-cta-btn">
             Enter Lab
             <svg
               className="w-3.5 h-3.5 ml-3 flex-shrink-0"
