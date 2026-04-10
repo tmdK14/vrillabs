@@ -142,9 +142,6 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
         { type: 'text', text: 'Extract all biomarkers from this bloodwork document and return the JSON.' },
       ],
     }],
-    ...(mimetype === 'application/pdf' && {
-      betas: ['pdfs-2024-09-25'],
-    }),
   });
 
   const extractText = extractResponse.content.find(b => b.type === 'text')?.text || '';
