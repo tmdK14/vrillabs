@@ -35,9 +35,14 @@ export default function Hero() {
       {/* ── Content ────────────────────────────────────────────────────── */}
       <div className="relative z-10 flex flex-col justify-center h-full px-8 md:px-16 lg:px-24 max-w-5xl">
 
+        {/* Eyebrow */}
+        <p className="anim-fade-up-1 text-[11px] tracking-[0.35em] uppercase text-white/35 mb-5">
+          Autonomous Health Intelligence
+        </p>
+
         {/* Headline */}
         <h1
-          className="anim-fade-up-1"
+          className="anim-fade-up-2"
           style={{
             fontFamily:    'var(--f-sans)',
             fontSize:      '80px',
