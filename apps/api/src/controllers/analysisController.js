@@ -1,0 +1,97 @@
+const db              = require('../db');
+const { analyzeBloodwork } = require('../services/analysisService');
+
+/**
+ * GET /analysis/:submissionId
+ * Returns the analysis record for a submission.
+ * Status: processing | complete | failed
+ */
+async function getAnalysis(req, res) {
+  const { submissionId } = req.params;
+
+  const { rows } = await db.query(
+    `SELECT id, submission_id, status, biomarkers, insights, peptide_stack,
+            overall_score, biological_age, error_message, created_at, completed_at
+     FROM bloodwork_analyses
+     WHERE submission_id = $1
+     LIMIT 1`,
+    [submissionId]
+  );
+
+  if (rows.length === 0) {
+    return res.status(404).json({ error: 'Analysis not found' });
+  }
+
+  return res.status(200).json(rows[0]);
+}
+
+/**
+ * POST /analyze/:submissionId  (internal — called by upload flow)
+ * Runs Claude analysis and stores results. Fire-and-forget safe.
+ */
+async function runAnalysis(submissionId) {
+  // Fetch submission details
+  const { rows: subRows } = await db.query(
+    `SELECT id, discord_id, file_url, file_name, peptide_stack_interest
+     FROM bloodwork_submissions WHERE id = $1`,
+    [submissionId]
+  );
+  if (subRows.length === 0) throw new Error(`Submission ${submissionId} not found`);
+
+  const sub = subRows[0];
+
+  // Determine mimetype from file extension stored in file_name
+  const ext = (sub.file_name || '').split('.').pop().toLowerCase();
+  const MIME_MAP = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+  const mimetype = MIME_MAP[ext] || 'image/jpeg';
+
+  // Create analysis record in processing state
+  const { rows: anaRows } = await db.query(
+    `INSERT INTO bloodwork_analyses (submission_id, discord_id, status)
+     VALUES ($1, $2, 'processing')
+     RETURNING id`,
+    [submissionId, sub.discord_id]
+  );
+  const analysisId = anaRows[0].id;
+
+  try {
+    const result = await analyzeBloodwork({
+      s3Key:        sub.file_url,
+      mimetype,
+      peptideStack: sub.peptide_stack_interest,
+    });
+
+    await db.query(
+      `UPDATE bloodwork_analyses
+       SET status = 'complete',
+           biomarkers     = $1,
+           insights       = $2,
+           peptide_stack  = $3,
+           overall_score  = $4,
+           biological_age = $5,
+           completed_at   = NOW()
+       WHERE id = $6`,
+      [
+        JSON.stringify(result.biomarkers),
+        JSON.stringify(result.insights),
+        result.peptide_stack ? JSON.stringify(result.peptide_stack) : null,
+        result.overall_score,
+        result.biological_age,
+        analysisId,
+      ]
+    );
+
+    console.log(`[analysis] ✓ Completed for submission ${submissionId}`);
+  } catch (err) {
+    console.error(`[analysis] ✗ Failed for submission ${submissionId}:`, err.message);
+
+    await db.query(
+      `UPDATE bloodwork_analyses
+       SET status = 'failed', error_message = $1, completed_at = NOW()
+       WHERE id = $2`,
+      [err.message, analysisId]
+    );
+  }
+}
+
+module.exports = { getAnalysis, runAnalysis };

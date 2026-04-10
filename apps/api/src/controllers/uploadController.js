@@ -1,7 +1,8 @@
-const { v4: uuidv4 } = require('uuid');
-const db             = require('../db');
-const storage        = require('../services/storageService');
-const { auditLog }   = require('../middleware/auditLog');
+const { v4: uuidv4 }         = require('uuid');
+const db                     = require('../db');
+const storage                = require('../services/storageService');
+const { auditLog }           = require('../middleware/auditLog');
+const { runAnalysis }        = require('./analysisController');
 
 // Discord snowflake IDs are 17–19 digit integers
 const DISCORD_ID_RE = /^\d{17,19}$/;
@@ -60,11 +61,20 @@ async function uploadBloodwork(req, res) {
 
     await auditLog('upload', rawDiscordId, { submission_id: submissionId, ip: req.ip });
 
+    // Fire-and-forget: run Claude analysis in background — don't block the response
+    if (process.env.ANTHROPIC_API_KEY) {
+      runAnalysis(submissionId).catch((err) =>
+        console.error('[uploadBloodwork] Analysis background job failed:', err.message)
+      );
+    } else {
+      console.warn('[uploadBloodwork] ANTHROPIC_API_KEY not set — skipping analysis');
+    }
+
     return res.status(201).json({
       submission_id: submission.id,
       status:        submission.status,
       created_at:    submission.created_at,
-      message:       'Your bloodwork has been submitted and is pending review.',
+      message:       'Your bloodwork has been submitted. Analysis is running.',
     });
   } catch (err) {
     console.error('[uploadBloodwork] DB error');
