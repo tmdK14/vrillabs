@@ -1,9 +1,10 @@
-const express                    = require('express');
-const { getAnalysis }            = require('../controllers/analysisController');
-const { asyncHandler }           = require('../middleware/errorHandler');
+const express                          = require('express');
+const { getAnalysis, getHistory }      = require('../controllers/analysisController');
+const { asyncHandler }                 = require('../middleware/errorHandler');
 
 const router = express.Router();
 
-router.get('/analysis/:submissionId', asyncHandler(getAnalysis));
+router.get('/history/:discordId',        asyncHandler(getHistory));
+router.get('/analysis/:submissionId',    asyncHandler(getAnalysis));
 
 module.exports = router;

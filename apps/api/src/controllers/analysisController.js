@@ -102,4 +102,26 @@ async function runAnalysis(submissionId) {
   }
 }
 
-module.exports = { getAnalysis, runAnalysis };
+/**
+ * GET /history/:discordId
+ * Returns all completed analyses for a user, newest first.
+ */
+async function getHistory(req, res) {
+  const { discordId } = req.params;
+
+  const { rows } = await db.query(
+    `SELECT a.id, a.submission_id, a.status, a.overall_score, a.biological_age,
+            a.created_at, a.completed_at,
+            s.file_name
+     FROM bloodwork_analyses a
+     LEFT JOIN bloodwork_submissions s ON s.id = a.submission_id
+     WHERE a.discord_id = $1
+     ORDER BY a.created_at DESC
+     LIMIT 50`,
+    [discordId]
+  );
+
+  return res.status(200).json(rows);
+}
+
+module.exports = { getAnalysis, runAnalysis, getHistory };
