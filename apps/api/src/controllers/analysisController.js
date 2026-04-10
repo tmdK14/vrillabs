@@ -40,7 +40,7 @@ async function getAnalysis(req, res) {
 async function runAnalysis(submissionId) {
   // Fetch submission details
   const { rows: subRows } = await db.query(
-    `SELECT id, discord_id, file_url, file_name, peptide_stack_interest
+    `SELECT id, discord_id, email, file_url, file_name, peptide_stack_interest
      FROM bloodwork_submissions WHERE id = $1`,
     [submissionId]
   );
