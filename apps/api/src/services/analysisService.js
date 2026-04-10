@@ -132,7 +132,7 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
 
   // Step 1: Extract biomarkers + insights
   const extractResponse = await client.messages.create({
-    model:      'claude-opus-4-5',
+    model:      'claude-3-5-sonnet-20241022',
     max_tokens: 4096,
     system:     EXTRACT_SYSTEM,
     messages: [{
@@ -148,7 +148,10 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
   });
 
   const extractText = extractResponse.content.find(b => b.type === 'text')?.text || '';
-  const extracted   = parseJSON(extractText);
+  console.log('[analysis] Claude raw response (first 500 chars):', extractText.slice(0, 500));
+
+  const extracted = parseJSON(extractText);
+  console.log('[analysis] Parsed biomarkers count:', extracted.biomarkers?.length ?? 0);
 
   let peptideResult = null;
 
@@ -159,7 +162,7 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
       .join('\n');
 
     const peptideResponse = await client.messages.create({
-      model:      'claude-opus-4-5',
+      model:      'claude-3-5-sonnet-20241022',
       max_tokens: 2048,
       system:     PEPTIDE_SYSTEM,
       messages: [{
