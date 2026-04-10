@@ -4,7 +4,7 @@ import Link from 'next/link';
 const NAV_LINKS = [
   { label: 'LAB',     href: '/upload',                              external: false },
   { label: 'SHOP',    href: 'https://vrilpeptides.shop',            external: true  },
-  { label: 'GITHUB',  href: 'https://github.com/devrilled/vrillabs', external: true  },
+  { label: 'GITHUB',  href: 'https://github.com/devrilled/vril-ai', external: true  },
   { label: 'CONTACT', href: 'https://discord.gg/SYcbTDRf',          external: true  },
 ];
 
