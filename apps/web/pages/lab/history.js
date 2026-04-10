@@ -122,7 +122,7 @@ export default function HistoryPage() {
       .then(r => r.json())
       .then(data => { setRows(Array.isArray(data) ? data : []); setLoading(false); })
       .catch(() => setLoading(false));
-  }, [discordId]);
+  }, [userKey]);
 
   async function handleDownload(row) {
     setDownloading(row.id);
