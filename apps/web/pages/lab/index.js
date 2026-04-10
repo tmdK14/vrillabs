@@ -36,44 +36,20 @@ export default function LabPage() {
             </h1>
           </div>
 
-          {/* ── Three feature cards ──────────────────────────────────────── */}
-          <div className="anim-fade-up-2 grid grid-cols-1 md:grid-cols-3 gap-px bg-white/[0.06]">
+          {/* ── Two feature cards ────────────────────────────────────────── */}
+          <div className="anim-fade-up-2 grid grid-cols-1 md:grid-cols-2 gap-px bg-white/[0.06]">
 
-            {/* 01 — Upload Bloodwork */}
+            {/* 01 — Upload + Analysis */}
             <div className={card} style={{ background: '#050505' }}>
               <div>
                 <p className={num}>01</p>
                 <p className={tag}>Bloodwork Portal</p>
                 <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                  Upload<br />Bloodwork
+                  Upload Bloodwork +<br />Get Free Analysis
                 </h2>
                 <p className="text-[13px] text-white/40 leading-relaxed">
                   Submit your existing lab results — PDF or image. Our AI extracts
-                  and interprets every biomarker automatically.
-                </p>
-              </div>
-              <Link
-                href="/lab/upload"
-                className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200"
-              >
-                Upload Results
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </Link>
-            </div>
-
-            {/* 02 — Analysis + Peptide Stack */}
-            <div className={card} style={{ background: '#050505' }}>
-              <div>
-                <p className={num}>02</p>
-                <p className={tag}>Free Analysis</p>
-                <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                  AI Analysis +<br />Peptide Stack
-                </h2>
-                <p className="text-[13px] text-white/40 leading-relaxed">
-                  Receive a free AI-generated biomarker breakdown and a
-                  personalized peptide protocol tailored to your results.
+                  every biomarker and returns a personalized peptide protocol.
                 </p>
 
                 <div className="mt-6 space-y-2">
@@ -89,40 +65,34 @@ export default function LabPage() {
                 href="/lab/upload"
                 className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200"
               >
-                Get Your Analysis
+                Upload Results
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
               </Link>
             </div>
 
-            {/* 03 — Buy Biomarker Test */}
-            <div className={card} style={{ background: '#050505' }}>
+            {/* 02 — Buy Biomarker Test (paused) */}
+            <div className="border border-white/[0.06] bg-white/[0.01] p-8 flex flex-col justify-between min-h-[320px]" style={{ background: '#050505' }}>
               <div>
-                <p className={num}>03</p>
+                <p className={num}>02</p>
                 <p className={tag}>Biomarker Testing</p>
-                <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
+                <h2 className="text-2xl font-bold tracking-tight text-white/40 mb-4 leading-snug">
                   Buy a<br />Biomarker Test
                 </h2>
-                <p className="text-[13px] text-white/40 leading-relaxed">
+                <p className="text-[13px] text-white/25 leading-relaxed">
                   Order a comprehensive at-home bloodwork panel — 80+ biomarkers,
                   shipped to your door. Pay with crypto via MoonPay.
                 </p>
 
                 <div className="mt-6 flex items-center gap-2">
-                  <span className="text-[10px] tracking-[0.2em] uppercase text-white/20">Powered by</span>
-                  <span className="text-[11px] tracking-[0.1em] text-white/40 font-mono">MoonPay</span>
+                  <span className="text-[10px] tracking-[0.2em] uppercase text-white/15">Powered by</span>
+                  <span className="text-[11px] tracking-[0.1em] text-white/25 font-mono">MoonPay</span>
                 </div>
               </div>
-              <Link
-                href="/lab/order"
-                className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200"
-              >
-                Order Now
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </Link>
+              <p className="mt-8 text-[12px] tracking-[0.22em] uppercase text-white/20">
+                Coming Soon
+              </p>
             </div>
 
           </div>
