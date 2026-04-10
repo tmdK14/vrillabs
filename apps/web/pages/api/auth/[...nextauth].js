@@ -61,6 +61,7 @@ export const authOptions = {
         token.discordId   = null;
         token.avatar      = null;
         token.username    = user.name;
+        token.email       = user.email;
         token.authMethod  = 'email';
       }
       return token;
@@ -69,6 +70,7 @@ export const authOptions = {
       session.user.discordId  = token.discordId  ?? null;
       session.user.avatar     = token.avatar     ?? null;
       session.user.username   = token.username   ?? session.user.name ?? null;
+      session.user.email      = token.email      ?? session.user.email ?? null;
       session.user.authMethod = token.authMethod ?? 'discord';
       return session;
     },

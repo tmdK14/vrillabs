@@ -23,8 +23,8 @@ export default function LabUploadPage() {
   const [peptideInterest, setPeptide] = useState(false);
   const fileInputRef                  = useRef(null);
 
-  const discordId = session?.user?.discordId;
-  const userEmail = session?.user?.email;
+  const discordId = session?.user?.discordId  || null;
+  const userEmail = session?.user?.email      || null;
 
   function handleFile(f) {
     if (!f) return;
