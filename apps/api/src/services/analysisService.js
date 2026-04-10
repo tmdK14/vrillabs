@@ -132,7 +132,7 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
 
   // Step 1: Extract biomarkers + insights
   const extractResponse = await client.messages.create({
-    model:      'claude-3-5-sonnet-20241022',
+    model:      'claude-opus-4-5',
     max_tokens: 4096,
     system:     EXTRACT_SYSTEM,
     messages: [{
@@ -162,7 +162,7 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
       .join('\n');
 
     const peptideResponse = await client.messages.create({
-      model:      'claude-3-5-sonnet-20241022',
+      model:      'claude-opus-4-5',
       max_tokens: 2048,
       system:     PEPTIDE_SYSTEM,
       messages: [{
