@@ -1,20 +1,9 @@
-import { useEffect, useState, useCallback } from 'react';
-import dynamic from 'next/dynamic';
+import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../../components/Navbar';
-
-// Dynamically import PDF components — must be client-side only
-const PDFDownloadLink = dynamic(
-  () => import('@react-pdf/renderer').then(m => m.PDFDownloadLink),
-  { ssr: false }
-);
-const BloodworkPDF = dynamic(
-  () => import('../../../components/BloodworkPDF').then(m => m.BloodworkPDF),
-  { ssr: false }
-);
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -216,7 +205,20 @@ function FailedState({ error }) {
 // ─── Results state ────────────────────────────────────────────────────────────
 
 function ResultsState({ data, username }) {
+  const [pdfLoading, setPdfLoading] = useState(false);
   const { biomarkers = [], insights = [], peptide_stack, overall_score, biological_age } = data;
+
+  async function handleDownloadPDF() {
+    setPdfLoading(true);
+    try {
+      const { generateBloodworkPDF } = await import('../../../components/BloodworkPDF');
+      await generateBloodworkPDF({ data, username });
+    } catch (err) {
+      console.error('PDF generation failed:', err);
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   // Group biomarkers by category in defined order
   const grouped = CATEGORY_ORDER.reduce((acc, cat) => {
@@ -248,35 +250,28 @@ function ResultsState({ data, username }) {
         </div>
         <div className="flex flex-col items-end gap-4">
           <ScoreRing score={overall_score} />
-          {/* PDF Download */}
-          <PDFDownloadLink
-            document={<BloodworkPDF data={data} username={username} />}
-            fileName={`vril-bloodwork-${new Date().toISOString().slice(0,10)}.pdf`}
+          <button
+            onClick={handleDownloadPDF}
+            disabled={pdfLoading}
+            className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase
+                       text-white/50 border border-white/20 px-5 py-2.5
+                       hover:border-white/50 hover:text-white
+                       transition-all duration-200 disabled:opacity-30"
           >
-            {({ loading: pdfLoading }) => (
-              <button
-                disabled={pdfLoading}
-                className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase
-                           text-white/50 border border-white/20 px-5 py-2.5
-                           hover:border-white/50 hover:text-white
-                           transition-all duration-200 disabled:opacity-30"
-              >
-                {pdfLoading ? (
-                  <>
-                    <span className="w-3 h-3 border border-white/30 border-t-white/70 rounded-full animate-spin" />
-                    Generating…
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                    </svg>
-                    Download PDF
-                  </>
-                )}
-              </button>
+            {pdfLoading ? (
+              <>
+                <span className="w-3 h-3 border border-white/30 border-t-white/70 rounded-full animate-spin" />
+                Generating…
+              </>
+            ) : (
+              <>
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download PDF
+              </>
             )}
-          </PDFDownloadLink>
+          </button>
         </div>
       </div>
 
