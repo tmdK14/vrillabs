@@ -22,6 +22,8 @@ if (!process.env.CORS_ORIGIN && process.env.NODE_ENV === 'production') {
 console.log('Starting server...');
 console.log('PORT:', process.env.PORT);
 console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('ANTHROPIC_API_KEY set:', !!process.env.ANTHROPIC_API_KEY);
+console.log('ANTHROPIC_API_KEY length:', process.env.ANTHROPIC_API_KEY?.length ?? 0);
 
 const app = express();
 
