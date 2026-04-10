@@ -104,7 +104,7 @@ export default function LabUploadPage() {
               Submit Your<br />Bloodwork
             </h1>
             <p className="text-[14px] text-white/45 leading-relaxed max-w-sm">
-              Upload your lab results and receive a free AI-generated biomarker
+              Upload your lab results and receive a free biomarker
               analysis with a personalized peptide stack.
             </p>
           </div>
