@@ -25,6 +25,13 @@ console.log('NODE_ENV:', process.env.NODE_ENV);
 console.log('ANTHROPIC_API_KEY set:', !!process.env.ANTHROPIC_API_KEY);
 console.log('ANTHROPIC_API_KEY length:', process.env.ANTHROPIC_API_KEY?.length ?? 0);
 
+// Run DB migrations before starting the server
+const { runMigrations } = require('./db/migrate');
+runMigrations().catch((err) => {
+  console.error('[startup] Migration failed:', err.message);
+  process.exit(1);
+});
+
 const app = express();
 
 // Trust the first proxy hop (Railway / any reverse proxy).

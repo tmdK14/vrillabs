@@ -1,11 +1,37 @@
 /**
  * Run all pending migrations in order.
  * Usage: node src/db/migrate.js
+ * Also exported as runMigrations() for use at app startup.
  */
 require('dotenv').config();
 const db = require('./index');
 
 const migrations = [
+  {
+    name: '001_create_bloodwork_analyses',
+    sql: `
+      CREATE TABLE IF NOT EXISTS bloodwork_analyses (
+        id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        submission_id   UUID NOT NULL REFERENCES bloodwork_submissions(id) ON DELETE CASCADE,
+        discord_id      VARCHAR(20) NOT NULL,
+        status          VARCHAR(20) NOT NULL DEFAULT 'processing',
+        biomarkers      JSONB,
+        insights        JSONB,
+        peptide_stack   JSONB,
+        overall_score   INTEGER,
+        biological_age  INTEGER,
+        error_message   TEXT,
+        created_at      TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        completed_at    TIMESTAMP WITH TIME ZONE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_bloodwork_analyses_submission
+        ON bloodwork_analyses(submission_id);
+
+      CREATE INDEX IF NOT EXISTS idx_bloodwork_analyses_discord
+        ON bloodwork_analyses(discord_id);
+    `,
+  },
   {
     name: '002_email_login_support',
     sql: `
@@ -31,31 +57,6 @@ const migrations = [
         ALTER COLUMN discord_id DROP NOT NULL;
       ALTER TABLE bloodwork_analyses
         ADD COLUMN IF NOT EXISTS email VARCHAR(255);
-    `,
-  },
-  {
-    name: '001_create_bloodwork_analyses',
-    sql: `
-      CREATE TABLE IF NOT EXISTS bloodwork_analyses (
-        id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        submission_id   UUID NOT NULL REFERENCES bloodwork_submissions(id) ON DELETE CASCADE,
-        discord_id      VARCHAR(20) NOT NULL,
-        status          VARCHAR(20) NOT NULL DEFAULT 'processing',
-        biomarkers      JSONB,
-        insights        JSONB,
-        peptide_stack   JSONB,
-        overall_score   INTEGER,
-        biological_age  INTEGER,
-        error_message   TEXT,
-        created_at      TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-        completed_at    TIMESTAMP WITH TIME ZONE
-      );
-
-      CREATE INDEX IF NOT EXISTS idx_bloodwork_analyses_submission
-        ON bloodwork_analyses(submission_id);
-
-      CREATE INDEX IF NOT EXISTS idx_bloodwork_analyses_discord
-        ON bloodwork_analyses(discord_id);
     `,
   },
 ];
@@ -87,10 +88,16 @@ async function runMigrations() {
   }
 
   console.log('[migrate] All migrations complete.');
-  process.exit(0);
 }
 
-runMigrations().catch((err) => {
-  console.error('[migrate] Fatal error:', err.message);
-  process.exit(1);
-});
+module.exports = { runMigrations };
+
+// Run directly: node src/db/migrate.js
+if (require.main === module) {
+  runMigrations()
+    .then(() => process.exit(0))
+    .catch((err) => {
+      console.error('[migrate] Fatal error:', err.message);
+      process.exit(1);
+    });
+}
