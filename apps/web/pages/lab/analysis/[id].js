@@ -149,7 +149,7 @@ function ProcessingState({ id }) {
           <p className="text-[11px] tracking-[0.25em] uppercase text-white/40">Analyzing Bloodwork</p>
         </div>
         <h1 className="text-3xl font-bold tracking-tight text-white mb-3">
-          Claude is reading your results
+          VRIL Health Intelligence is reading your results
         </h1>
         <p className="text-[14px] text-white/40 leading-relaxed max-w-lg">
           Extracting biomarkers, generating health insights, and building your peptide stack.
