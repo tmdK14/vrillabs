@@ -41,7 +41,7 @@ export default async function handler(req, res) {
   // Send email via Resend
   try {
     await resend.emails.send({
-      from:    'VRIL Labs <onboarding@resend.dev>',
+      from:    'VRIL Labs <support@vrillabs.com>',
       to:      email,
       subject: `${otp} — Your VRIL Labs access code`,
       html: `
