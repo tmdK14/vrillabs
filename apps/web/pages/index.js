@@ -14,25 +14,22 @@ export default function LandingPage() {
   return (
     <>
       <Head>
-        <title>Home | Vrillabs</title>
-        <meta
-          name="description"
-          content="AI-powered scientific auditing and experimentation. Autonomous research, real-world validation."
-        />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <link rel="icon"            type="image/png" href="/logo.png" />
-        <link rel="apple-touch-icon"                 href="/logo.png" />
+        <title>VRIL Labs</title>
+        <meta name="description"  content="Submit your lab results. Receive a precision peptide protocol." />
+        <meta name="viewport"     content="width=device-width, initial-scale=1" />
 
         {/* Open Graph */}
         <meta property="og:type"        content="website" />
+        <meta property="og:url"         content="https://vrillabs.com" />
         <meta property="og:title"       content="VRIL Labs" />
-        <meta property="og:description" content="Autonomous research. Real-world validation." />
-        <meta property="og:site_name"   content="VRIL Labs" />
+        <meta property="og:description" content="Submit your lab results. Receive a precision peptide protocol." />
+        <meta property="og:image"       content="https://vrillabs.com/og.png" />
 
         {/* Twitter */}
         <meta name="twitter:card"        content="summary_large_image" />
         <meta name="twitter:title"       content="VRIL Labs" />
-        <meta name="twitter:description" content="Autonomous research. Real-world validation." />
+        <meta name="twitter:description" content="Submit your lab results. Receive a precision peptide protocol." />
+        <meta name="twitter:image"       content="https://vrillabs.com/og.png" />
       </Head>
 
       {/* Full-bleed black shell — var(--f-sans) cascades to all children */}
