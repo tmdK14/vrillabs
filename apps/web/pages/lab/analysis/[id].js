@@ -152,7 +152,7 @@ function ProcessingState({ id }) {
       <div className="anim-fade-up-2 space-y-px">
         {[
           { label: 'Biomarker Extraction',      desc: 'All values parsed from your file' },
-          { label: 'Health Insights',            desc: 'AI-generated observations on your panel' },
+          { label: 'Health Insights',            desc: 'Advanced observations derived from your biomarker panel' },
           { label: 'Personalized Peptide Stack', desc: 'Protocol tailored to your results' },
         ].map(({ label, desc }) => (
           <div key={label} className="flex items-center gap-4 border border-white/[0.06] bg-white/[0.015] px-6 py-4">
