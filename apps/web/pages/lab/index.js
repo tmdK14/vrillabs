@@ -48,8 +48,9 @@ export default function LabPage() {
                   Upload Bloodwork +<br />Get Free Analysis
                 </h2>
                 <p className="text-[13px] text-white/40 leading-relaxed">
-                  Submit your existing lab results — PDF or image. Our AI extracts
-                  every biomarker and returns a personalized peptide protocol.
+                  Submit your existing lab results — PDF or image. Our proprietary
+                  biomarker analysis system maps your full hormonal profile and
+                  formulates a personalized peptide protocol.
                 </p>
 
                 <div className="mt-6 space-y-2">
