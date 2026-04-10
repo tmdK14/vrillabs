@@ -62,8 +62,8 @@ app.get('/health', (_req, res) => res.status(200).json({ status: 'ok' }));
 
 app.use(require('./routes/upload'));
 app.use(require('./routes/submission'));
-app.use(require('./routes/admin'));
 app.use(require('./routes/analysis'));
+app.use(require('./routes/admin'));
 
 // ── Global error handler ──────────────────────────────────────────────────────
 
