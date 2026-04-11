@@ -2,6 +2,10 @@ const db             = require('../db');
 const storage        = require('../services/storageService');
 const { assignRole } = require('../services/discordService');
 const { auditLog }   = require('../middleware/auditLog');
+const archiver       = require('archiver');
+const { createClient } = require('@supabase/supabase-js');
+
+const BUCKET = process.env.SUPABASE_STORAGE_BUCKET || 'bloodwork-uploads';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -110,4 +114,57 @@ async function rejectSubmission(req, res) {
   return res.json(rows[0]);
 }
 
-module.exports = { listSubmissions, getViewUrl, approveSubmission, rejectSubmission };
+/**
+ * GET /admin/download-all
+ * Streams a ZIP archive containing every bloodwork file in the bucket.
+ */
+async function downloadAll(req, res) {
+  const { rows } = await db.query(
+    `SELECT id, file_url, file_name, discord_id, created_at
+     FROM bloodwork_submissions
+     ORDER BY created_at DESC`
+  );
+
+  if (rows.length === 0) {
+    return res.status(404).json({ error: 'No submissions found.' });
+  }
+
+  const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+
+  const date = new Date().toISOString().slice(0, 10);
+  res.setHeader('Content-Type', 'application/zip');
+  res.setHeader('Content-Disposition', `attachment; filename="vril-bloodwork-${date}.zip"`);
+
+  const archive = archiver('zip', { zlib: { level: 6 } });
+  archive.on('error', (err) => {
+    console.error('[downloadAll] Archive error:', err.message);
+    if (!res.headersSent) res.status(500).end();
+  });
+  archive.pipe(res);
+
+  for (const sub of rows) {
+    try {
+      const { data, error } = await supabase.storage.from(BUCKET).download(sub.file_url);
+      if (error || !data) { console.warn('[downloadAll] Skipping', sub.id, error?.message); continue; }
+
+      const ext      = (sub.file_url || '').split('.').pop() || 'bin';
+      const safeName = sub.file_name
+        ? sub.file_name.replace(/[^a-zA-Z0-9._-]/g, '_')
+        : `${sub.id}.${ext}`;
+      const entryName = `${sub.id.slice(0, 8)}_${safeName}`;
+
+      const buf = Buffer.from(await data.arrayBuffer());
+      archive.append(buf, { name: entryName });
+    } catch (err) {
+      console.warn('[downloadAll] Failed to fetch', sub.id, err.message);
+    }
+  }
+
+  await auditLog('admin_download_all', null, { ip: req.ip, count: rows.length });
+  archive.finalize();
+}
+
+module.exports = { listSubmissions, getViewUrl, approveSubmission, rejectSubmission, downloadAll };

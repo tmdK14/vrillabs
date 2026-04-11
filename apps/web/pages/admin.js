@@ -105,6 +105,7 @@ function Dashboard({ secret, onLogout }) {
   const [actionLoading, setActionLoading] = useState(null); // submission id
   const [filter, setFilter]           = useState('all');
   const [toast, setToast]             = useState(null);
+  const [downloading, setDownloading] = useState(false);
 
   const headers = { Authorization: `Bearer ${secret}` };
 
@@ -169,6 +170,30 @@ function Dashboard({ secret, onLogout }) {
     }
   }
 
+  async function handleDownloadAll() {
+    setDownloading(true);
+    try {
+      const res = await fetch(`${API}/admin/download-all`, { headers });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Download failed');
+      }
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = `vril-bloodwork-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(`Download failed: ${err.message}`, 'error');
+    } finally {
+      setDownloading(false);
+    }
+  }
+
   function showToast(msg, type = 'ok') {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 4000);
@@ -201,6 +226,14 @@ function Dashboard({ secret, onLogout }) {
           <div className="flex items-center gap-2 md:gap-4">
             <button onClick={load} className="btn-ghost py-1.5 px-3 text-[9px]" disabled={loading}>
               {loading ? '…' : 'Refresh'}
+            </button>
+            <button
+              onClick={handleDownloadAll}
+              disabled={downloading || loading}
+              className="btn-ghost py-1.5 px-3 text-[9px] disabled:opacity-40"
+              title="Download all bloodwork files as ZIP"
+            >
+              {downloading ? 'Zipping…' : '↓ Download All'}
             </button>
             <button onClick={onLogout} className="btn-ghost py-1.5 px-3 text-[9px]">
               Logout
