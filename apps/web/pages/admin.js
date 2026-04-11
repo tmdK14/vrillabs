@@ -106,6 +106,8 @@ function Dashboard({ secret, onLogout }) {
   const [filter, setFilter]           = useState('all');
   const [toast, setToast]             = useState(null);
   const [downloading, setDownloading] = useState(false);
+  const [checked, setChecked]         = useState(new Set()); // selected submission ids
+  const [deleting, setDeleting]       = useState(false);
 
   const headers = { Authorization: `Bearer ${secret}` };
 
@@ -194,6 +196,44 @@ function Dashboard({ secret, onLogout }) {
     }
   }
 
+  function toggleCheck(id) {
+    setChecked(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    if (checked.size === filtered.length) {
+      setChecked(new Set());
+    } else {
+      setChecked(new Set(filtered.map(s => s.id)));
+    }
+  }
+
+  async function handleDelete() {
+    if (checked.size === 0) return;
+    if (!confirm(`Permanently delete ${checked.size} submission(s) and their files? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const res  = await fetch(`${API}/admin/delete`, {
+        method:  'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ ids: [...checked] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      showToast(`Deleted ${data.deleted} submission(s).`, 'ok');
+      setChecked(new Set());
+      setSubmissions(prev => prev.filter(s => !checked.has(s.id)));
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`, 'error');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   function showToast(msg, type = 'ok') {
     setToast({ msg, type });
     setTimeout(() => setToast(null), 4000);
@@ -235,6 +275,15 @@ function Dashboard({ secret, onLogout }) {
             >
               {downloading ? 'Zipping…' : '↓ Download All'}
             </button>
+            {checked.size > 0 && (
+              <button
+                onClick={handleDelete}
+                disabled={deleting}
+                className="py-1.5 px-3 text-[9px] font-mono font-bold tracking-widest uppercase rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors"
+              >
+                {deleting ? 'Deleting…' : `✕ Delete (${checked.size})`}
+              </button>
+            )}
             <button onClick={onLogout} className="btn-ghost py-1.5 px-3 text-[9px]">
               Logout
             </button>
@@ -287,6 +336,15 @@ function Dashboard({ secret, onLogout }) {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border">
+                        <th className="px-5 py-3 w-8">
+                          <input
+                            type="checkbox"
+                            className="accent-red-500 cursor-pointer"
+                            checked={filtered.length > 0 && checked.size === filtered.length}
+                            onChange={toggleAll}
+                            title="Select all"
+                          />
+                        </th>
                         {['Discord ID', 'File', 'Status', 'Stack', 'Submitted', 'Actions'].map((h) => (
                           <th key={h} className="px-5 py-3 text-left section-label font-bold">
                             {h}
@@ -298,8 +356,16 @@ function Dashboard({ secret, onLogout }) {
                       {filtered.map((sub) => (
                         <tr
                           key={sub.id}
-                          className="border-b border-border last:border-0 hover:bg-surface/50 transition-colors"
+                          className={`border-b border-border last:border-0 hover:bg-surface/50 transition-colors ${checked.has(sub.id) ? 'bg-red-900/10' : ''}`}
                         >
+                          <td className="px-5 py-3 w-8">
+                            <input
+                              type="checkbox"
+                              className="accent-red-500 cursor-pointer"
+                              checked={checked.has(sub.id)}
+                              onChange={() => toggleCheck(sub.id)}
+                            />
+                          </td>
                           <td className="px-5 py-3 font-mono text-xs text-muted">{sub.discord_id}</td>
                           <td className="px-5 py-3">
                             <button
@@ -346,9 +412,17 @@ function Dashboard({ secret, onLogout }) {
                 {/* ── Mobile cards (< md) ─────────────────────────────────── */}
                 <div className="md:hidden divide-y divide-border">
                   {filtered.map((sub) => (
-                    <div key={sub.id} className="px-4 py-4 space-y-3">
+                    <div key={sub.id} className={`px-4 py-4 space-y-3 ${checked.has(sub.id) ? 'bg-red-900/10' : ''}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            className="accent-red-500 cursor-pointer"
+                            checked={checked.has(sub.id)}
+                            onChange={() => toggleCheck(sub.id)}
+                          />
+                          <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                        </div>
                         <span className="font-mono text-[10px] text-faint">{fmt(sub.created_at)}</span>
                       </div>
                       <p className="font-mono text-xs text-muted truncate">{sub.discord_id}</p>

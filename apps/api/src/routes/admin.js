@@ -6,6 +6,7 @@ const {
   approveSubmission,
   rejectSubmission,
   downloadAll,
+  deleteSubmissions,
 } = require('../controllers/adminController');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { adminLimiter } = require('../middleware/rateLimiter');
@@ -40,5 +41,6 @@ router.get('/admin/download-all',            asyncHandler(downloadAll));
 router.get('/admin/submission/:id/view-url', asyncHandler(getViewUrl));
 router.post('/admin/approve/:id',            asyncHandler(approveSubmission));
 router.post('/admin/reject/:id',             asyncHandler(rejectSubmission));
+router.post('/admin/delete',                 asyncHandler(deleteSubmissions));
 
 module.exports = router;

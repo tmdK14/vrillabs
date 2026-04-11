@@ -167,4 +167,45 @@ async function downloadAll(req, res) {
   archive.finalize();
 }
 
-module.exports = { listSubmissions, getViewUrl, approveSubmission, rejectSubmission, downloadAll };
+/**
+ * POST /admin/delete
+ * Body: { ids: string[] }
+ * Deletes submissions (DB rows + Supabase files) by ID.
+ */
+async function deleteSubmissions(req, res) {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+  if (ids.length === 0) return res.status(400).json({ error: 'No IDs provided.' });
+  if (!ids.every(id => UUID_RE.test(id))) return res.status(400).json({ error: 'Invalid ID format.' });
+
+  // Fetch file paths before deleting rows
+  const placeholders = ids.map((_, i) => `$${i + 1}`).join(', ');
+  const { rows } = await db.query(
+    `SELECT id, file_url, discord_id FROM bloodwork_submissions WHERE id IN (${placeholders})`,
+    ids
+  );
+
+  if (rows.length === 0) return res.status(404).json({ error: 'No matching submissions found.' });
+
+  const supabase = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+
+  // Delete storage files (best-effort — don't fail if missing)
+  const paths = rows.map(r => r.file_url).filter(Boolean);
+  if (paths.length) {
+    const { error } = await supabase.storage.from(BUCKET).remove(paths);
+    if (error) console.warn('[deleteSubmissions] Storage removal partial error:', error.message);
+  }
+
+  // Delete DB rows (cascade removes analyses too)
+  await db.query(
+    `DELETE FROM bloodwork_submissions WHERE id IN (${placeholders})`,
+    ids
+  );
+
+  await auditLog('admin_delete', null, { ip: req.ip, ids, count: rows.length });
+  return res.json({ deleted: rows.length });
+}
+
+module.exports = { listSubmissions, getViewUrl, approveSubmission, rejectSubmission, downloadAll, deleteSubmissions };
