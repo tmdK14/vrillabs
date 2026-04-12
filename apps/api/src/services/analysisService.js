@@ -208,7 +208,7 @@ async function extractBiomarkersFromBuffer({ buffer, mimetype }) {
 
   const response = await client.messages.create({
     model:      'claude-opus-4-5',
-    max_tokens: 4096,
+    max_tokens: 8192,
     system:     EXTRACT_SYSTEM,
     messages: [{
       role:    'user',
@@ -220,6 +220,7 @@ async function extractBiomarkersFromBuffer({ buffer, mimetype }) {
   });
 
   const text = response.content.find(b => b.type === 'text')?.text || '';
+  console.log('[extract] stop_reason:', response.stop_reason, '| response length:', text.length);
   const extracted = parseJSON(text);
 
   return {
