@@ -147,9 +147,37 @@ function ErrorState({ message, onRetry }) {
   );
 }
 
-function ResultsState({ result, onReset }) {
+function ResultsState({ result, onReset, patientName }) {
   const { healthReport = {}, monitoredIssues = [], protocol = {} } = result || {};
   const bioAge = healthReport.biologicalAge;
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  async function handleDownloadPDF() {
+    setPdfLoading(true);
+    try {
+      const res = await fetch(`${API}/analysis/action-plan-pdf`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          data: result,
+          patientName,
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        }),
+      });
+      if (!res.ok) throw new Error('PDF generation failed');
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = 'vril-action-plan.pdf';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('[pdf]', err);
+    } finally {
+      setPdfLoading(false);
+    }
+  }
 
   return (
     <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-4xl">
@@ -179,6 +207,28 @@ function ResultsState({ result, onReset }) {
         </div>
         <div className="flex flex-col items-center gap-4">
           <ScoreRing score={healthReport.score} />
+          <button
+            onClick={handleDownloadPDF}
+            disabled={pdfLoading}
+            className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase
+                       text-white/50 border border-white/20 px-5 py-2.5
+                       hover:border-white/50 hover:text-white
+                       transition-all duration-200 disabled:opacity-30"
+          >
+            {pdfLoading ? (
+              <>
+                <span className="w-3 h-3 border border-white/30 border-t-white/70 rounded-full animate-spin" />
+                Generating…
+              </>
+            ) : (
+              <>
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                </svg>
+                Download PDF
+              </>
+            )}
+          </button>
           {healthReport.biomarkerSummary && (
             <div className="flex gap-4 text-center">
               {[
@@ -528,9 +578,11 @@ function FormState({ onSubmit }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TestPage() {
+  const { data: session } = useSession();
   const [state,   setState]  = useState('form'); // form | loading | results | error
   const [result,  setResult] = useState(null);
   const [error,   setError]  = useState(null);
+  const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
   async function handleSubmit({ labData, patientContext, formData, mode }) {
     setState('loading');
@@ -580,7 +632,7 @@ export default function TestPage() {
 
         {state === 'form'    && <FormState    onSubmit={handleSubmit} />}
         {state === 'loading' && <LoadingState />}
-        {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} />}
+        {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
         {state === 'error'   && <ErrorState   message={error} onRetry={() => setState('form')} />}
       </div>
     </>

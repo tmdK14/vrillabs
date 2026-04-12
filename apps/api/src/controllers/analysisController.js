@@ -1,6 +1,10 @@
+const path            = require('path');
+const fs              = require('fs');
+const os              = require('os');
 const db              = require('../db');
 const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { analyzeBiohackerLab } = require('vril-biohacker-engine');
+const { generateActionPlanPDF } = require('vril-biohacker-engine/dist/pdf/generate');
 
 /**
  * GET /analysis/:submissionId
@@ -197,4 +201,38 @@ async function runEngineAnalysis(req, res) {
   return res.status(200).json(result);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun };
+/**
+ * POST /analysis/action-plan-pdf
+ * Body: { data: AnalysisResult.data, patientName?, date? }
+ * Generates the VRIL action plan PDF and streams it back as a download.
+ */
+async function generatePDF(req, res) {
+  const { data, patientName, date } = req.body;
+
+  if (!data) {
+    return res.status(400).json({ error: 'data is required' });
+  }
+
+  const tmpFile = path.join(os.tmpdir(), `vril-action-plan-${Date.now()}.pdf`);
+
+  try {
+    await generateActionPlanPDF(data, {
+      patientName: patientName || 'VRIL Member',
+      date:        date        || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      outputPath:  tmpFile,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `attachment; filename="vril-action-plan.pdf"`);
+
+    const stream = fs.createReadStream(tmpFile);
+    stream.pipe(res);
+    stream.on('end', () => fs.unlink(tmpFile, () => {}));
+    stream.on('error', () => fs.unlink(tmpFile, () => {}));
+  } catch (err) {
+    fs.unlink(tmpFile, () => {});
+    throw err;
+  }
+}
+
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF };
