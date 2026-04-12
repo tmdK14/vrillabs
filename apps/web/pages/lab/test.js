@@ -76,18 +76,32 @@ function ScoreRing({ score }) {
   );
 }
 
+function resolveText(item) {
+  if (typeof item === 'string') return { primary: item, secondary: null };
+  if (typeof item !== 'object' || item === null) return { primary: String(item), secondary: null };
+  const primary = item.label || item.recommendation || item.name || item.title || item.text || JSON.stringify(item);
+  const secondary = item.detail || item.description || item.rationale || item.dosing || null;
+  return { primary, secondary };
+}
+
 function ProtocolList({ title, items }) {
   if (!items?.length) return null;
   return (
     <div>
       <p className="text-[10px] tracking-[0.25em] uppercase text-white/25 mb-2">{title}</p>
       <div className="space-y-1">
-        {items.map((item, i) => (
-          <div key={i} className="flex gap-3 px-4 py-2.5 rounded" style={{ background: 'rgba(255,255,255,0.03)' }}>
-            <span className="text-white/20 text-[11px] font-mono mt-0.5 flex-shrink-0">{String(i + 1).padStart(2, '0')}</span>
-            <p className="text-[12px] text-white/55 leading-relaxed">{typeof item === 'string' ? item : item.recommendation || item.name || JSON.stringify(item)}</p>
-          </div>
-        ))}
+        {items.map((item, i) => {
+          const { primary, secondary } = resolveText(item);
+          return (
+            <div key={i} className="flex gap-3 px-4 py-2.5 rounded" style={{ background: 'rgba(255,255,255,0.03)' }}>
+              <span className="text-white/20 text-[11px] font-mono mt-0.5 flex-shrink-0">{String(i + 1).padStart(2, '0')}</span>
+              <div>
+                <p className="text-[12px] text-white/55 leading-relaxed">{primary}</p>
+                {secondary && <p className="text-[11px] text-white/30 mt-0.5 leading-relaxed">{secondary}</p>}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -170,24 +184,26 @@ function ResultsState({ result, onReset }) {
               <div key={i} className="border border-white/10 bg-white/[0.02] px-6 py-5">
                 <div className="flex items-start justify-between gap-4 mb-3">
                   <h3 className="text-[14px] font-semibold text-white/80 tracking-wide">
-                    {issue.issue || issue.name || issue.title}
+                    {issue.issue || issue.name || issue.title || issue.label || `Issue ${i + 1}`}
                   </h3>
                   <span className="text-[9px] font-mono text-white/20 flex-shrink-0 mt-0.5">
                     {String(i + 1).padStart(2, '0')}
                   </span>
                 </div>
-                {issue.rootCause && (
+                {(issue.rootCause || issue.cause || issue.description) && (
                   <p className="text-[12px] text-white/40 leading-relaxed mb-3">
                     <span className="text-white/20 uppercase tracking-widest text-[9px] mr-2">Root cause</span>
-                    {issue.rootCause}
+                    {issue.rootCause || issue.cause || issue.description}
                   </p>
                 )}
-                {issue.recommendedActions?.length > 0 && (
+                {(issue.recommendedActions || issue.actions || issue.recommendations)?.length > 0 && (
                   <div className="mt-3 space-y-1">
-                    {issue.recommendedActions.map((action, j) => (
+                    {(issue.recommendedActions || issue.actions || issue.recommendations).map((action, j) => (
                       <div key={j} className="flex items-start gap-2">
                         <span className="text-white/25 mt-1 flex-shrink-0">→</span>
-                        <p className="text-[12px] text-white/45 leading-relaxed">{action}</p>
+                        <p className="text-[12px] text-white/45 leading-relaxed">
+                          {typeof action === 'string' ? action : action.label || action.text || JSON.stringify(action)}
+                        </p>
                       </div>
                     ))}
                   </div>
