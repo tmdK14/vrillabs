@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -225,11 +225,38 @@ function ResultsState({ result, onReset }) {
 
 // ── Form ──────────────────────────────────────────────────────────────────────
 
-function FormState({ onSubmit, loading }) {
+function FormState({ onSubmit }) {
+  const { data: session } = useSession();
+
+  const [mode, setMode]       = useState('file'); // 'file' | 'manual'
   const [values, setValues]   = useState({});
   const [age, setAge]         = useState('');
   const [sex, setSex]         = useState('');
   const [goals, setGoals]     = useState([]);
+  const [fetching, setFetching] = useState(false);
+
+  // File mode state
+  const [history, setHistory]         = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedId, setSelectedId]   = useState('');
+
+  // Fetch user's analysis history when switching to file mode
+  useEffect(() => {
+    if (mode !== 'file' || !session?.user) return;
+    const userKey = session.user.discordId || session.user.email;
+    if (!userKey) return;
+
+    setHistoryLoading(true);
+    fetch(`${API}/analysis/history/${encodeURIComponent(userKey)}`)
+      .then(r => r.json())
+      .then(rows => {
+        const completed = (rows || []).filter(r => r.status === 'complete');
+        setHistory(completed);
+        if (completed.length > 0) setSelectedId(completed[0].submission_id);
+      })
+      .catch(() => {})
+      .finally(() => setHistoryLoading(false));
+  }, [mode, session]);
 
   function setValue(name, val) {
     setValues(prev => val === '' ? (({ [name]: _, ...rest }) => rest)(prev) : { ...prev, [name]: parseFloat(val) });
@@ -239,17 +266,87 @@ function FormState({ onSubmit, loading }) {
     setGoals(prev => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]);
   }
 
-  function handleSubmit(e) {
+  const patientContext = () => {
+    const ctx = {};
+    if (age)          ctx.age   = parseInt(age, 10);
+    if (sex)          ctx.sex   = sex;
+    if (goals.length) ctx.goals = goals.map(g => g.toLowerCase());
+    return ctx;
+  };
+
+  async function handleFileSubmit(e) {
+    e.preventDefault();
+    if (!selectedId || goals.length === 0) return;
+
+    setFetching(true);
+    // Fetch full analysis to get biomarkers
+    const res  = await fetch(`${API}/analysis/analysis/${selectedId}`);
+    const data = await res.json();
+    const biomarkers = data.biomarkers || [];
+    if (biomarkers.length === 0) return;
+
+    // Convert [{ name, value }] → { name: value }
+    const labData = {};
+    for (const b of biomarkers) {
+      if (b.name && b.value != null) labData[b.name] = b.value;
+    }
+
+    onSubmit({ labData, patientContext: patientContext() });
+  }
+
+  function handleManualSubmit(e) {
     e.preventDefault();
     if (Object.keys(values).length === 0) return;
-    const patientContext = {};
-    if (age)          patientContext.age  = parseInt(age, 10);
-    if (sex)          patientContext.sex  = sex;
-    if (goals.length) patientContext.goals = goals.map(g => g.toLowerCase());
-    onSubmit({ labData: values, patientContext });
+    onSubmit({ labData: values, patientContext: patientContext() });
   }
 
   const filledCount = Object.keys(values).length;
+
+  // ── Shared: context + goals block ──────────────────────────────────────────
+  const ContextBlock = () => (
+    <div className="mb-8 pb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+      <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Patient Context</p>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+        <div>
+          <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Age</label>
+          <input
+            type="number" min="1" max="120" placeholder="e.g. 33"
+            value={age} onChange={e => setAge(e.target.value)}
+            className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/30 transition-colors"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Sex</label>
+          <select
+            value={sex} onChange={e => setSex(e.target.value)}
+            className="w-full bg-[#0a0a0a] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 focus:outline-none focus:border-white/30 transition-colors"
+          >
+            <option value="">Select</option>
+            <option value="male">Male</option>
+            <option value="female">Female</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className="block text-[11px] text-white/30 mb-2 tracking-wide">Goals <span className="text-white/20">(required)</span></label>
+        <div className="flex flex-wrap gap-2">
+          {GOAL_OPTIONS.map(goal => (
+            <button
+              key={goal} type="button"
+              onClick={() => toggleGoal(goal)}
+              className={`text-[11px] tracking-wide px-3 py-1.5 border transition-all duration-200 ${
+                goals.includes(goal)
+                  ? 'border-white/50 text-white bg-white/[0.06]'
+                  : 'border-white/10 text-white/30 hover:border-white/25 hover:text-white/50'
+              }`}
+            >
+              {goal}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
 
   return (
     <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-4xl">
@@ -260,115 +357,180 @@ function FormState({ onSubmit, loading }) {
         ← Back
       </Link>
 
-      <div className="anim-fade-up-1 mb-12">
+      <div className="anim-fade-up-1 mb-10">
         <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">Biomarker Testing</p>
         <h1 className="text-4xl font-bold tracking-tight text-white leading-tight mb-3">
           Enter Your<br />Lab Values
         </h1>
-        <p className="text-[13px] text-white/35">
-          Fill in whatever markers you have. Leave the rest blank.
-        </p>
       </div>
 
-      <form onSubmit={handleSubmit}>
+      {/* Mode toggle */}
+      <div className="anim-fade-up-2 flex mb-10">
+        {[
+          { key: 'file',   label: 'Use uploaded file' },
+          { key: 'manual', label: 'Enter manually' },
+        ].map(({ key, label }) => (
+          <button
+            key={key} type="button"
+            onClick={() => setMode(key)}
+            className={`text-[12px] tracking-[0.15em] uppercase px-5 py-2.5 border-b-2 transition-all duration-200 ${
+              mode === key
+                ? 'border-white text-white'
+                : 'border-white/10 text-white/30 hover:text-white/50'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
 
-        {/* Patient context */}
-        <div className="anim-fade-up-2 mb-10 pb-10" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-          <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Patient Context</p>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-            <div>
-              <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Age</label>
-              <input
-                type="number" min="1" max="120" placeholder="e.g. 33"
-                value={age} onChange={e => setAge(e.target.value)}
-                className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/30 transition-colors"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Sex</label>
-              <select
-                value={sex} onChange={e => setSex(e.target.value)}
-                className="w-full bg-[#0a0a0a] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 focus:outline-none focus:border-white/30 transition-colors"
-              >
-                <option value="">Select</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="block text-[11px] text-white/30 mb-2 tracking-wide">Goals</label>
-            <div className="flex flex-wrap gap-2">
-              {GOAL_OPTIONS.map(goal => (
-                <button
-                  key={goal} type="button"
-                  onClick={() => toggleGoal(goal)}
-                  className={`text-[11px] tracking-wide px-3 py-1.5 border transition-all duration-200 ${
-                    goals.includes(goal)
-                      ? 'border-white/50 text-white bg-white/[0.06]'
-                      : 'border-white/10 text-white/30 hover:border-white/25 hover:text-white/50'
-                  }`}
+      {/* ── File mode ───────────────────────────────────────────────────────── */}
+      {mode === 'file' && (
+        <form onSubmit={handleFileSubmit}>
+          <ContextBlock />
+
+          <div className="mb-10">
+            <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Select Bloodwork Upload</p>
+
+            {historyLoading && (
+              <div className="flex items-center gap-3 text-[12px] text-white/30">
+                <span className="w-3 h-3 border border-white/20 border-t-white/50 rounded-full animate-spin" />
+                Loading your analyses…
+              </div>
+            )}
+
+            {!historyLoading && history.length === 0 && (
+              <div className="border border-white/[0.07] bg-white/[0.02] px-6 py-5">
+                <p className="text-[13px] text-white/40 mb-3">No completed bloodwork analyses found.</p>
+                <Link
+                  href="/lab/upload"
+                  className="text-[11px] tracking-[0.2em] uppercase text-white/30 hover:text-white/60 transition-colors"
                 >
-                  {goal}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
+                  Upload bloodwork first →
+                </Link>
+              </div>
+            )}
 
-        {/* Biomarker inputs */}
-        <div className="anim-fade-up-3 space-y-8 mb-12">
-          {SECTIONS.map(({ label, fields }) => (
-            <div key={label}>
-              <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-3">{label}</p>
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {fields.map(field => (
-                  <div key={field}>
-                    <label className="block text-[11px] text-white/35 mb-1 leading-tight">{field}</label>
+            {!historyLoading && history.length > 0 && (
+              <div className="space-y-2">
+                {history.map(row => (
+                  <label
+                    key={row.submission_id}
+                    className={`flex items-center gap-4 px-5 py-4 border cursor-pointer transition-all duration-200 ${
+                      selectedId === row.submission_id
+                        ? 'border-white/30 bg-white/[0.04]'
+                        : 'border-white/[0.07] bg-white/[0.01] hover:border-white/15'
+                    }`}
+                  >
                     <input
-                      type="number" step="any" placeholder="—"
-                      value={values[field] ?? ''}
-                      onChange={e => setValue(field, e.target.value)}
-                      className="w-full bg-white/[0.03] border border-white/[0.08] px-3 py-2 text-[13px] text-white/70 placeholder-white/10 focus:outline-none focus:border-white/25 transition-colors"
+                      type="radio" name="analysis"
+                      value={row.submission_id}
+                      checked={selectedId === row.submission_id}
+                      onChange={() => setSelectedId(row.submission_id)}
+                      className="accent-white"
                     />
-                  </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[12px] text-white/70 truncate">{row.file_name || 'Bloodwork file'}</p>
+                      <p className="text-[11px] text-white/25 mt-0.5">
+                        {new Date(row.completed_at || row.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                      </p>
+                    </div>
+                    {row.overall_score != null && (
+                      <span className="text-[11px] font-mono text-white/30">
+                        Score {row.overall_score}
+                      </span>
+                    )}
+                  </label>
                 ))}
               </div>
-            </div>
-          ))}
-        </div>
+            )}
+          </div>
 
-        {/* Submit */}
-        <div className="flex items-center gap-6">
           <button
             type="submit"
-            disabled={loading || filledCount === 0}
+            disabled={fetching || !selectedId || goals.length === 0}
             className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                        border border-white/35 px-8 py-4
                        transition-all duration-300
                        hover:border-white hover:bg-white/[0.06]
                        disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            {loading ? (
+            {fetching ? (
               <>
                 <span className="w-3.5 h-3.5 border border-white/30 border-t-white/70 rounded-full animate-spin" />
                 Analyzing…
               </>
             ) : (
               <>
-                Analyze {filledCount > 0 ? `(${filledCount} marker${filledCount !== 1 ? 's' : ''})` : ''}
+                Analyze
                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                 </svg>
               </>
             )}
           </button>
-          {filledCount === 0 && (
-            <p className="text-[11px] text-white/20">Enter at least one marker to run analysis</p>
+          {goals.length === 0 && selectedId && (
+            <p className="mt-3 text-[11px] text-white/20">Select at least one goal to continue</p>
           )}
-        </div>
+        </form>
+      )}
 
-      </form>
+      {/* ── Manual mode ─────────────────────────────────────────────────────── */}
+      {mode === 'manual' && (
+        <form onSubmit={handleManualSubmit}>
+          <ContextBlock />
+
+          <div className="space-y-8 mb-12">
+            {SECTIONS.map(({ label, fields }) => (
+              <div key={label}>
+                <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-3">{label}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                  {fields.map(field => (
+                    <div key={field}>
+                      <label className="block text-[11px] text-white/35 mb-1 leading-tight">{field}</label>
+                      <input
+                        type="number" step="any" placeholder="—"
+                        value={values[field] ?? ''}
+                        onChange={e => setValue(field, e.target.value)}
+                        className="w-full bg-white/[0.03] border border-white/[0.08] px-3 py-2 text-[13px] text-white/70 placeholder-white/10 focus:outline-none focus:border-white/25 transition-colors"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-6">
+            <button
+              type="submit"
+              disabled={loading || filledCount === 0}
+              className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
+                         border border-white/35 px-8 py-4
+                         transition-all duration-300
+                         hover:border-white hover:bg-white/[0.06]
+                         disabled:opacity-30 disabled:cursor-not-allowed"
+            >
+              {loading ? (
+                <>
+                  <span className="w-3.5 h-3.5 border border-white/30 border-t-white/70 rounded-full animate-spin" />
+                  Analyzing…
+                </>
+              ) : (
+                <>
+                  Analyze {filledCount > 0 ? `(${filledCount} marker${filledCount !== 1 ? 's' : ''})` : ''}
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                  </svg>
+                </>
+              )}
+            </button>
+            {filledCount === 0 && (
+              <p className="text-[11px] text-white/20">Enter at least one marker to run analysis</p>
+            )}
+          </div>
+        </form>
+      )}
     </main>
   );
 }
@@ -411,7 +573,7 @@ export default function TestPage() {
       <div className="min-h-screen bg-black text-white" style={{ fontFamily: 'var(--f-sans)' }}>
         <Navbar />
 
-        {state === 'form'    && <FormState    onSubmit={handleSubmit} loading={false} />}
+        {state === 'form'    && <FormState    onSubmit={handleSubmit} />}
         {state === 'loading' && <LoadingState />}
         {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} />}
         {state === 'error'   && <ErrorState   message={error} onRetry={() => setState('form')} />}
