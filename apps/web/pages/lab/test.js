@@ -496,13 +496,20 @@ export default function TestPage() {
           body: JSON.stringify({ labData, patientContext }),
         });
       }
-      const json = await res.json();
+      let json;
+      try {
+        json = await res.json();
+      } catch {
+        throw new Error(`Server returned non-JSON response (status ${res.status})`);
+      }
+      console.log('[biohacker] raw response:', JSON.stringify(json).slice(0, 500));
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Analysis failed');
+        throw new Error(json.error || `Analysis failed (${res.status})`);
       }
       setResult(json.data);
       setState('results');
     } catch (err) {
+      console.error('[biohacker] error:', err);
       setError(err.message);
       setState('error');
     }
