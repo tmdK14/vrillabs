@@ -197,4 +197,4 @@ async function runEngineAnalysis(req, res) {
   return res.status(200).json(result);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis };
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun };
