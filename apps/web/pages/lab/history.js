@@ -130,7 +130,7 @@ export default function HistoryPage() {
       // Fetch full analysis data
       const res  = await fetch(`${API}/analysis/${row.submission_id}`);
       const data = await res.json();
-      const { generateBloodworkPDF } = await import('../../components/BloodworkPDF');
+      const { generateBloodworkPDF } = await import('../../components/BloodworkPDFV2');
       await generateBloodworkPDF({ data, username });
     } catch (err) {
       console.error('PDF generation failed:', err);

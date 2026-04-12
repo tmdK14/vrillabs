@@ -211,7 +211,7 @@ function ResultsState({ data, username }) {
   async function handleDownloadPDF() {
     setPdfLoading(true);
     try {
-      const { generateBloodworkPDF } = await import('../../../components/BloodworkPDF');
+      const { generateBloodworkPDF } = await import('../../../components/BloodworkPDFV2');
       await generateBloodworkPDF({ data, username });
     } catch (err) {
       console.error('PDF generation failed:', err);
