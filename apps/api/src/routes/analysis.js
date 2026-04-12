@@ -18,6 +18,6 @@ router.get('/history/:userKey',              asyncHandler(getHistory));
 router.get('/analysis/:submissionId',        asyncHandler(getAnalysis));
 router.post('/analysis/engine',              asyncHandler(runEngineAnalysis));
 router.post('/analysis/extract-and-run',     upload.single('file'), asyncHandler(extractAndRun));
-router.post('/analysis/action-plan-pdf',     express.json({ limit: '2mb' }), asyncHandler(generatePDF));
+router.post('/analysis/action-plan-pdf',     asyncHandler(generatePDF));
 
 module.exports = router;

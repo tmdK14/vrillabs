@@ -57,8 +57,8 @@ app.use(cors({
 
 // ── Body parsers ──────────────────────────────────────────────────────────────
 
-app.use(express.json({ limit: '16kb' }));
-app.use(express.urlencoded({ extended: true, limit: '16kb' }));
+app.use(express.json({ limit: '4mb' }));
+app.use(express.urlencoded({ extended: true, limit: '4mb' }));
 
 // ── Health checks ─────────────────────────────────────────────────────────────
 
