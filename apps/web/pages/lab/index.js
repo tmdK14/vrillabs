@@ -89,17 +89,12 @@ export default function LabPage() {
                     Buy a<br />Biomarker Test
                   </h2>
                   <p className="text-[13px] text-white/40 leading-relaxed">
-                    Order a comprehensive at-home bloodwork panel — ~32 biohacker
-                    markers across 3 tiers, shipped to your door. Pay with crypto via MoonPay.
+                    Comprehensive at-home bloodwork panel — ~32 biohacker markers
+                    across 3 tiers. Results automatically analyzed on VRIL.
                   </p>
-
-                  <div className="mt-6 flex items-center gap-2">
-                    <span className="text-[10px] tracking-[0.2em] uppercase text-white/15">Powered by</span>
-                    <span className="text-[11px] tracking-[0.1em] text-white/25 font-mono">MoonPay</span>
-                  </div>
                 </div>
                 <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
-                  Order Test
+                  Begin Test
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                   </svg>
@@ -114,14 +109,9 @@ export default function LabPage() {
                     Buy a<br />Biomarker Test
                   </h2>
                   <p className="text-[13px] text-white/25 leading-relaxed">
-                    Order a comprehensive at-home bloodwork panel — ~32 biohacker
-                    markers across 3 tiers, shipped to your door. Pay with crypto via MoonPay.
+                    Comprehensive at-home bloodwork panel — ~32 biohacker markers
+                    across 3 tiers. Results automatically analyzed on VRIL.
                   </p>
-
-                  <div className="mt-6 flex items-center gap-2">
-                    <span className="text-[10px] tracking-[0.2em] uppercase text-white/15">Powered by</span>
-                    <span className="text-[11px] tracking-[0.1em] text-white/25 font-mono">MoonPay</span>
-                  </div>
                 </div>
                 <p className="mt-8 text-[12px] tracking-[0.22em] uppercase text-white/20">
                   Coming Soon

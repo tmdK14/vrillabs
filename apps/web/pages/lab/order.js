@@ -1,6 +1,5 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 
 // ── Tag helpers ───────────────────────────────────────────────────────────────
@@ -166,18 +165,6 @@ function Section({ icon, title, desc, dot, markers }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function OrderPage() {
-  const { data: session } = useSession();
-
-  async function handleOrder() {
-    const res = await fetch('/api/moonpay/checkout-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ discordId: session?.user?.discordId }),
-    });
-    const { url } = await res.json();
-    if (url) window.location.href = url;
-  }
-
   return (
     <>
       <Head>
@@ -198,9 +185,9 @@ export default function OrderPage() {
             ← Lab
           </Link>
 
-          <div className="anim-fade-up-1 grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-16">
+          <div className="anim-fade-up-1 max-w-3xl">
 
-            {/* ── Left: biomarker stack ───────────────────────────────── */}
+            {/* ── Biomarker stack ─────────────────────────────────────── */}
             <div>
               <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">
                 Biomarker Testing
@@ -262,56 +249,21 @@ export default function OrderPage() {
                   Peptide-specific markers = test at 0, 4, and 8 weeks into any new compound. Always establish baselines before starting — without them you're flying blind.
                 </p>
               </div>
-            </div>
 
-            {/* ── Right: checkout card ─────────────────────────────────── */}
-            <div className="lg:pt-16">
-              <div className="border border-white/15 bg-white/[0.02] p-8 sticky top-32">
-                <p className="text-[11px] tracking-[0.25em] uppercase text-white/30 mb-2">
-                  At-Home Test Kit
-                </p>
-                <div className="flex items-baseline gap-3 mb-6">
-                  <span className="text-5xl font-bold tracking-tight text-white">$199</span>
-                  <span className="text-[13px] text-white/30">one-time</span>
-                </div>
-
-                <div className="space-y-3 mb-8">
-                  {[
-                    '~32 biomarkers across 3 tiers',
-                    'Kit shipped within 2 business days',
-                    'Results in 5–7 days',
-                    'Auto-imported into VRIL analysis',
-                    'Free AI report + peptide stack',
-                  ].map((item) => (
-                    <div key={item} className="flex items-center gap-3">
-                      <span className="text-white/40 text-sm">✓</span>
-                      <span className="text-[13px] text-white/50 tracking-wide">{item}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <button
-                  onClick={handleOrder}
-                  className="w-full inline-flex items-center justify-center gap-3
-                             text-[13px] tracking-[0.22em] uppercase text-white
+              {/* CTA */}
+              <div className="mt-10">
+                <Link
+                  href="/lab/test"
+                  className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                              border border-white/35 px-8 py-4
                              transition-all duration-300
                              hover:border-white hover:bg-white/[0.06]"
                 >
-                  Order with MoonPay
+                  Begin Test
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                   </svg>
-                </button>
-
-                <p className="mt-4 text-[11px] text-white/20 text-center tracking-wide">
-                  Pay with ETH, BTC, SOL, USDC, or card via MoonPay
-                </p>
-              </div>
-
-              <div className="mt-4 flex items-center justify-center gap-2">
-                <span className="text-[10px] tracking-[0.2em] uppercase text-white/15">Payments by</span>
-                <span className="text-[12px] text-white/30 font-mono tracking-wide">MoonPay</span>
+                </Link>
               </div>
             </div>
 
