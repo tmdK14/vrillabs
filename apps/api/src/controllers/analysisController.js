@@ -1,5 +1,6 @@
 const db              = require('../db');
 const { analyzeBloodwork } = require('../services/analysisService');
+const { analyzeBiohackerLab } = require('vril-biohacker-engine');
 
 /**
  * GET /analysis/:submissionId
@@ -124,4 +125,30 @@ async function getHistory(req, res) {
   return res.status(200).json(rows);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory };
+/**
+ * POST /analysis/engine
+ * Accepts { labData, patientContext } and runs the biohacker engine.
+ * labData: key-value pairs of biomarker name → numeric value
+ * patientContext: { age, sex, goals }
+ */
+async function runEngineAnalysis(req, res) {
+  const { labData, patientContext } = req.body;
+
+  if (!labData || typeof labData !== 'object' || Array.isArray(labData)) {
+    return res.status(400).json({ error: 'labData must be a key-value object of biomarker results' });
+  }
+
+  const result = await analyzeBiohackerLab({
+    labData,
+    patientContext: patientContext || {},
+    apiKey: process.env.BIOHACKER_API_KEY,
+  });
+
+  if (!result.success) {
+    return res.status(500).json({ error: result.error || 'Analysis failed' });
+  }
+
+  return res.status(200).json(result);
+}
+
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis };

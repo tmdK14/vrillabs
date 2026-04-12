@@ -20,7 +20,8 @@
     "helmet": "^7.0.0",
     "multer": "^1.4.5-lts.1",
     "pg": "^8.11.5",
-    "uuid": "^9.0.1"
+    "uuid": "^9.0.1",
+    "vril-biohacker-engine": "github:devrilled/biohacker-engine"
   },
   "devDependencies": {
     "nodemon": "^3.1.0"
