@@ -4,7 +4,9 @@ const os              = require('os');
 const db              = require('../db');
 const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { analyzeBiohackerLab } = require('vril-biohacker-engine');
-const { generateActionPlanPDF } = require('vril-biohacker-engine/dist/pdf/generate');
+// Bypass package exports restriction — resolve dist dir from main entry
+const _engineDist = path.dirname(require.resolve('vril-biohacker-engine'));
+const { generateActionPlanPDF } = require(path.join(_engineDist, 'pdf/generate'));
 
 /**
  * GET /analysis/:submissionId
