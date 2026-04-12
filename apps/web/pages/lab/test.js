@@ -148,7 +148,8 @@ function ErrorState({ message, onRetry }) {
 }
 
 function ResultsState({ result, onReset }) {
-  const { healthReport, monitoredIssues = [], protocol = {} } = result;
+  const { healthReport = {}, monitoredIssues = [], protocol = {} } = result || {};
+  const bioAge = healthReport.biologicalAge;
 
   return (
     <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-4xl">
@@ -166,14 +167,49 @@ function ResultsState({ result, onReset }) {
           <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
             Your Biomarker<br />Results
           </h1>
-          {healthReport?.biologicalAge && (
-            <p className="text-[13px] text-white/40 mt-3">
-              Estimated biological age: <span className="text-white/70">{healthReport.biologicalAge}</span>
+          {healthReport.scoreLabel && (
+            <p className="text-[13px] text-white/35 mt-3 max-w-sm leading-relaxed">{healthReport.scoreLabel}</p>
+          )}
+          {bioAge && (
+            <p className="text-[13px] text-white/40 mt-2">
+              Biological age: <span className="text-white/70">{bioAge.estimate ?? bioAge}</span>
+              {bioAge.comparison && <span className="text-white/25 ml-2">— {bioAge.comparison}</span>}
             </p>
           )}
         </div>
-        <ScoreRing score={healthReport?.score} />
+        <div className="flex flex-col items-center gap-4">
+          <ScoreRing score={healthReport.score} />
+          {healthReport.biomarkerSummary && (
+            <div className="flex gap-4 text-center">
+              {[
+                { label: 'Optimal',     val: healthReport.biomarkerSummary.optimal },
+                { label: 'In Range',    val: healthReport.biomarkerSummary.inRange },
+                { label: 'Out of Range',val: healthReport.biomarkerSummary.outOfRange },
+              ].map(({ label, val }) => val != null && (
+                <div key={label}>
+                  <p className="text-[15px] font-bold text-white/80">{val}</p>
+                  <p className="text-[9px] tracking-widest uppercase text-white/20">{label}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Category grades */}
+      {healthReport.categoryGrades?.length > 0 && (
+        <div className="anim-fade-up-1 mb-12">
+          <p className="text-[10px] tracking-[0.3em] uppercase text-white/25 mb-3">Category Grades</p>
+          <div className="flex flex-wrap gap-2">
+            {healthReport.categoryGrades.map(({ name, grade }) => (
+              <div key={name} className="flex items-center gap-2 px-4 py-2 border border-white/10 bg-white/[0.02]">
+                <span className="text-[13px] font-bold text-white/70">{grade}</span>
+                <span className="text-[11px] text-white/35">{name}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Monitored Issues */}
       {monitoredIssues.length > 0 && (
