@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -236,27 +236,7 @@ function FormState({ onSubmit }) {
   const [fetching, setFetching] = useState(false);
 
   // File mode state
-  const [history, setHistory]         = useState([]);
-  const [historyLoading, setHistoryLoading] = useState(false);
-  const [selectedId, setSelectedId]   = useState('');
-
-  // Fetch user's analysis history when switching to file mode
-  useEffect(() => {
-    if (mode !== 'file' || !session?.user) return;
-    const userKey = session.user.discordId || session.user.email;
-    if (!userKey) return;
-
-    setHistoryLoading(true);
-    fetch(`${API}/analysis/history/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
-      .then(rows => {
-        const completed = (rows || []).filter(r => r.status === 'complete');
-        setHistory(completed);
-        if (completed.length > 0) setSelectedId(completed[0].submission_id);
-      })
-      .catch(() => {})
-      .finally(() => setHistoryLoading(false));
-  }, [mode, session]);
+  const [file, setFile] = useState(null);
 
   function setValue(name, val) {
     setValues(prev => val === '' ? (({ [name]: _, ...rest }) => rest)(prev) : { ...prev, [name]: parseFloat(val) });
@@ -276,22 +256,13 @@ function FormState({ onSubmit }) {
 
   async function handleFileSubmit(e) {
     e.preventDefault();
-    if (!selectedId || goals.length === 0) return;
+    if (!file || goals.length === 0) return;
 
-    setFetching(true);
-    // Fetch full analysis to get biomarkers
-    const res  = await fetch(`${API}/analysis/analysis/${selectedId}`);
-    const data = await res.json();
-    const biomarkers = data.biomarkers || [];
-    if (biomarkers.length === 0) return;
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('patientContext', JSON.stringify(patientContext()));
 
-    // Convert [{ name, value }] → { name: value }
-    const labData = {};
-    for (const b of biomarkers) {
-      if (b.name && b.value != null) labData[b.name] = b.value;
-    }
-
-    onSubmit({ labData, patientContext: patientContext() });
+    onSubmit({ formData, mode: 'file' });
   }
 
   function handleManualSubmit(e) {
@@ -390,86 +361,63 @@ function FormState({ onSubmit }) {
           <ContextBlock />
 
           <div className="mb-10">
-            <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Select Bloodwork Upload</p>
-
-            {historyLoading && (
-              <div className="flex items-center gap-3 text-[12px] text-white/30">
-                <span className="w-3 h-3 border border-white/20 border-t-white/50 rounded-full animate-spin" />
-                Loading your analyses…
+            <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Bloodwork File</p>
+            <label
+              className={`flex items-center gap-4 px-6 py-5 border cursor-pointer transition-all duration-200 ${
+                file
+                  ? 'border-white/30 bg-white/[0.04]'
+                  : 'border-white/[0.08] border-dashed hover:border-white/20'
+              }`}
+            >
+              <input
+                type="file"
+                accept=".pdf,.jpg,.jpeg,.png"
+                className="hidden"
+                onChange={e => setFile(e.target.files?.[0] || null)}
+              />
+              <svg className="w-4 h-4 text-white/25 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+              </svg>
+              <div className="flex-1 min-w-0">
+                {file ? (
+                  <>
+                    <p className="text-[13px] text-white/70 truncate">{file.name}</p>
+                    <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
+                  </>
+                ) : (
+                  <p className="text-[13px] text-white/30">Click to upload — PDF, JPG, or PNG</p>
+                )}
               </div>
-            )}
-
-            {!historyLoading && history.length === 0 && (
-              <div className="border border-white/[0.07] bg-white/[0.02] px-6 py-5">
-                <p className="text-[13px] text-white/40 mb-3">No completed bloodwork analyses found.</p>
-                <Link
-                  href="/lab/upload"
-                  className="text-[11px] tracking-[0.2em] uppercase text-white/30 hover:text-white/60 transition-colors"
+              {file && (
+                <button
+                  type="button"
+                  onClick={e => { e.preventDefault(); setFile(null); }}
+                  className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide"
                 >
-                  Upload bloodwork first →
-                </Link>
-              </div>
-            )}
-
-            {!historyLoading && history.length > 0 && (
-              <div className="space-y-2">
-                {history.map(row => (
-                  <label
-                    key={row.submission_id}
-                    className={`flex items-center gap-4 px-5 py-4 border cursor-pointer transition-all duration-200 ${
-                      selectedId === row.submission_id
-                        ? 'border-white/30 bg-white/[0.04]'
-                        : 'border-white/[0.07] bg-white/[0.01] hover:border-white/15'
-                    }`}
-                  >
-                    <input
-                      type="radio" name="analysis"
-                      value={row.submission_id}
-                      checked={selectedId === row.submission_id}
-                      onChange={() => setSelectedId(row.submission_id)}
-                      className="accent-white"
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-[12px] text-white/70 truncate">{row.file_name || 'Bloodwork file'}</p>
-                      <p className="text-[11px] text-white/25 mt-0.5">
-                        {new Date(row.completed_at || row.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </p>
-                    </div>
-                    {row.overall_score != null && (
-                      <span className="text-[11px] font-mono text-white/30">
-                        Score {row.overall_score}
-                      </span>
-                    )}
-                  </label>
-                ))}
-              </div>
-            )}
+                  Remove
+                </button>
+              )}
+            </label>
           </div>
 
           <button
             type="submit"
-            disabled={fetching || !selectedId || goals.length === 0}
+            disabled={!file || goals.length === 0}
             className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                        border border-white/35 px-8 py-4
                        transition-all duration-300
                        hover:border-white hover:bg-white/[0.06]
                        disabled:opacity-30 disabled:cursor-not-allowed"
           >
-            {fetching ? (
-              <>
-                <span className="w-3.5 h-3.5 border border-white/30 border-t-white/70 rounded-full animate-spin" />
-                Analyzing…
-              </>
-            ) : (
-              <>
-                Analyze
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </>
-            )}
+            Analyze
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
           </button>
-          {goals.length === 0 && selectedId && (
+          {!file && (
+            <p className="mt-3 text-[11px] text-white/20">Upload a file to continue</p>
+          )}
+          {file && goals.length === 0 && (
             <p className="mt-3 text-[11px] text-white/20">Select at least one goal to continue</p>
           )}
         </form>
@@ -542,14 +490,22 @@ export default function TestPage() {
   const [result,  setResult] = useState(null);
   const [error,   setError]  = useState(null);
 
-  async function handleSubmit({ labData, patientContext }) {
+  async function handleSubmit({ labData, patientContext, formData, mode }) {
     setState('loading');
     try {
-      const res = await fetch(`${API}/analysis/engine`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ labData, patientContext }),
-      });
+      let res;
+      if (mode === 'file') {
+        res = await fetch(`${API}/analysis/extract-and-run`, {
+          method: 'POST',
+          body: formData,
+        });
+      } else {
+        res = await fetch(`${API}/analysis/engine`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ labData, patientContext }),
+        });
+      }
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.error || 'Analysis failed');

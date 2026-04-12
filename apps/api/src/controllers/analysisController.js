@@ -1,5 +1,5 @@
 const db              = require('../db');
-const { analyzeBloodwork } = require('../services/analysisService');
+const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { analyzeBiohackerLab } = require('vril-biohacker-engine');
 
 /**
@@ -123,6 +123,52 @@ async function getHistory(req, res) {
   );
 
   return res.status(200).json(rows);
+}
+
+/**
+ * POST /analysis/extract-and-run  (multipart/form-data)
+ * Accepts a bloodwork file + optional patientContext JSON string.
+ * Extracts biomarkers with Claude, then runs the biohacker engine.
+ * Returns the engine result directly — nothing stored in the DB.
+ */
+async function extractAndRun(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ error: 'A bloodwork file is required' });
+  }
+
+  let patientContext = {};
+  if (req.body.patientContext) {
+    try { patientContext = JSON.parse(req.body.patientContext); } catch {}
+  }
+
+  // Step 1: extract biomarkers from the uploaded file
+  const extracted = await extractBiomarkersFromBuffer({
+    buffer:   req.file.buffer,
+    mimetype: req.file.mimetype,
+  });
+
+  if (!extracted.biomarkers.length) {
+    return res.status(422).json({ error: 'No biomarkers could be extracted from this file' });
+  }
+
+  // Step 2: convert to key-value labData for the engine
+  const labData = {};
+  for (const b of extracted.biomarkers) {
+    if (b.name && b.value != null) labData[b.name] = b.value;
+  }
+
+  // Step 3: run biohacker engine
+  const result = await analyzeBiohackerLab({
+    labData,
+    patientContext,
+    apiKey: process.env.BIOHACKER_API_KEY,
+  });
+
+  if (!result.success) {
+    return res.status(500).json({ error: result.error || 'Engine analysis failed' });
+  }
+
+  return res.status(200).json(result);
 }
 
 /**

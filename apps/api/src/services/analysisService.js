@@ -181,4 +181,53 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
   };
 }
 
-module.exports = { analyzeBloodwork };
+/**
+ * Extract biomarkers directly from a file buffer (no Supabase involved).
+ * Used by the biomarker test flow.
+ * @param {object} opts
+ * @param {Buffer} opts.buffer   - raw file bytes
+ * @param {string} opts.mimetype - application/pdf | image/jpeg | image/png
+ * @returns {{ biomarkers, overall_score, biological_age, insights }}
+ */
+async function extractBiomarkersFromBuffer({ buffer, mimetype }) {
+  const client = getClient();
+  const base64Data = buffer.toString('base64');
+
+  let fileBlock;
+  if (mimetype === 'application/pdf') {
+    fileBlock = {
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data: base64Data },
+    };
+  } else {
+    fileBlock = {
+      type: 'image',
+      source: { type: 'base64', media_type: mimetype, data: base64Data },
+    };
+  }
+
+  const response = await client.messages.create({
+    model:      'claude-opus-4-5',
+    max_tokens: 4096,
+    system:     EXTRACT_SYSTEM,
+    messages: [{
+      role:    'user',
+      content: [
+        fileBlock,
+        { type: 'text', text: 'Extract all biomarkers from this bloodwork document and return the JSON.' },
+      ],
+    }],
+  });
+
+  const text = response.content.find(b => b.type === 'text')?.text || '';
+  const extracted = parseJSON(text);
+
+  return {
+    biomarkers:     extracted.biomarkers     || [],
+    overall_score:  extracted.overall_score  ?? null,
+    biological_age: extracted.biological_age ?? null,
+    insights:       extracted.insights       || [],
+  };
+}
+
+module.exports = { analyzeBloodwork, extractBiomarkersFromBuffer };
