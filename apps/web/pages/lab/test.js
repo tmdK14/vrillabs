@@ -8,43 +8,6 @@ import { getProtocolSections, normalizeBiohackerResult } from '../../lib/biohack
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-// ── Biomarker form sections ───────────────────────────────────────────────────
-
-const SECTIONS = [
-  {
-    label: 'Metabolic / Energy',
-    fields: ['Fasting Insulin', 'Fasting Glucose', 'HbA1c', 'HOMA-IR'],
-  },
-  {
-    label: 'GH Axis',
-    fields: ['IGF-1', 'Growth Hormone (GH)'],
-  },
-  {
-    label: 'Hormonal',
-    fields: ['Total Testosterone', 'Free Testosterone', 'SHBG', 'Cortisol (AM)', 'TSH', 'Free T3', 'Free T4', 'DHEA-S', 'Estradiol (E2)', 'LH', 'FSH'],
-  },
-  {
-    label: 'Inflammation & Recovery',
-    fields: ['hs-CRP', 'IL-6', 'ESR', 'Creatine Kinase (CK)'],
-  },
-  {
-    label: 'Cardiovascular & Lipids',
-    fields: ['ApoB', 'Lp(a)', 'LDL-C', 'HDL-C', 'Triglycerides', 'VEGF'],
-  },
-  {
-    label: 'Organ Safety',
-    fields: ['ALT', 'AST', 'eGFR', 'Creatinine', 'CBC (WBC)'],
-  },
-  {
-    label: 'Nutrients & Recovery',
-    fields: ['Ferritin', 'Vitamin D', 'Magnesium', 'Zinc', 'Vitamin B12', 'Homocysteine'],
-  },
-  {
-    label: 'Longevity (Tier 2)',
-    fields: ['NAD+', 'CoQ10', 'Leptin', 'Omega-3 Index'],
-  },
-];
-
 const GOAL_OPTIONS = [
   'Longevity', 'Performance', 'Cardiovascular Health',
   'Hormone Optimization', 'Weight Loss', 'Cognitive Enhancement',
@@ -359,21 +322,18 @@ function FormState({ onSubmit, priorAnalysis }) {
   const { data: session } = useSession();
   const isFollowUp = !!priorAnalysis;
 
-  const [mode, setMode]         = useState('file'); // 'file' | 'manual'
-  const [values, setValues]     = useState({});
-  const [age, setAge]           = useState('');
-  const [sex, setSex]           = useState('');
-  const [goals, setGoals]       = useState([]);
+  const priorCtx = priorAnalysis?.patient_context || {};
+  const [age, setAge]           = useState(priorCtx.age != null ? String(priorCtx.age) : '');
+  const [sex, setSex]           = useState(priorCtx.sex || '');
+  const [goals, setGoals]       = useState(
+    priorCtx.goals?.map(g => GOAL_OPTIONS.find(o => o.toLowerCase() === g) || g) || []
+  );
   const [file, setFile]         = useState(null);
 
   // Follow-up questionnaire state
   const [peptidesSince,    setPeptidesSince]    = useState('');
   const [lifestyleSince,   setLifestyleSince]   = useState('');
   const [otherSince,       setOtherSince]       = useState('');
-
-  function setValue(name, val) {
-    setValues(prev => val === '' ? (({ [name]: _, ...rest }) => rest)(prev) : { ...prev, [name]: parseFloat(val) });
-  }
 
   function toggleGoal(goal) {
     setGoals(prev => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]);
@@ -409,20 +369,6 @@ function FormState({ onSubmit, priorAnalysis }) {
 
     onSubmit({ formData, mode: 'file' });
   }
-
-  function handleManualSubmit(e) {
-    e.preventDefault();
-    if (Object.keys(values).length === 0) return;
-    onSubmit({
-      labData:         values,
-      patientContext:  buildPatientContext(),
-      discord_id:      session?.user?.discordId || undefined,
-      email:           session?.user?.email     || undefined,
-      priorAnalysisId: isFollowUp ? priorAnalysis.id : undefined,
-    });
-  }
-
-  const filledCount = Object.keys(values).length;
 
   // Prior analysis summary block (follow-up only)
   const priorSummaryBlock = isFollowUp && priorAnalysis && (
@@ -488,27 +434,29 @@ function FormState({ onSubmit, priorAnalysis }) {
   const contextBlock = (
     <div className="mb-8 pb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
       <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Patient Context</p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
-        <div>
-          <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Age</label>
-          <input
-            type="number" min="1" max="120" placeholder="e.g. 33"
-            value={age} onChange={e => setAge(e.target.value)}
-            className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/30 transition-colors"
-          />
+      {!isFollowUp && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-5">
+          <div>
+            <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Age</label>
+            <input
+              type="number" min="1" max="120" placeholder="e.g. 33"
+              value={age} onChange={e => setAge(e.target.value)}
+              className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/30 transition-colors"
+            />
+          </div>
+          <div>
+            <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Sex</label>
+            <select
+              value={sex} onChange={e => setSex(e.target.value)}
+              className="w-full bg-[#0a0a0a] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 focus:outline-none focus:border-white/30 transition-colors"
+            >
+              <option value="">Select</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </div>
         </div>
-        <div>
-          <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Sex</label>
-          <select
-            value={sex} onChange={e => setSex(e.target.value)}
-            className="w-full bg-[#0a0a0a] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 focus:outline-none focus:border-white/30 transition-colors"
-          >
-            <option value="">Select</option>
-            <option value="male">Male</option>
-            <option value="female">Female</option>
-          </select>
-        </div>
-      </div>
+      )}
       <div>
         <label className="block text-[11px] text-white/30 mb-2 tracking-wide">Goals <span className="text-white/20">(required)</span></label>
         <div className="flex flex-wrap gap-2">
@@ -554,143 +502,72 @@ function FormState({ onSubmit, priorAnalysis }) {
         )}
       </div>
 
-      {/* Mode toggle */}
-      <div className="anim-fade-up-2 flex mb-10">
-        {[
-          { key: 'file',   label: 'Use uploaded file' },
-          { key: 'manual', label: 'Enter manually' },
-        ].map(({ key, label }) => (
-          <button
-            key={key} type="button"
-            onClick={() => setMode(key)}
-            className={`text-[12px] tracking-[0.15em] uppercase px-5 py-2.5 border-b-2 transition-all duration-200 ${
-              mode === key
-                ? 'border-white text-white'
-                : 'border-white/10 text-white/30 hover:text-white/50'
+      {/* ── File upload ─────────────────────────────────────────────────────── */}
+      <form onSubmit={handleFileSubmit}>
+        {priorSummaryBlock}
+        {contextBlock}
+
+        <div className="mb-10">
+          <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Bloodwork File</p>
+          <label
+            className={`flex items-center gap-4 px-6 py-5 border cursor-pointer transition-all duration-200 ${
+              file
+                ? 'border-white/30 bg-white/[0.04]'
+                : 'border-white/[0.08] border-dashed hover:border-white/20'
             }`}
           >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── File mode ───────────────────────────────────────────────────────── */}
-      {mode === 'file' && (
-        <form onSubmit={handleFileSubmit}>
-          {priorSummaryBlock}
-          {contextBlock}
-
-          <div className="mb-10">
-            <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Bloodwork File</p>
-            <label
-              className={`flex items-center gap-4 px-6 py-5 border cursor-pointer transition-all duration-200 ${
-                file
-                  ? 'border-white/30 bg-white/[0.04]'
-                  : 'border-white/[0.08] border-dashed hover:border-white/20'
-              }`}
-            >
-              <input
-                type="file"
-                accept=".pdf,.jpg,.jpeg,.png"
-                className="hidden"
-                onChange={e => setFile(e.target.files?.[0] || null)}
-              />
-              <svg className="w-4 h-4 text-white/25 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
-              </svg>
-              <div className="flex-1 min-w-0">
-                {file ? (
-                  <>
-                    <p className="text-[13px] text-white/70 truncate">{file.name}</p>
-                    <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
-                  </>
-                ) : (
-                  <p className="text-[13px] text-white/30">Click to upload — PDF, JPG, or PNG</p>
-                )}
-              </div>
-              {file && (
-                <button
-                  type="button"
-                  onClick={e => { e.preventDefault(); setFile(null); }}
-                  className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide"
-                >
-                  Remove
-                </button>
-              )}
-            </label>
-          </div>
-
-          <button
-            type="submit"
-            disabled={!file || goals.length === 0}
-            className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
-                       border border-white/35 px-8 py-4
-                       transition-all duration-300
-                       hover:border-white hover:bg-white/[0.06]
-                       disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            Analyze
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              className="hidden"
+              onChange={e => setFile(e.target.files?.[0] || null)}
+            />
+            <svg className="w-4 h-4 text-white/25 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
             </svg>
-          </button>
-          {!file && (
-            <p className="mt-3 text-[11px] text-white/20">Upload a file to continue</p>
-          )}
-          {file && goals.length === 0 && (
-            <p className="mt-3 text-[11px] text-white/20">Select at least one goal to continue</p>
-          )}
-        </form>
-      )}
-
-      {/* ── Manual mode ─────────────────────────────────────────────────────── */}
-      {mode === 'manual' && (
-        <form onSubmit={handleManualSubmit}>
-          {priorSummaryBlock}
-          {contextBlock}
-
-          <div className="space-y-8 mb-12">
-            {SECTIONS.map(({ label, fields }) => (
-              <div key={label}>
-                <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-3">{label}</p>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  {fields.map(field => (
-                    <div key={field}>
-                      <label className="block text-[11px] text-white/35 mb-1 leading-tight">{field}</label>
-                      <input
-                        type="number" step="any" placeholder="—"
-                        value={values[field] ?? ''}
-                        onChange={e => setValue(field, e.target.value)}
-                        className="w-full bg-white/[0.03] border border-white/[0.08] px-3 py-2 text-[13px] text-white/70 placeholder-white/10 focus:outline-none focus:border-white/25 transition-colors"
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="flex items-center gap-6">
-            <button
-              type="submit"
-              disabled={filledCount === 0}
-              className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
-                         border border-white/35 px-8 py-4
-                         transition-all duration-300
-                         hover:border-white hover:bg-white/[0.06]
-                         disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              Analyze {filledCount > 0 ? `(${filledCount} marker${filledCount !== 1 ? 's' : ''})` : ''}
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </button>
-            {filledCount === 0 && (
-              <p className="text-[11px] text-white/20">Enter at least one marker to run analysis</p>
+            <div className="flex-1 min-w-0">
+              {file ? (
+                <>
+                  <p className="text-[13px] text-white/70 truncate">{file.name}</p>
+                  <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
+                </>
+              ) : (
+                <p className="text-[13px] text-white/30">Click to upload — PDF, JPG, or PNG</p>
+              )}
+            </div>
+            {file && (
+              <button
+                type="button"
+                onClick={e => { e.preventDefault(); setFile(null); }}
+                className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide"
+              >
+                Remove
+              </button>
             )}
-          </div>
-        </form>
-      )}
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={!file || goals.length === 0}
+          className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
+                     border border-white/35 px-8 py-4
+                     transition-all duration-300
+                     hover:border-white hover:bg-white/[0.06]
+                     disabled:opacity-30 disabled:cursor-not-allowed"
+        >
+          Analyze
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        </button>
+        {!file && (
+          <p className="mt-3 text-[11px] text-white/20">Upload a file to continue</p>
+        )}
+        {file && goals.length === 0 && (
+          <p className="mt-3 text-[11px] text-white/20">Select at least one goal to continue</p>
+        )}
+      </form>
     </main>
   );
 }
