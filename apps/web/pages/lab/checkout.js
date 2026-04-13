@@ -175,7 +175,7 @@ export default function CheckoutPage() {
 
                 <p style={s.productName}>Biohacker Biomarker Stack</p>
                 <p style={s.productDesc}>
-                  ~32 precision biomarkers across 8 panels. High performance biomarker intelligence with a fully bespoke optimisation protocol and year-long follow-up.
+                  ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
                 </p>
 
                 <div style={s.summaryDivider} />
