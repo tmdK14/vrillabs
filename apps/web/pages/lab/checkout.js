@@ -175,8 +175,7 @@ export default function CheckoutPage() {
 
                 <p style={s.productName}>Biohacker Biomarker Stack</p>
                 <p style={s.productDesc}>
-                  ~32 precision biomarkers across 8 panels. AI-interpreted results with
-                  personalised optimisation protocol delivered instantly.
+                  ~32 precision biomarkers across 8 panels. High performance biomarker intelligence with a fully bespoke optimisation protocol and year-long follow-up.
                 </p>
 
                 <div style={s.summaryDivider} />
@@ -188,7 +187,7 @@ export default function CheckoutPage() {
                 </div>
                 <div style={s.lineItem}>
                   <span style={s.lineLabel}>One-time payment</span>
-                  <span style={{ ...s.linePrice, color: 'rgba(255,255,255,0.25)', fontSize: 11 }}>no subscription</span>
+                  <span style={{ ...s.linePrice, color: 'rgba(255,255,255,0.25)', fontSize: 11 }}>Includes a full year of continuous follow-up.</span>
                 </div>
 
                 <div style={s.summaryDivider} />
