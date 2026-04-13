@@ -318,18 +318,35 @@ function TestCard({ analysis, index, isLatest }) {
 
           {/* CTA row */}
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href={`/lab/test?followUp=${analysis.id}`}
-              className="inline-flex items-center gap-2 text-[11px] tracking-[0.18em] uppercase
-                         text-white border border-white/30 px-5 py-2.5
-                         hover:border-white hover:bg-white/[0.06]
-                         transition-all duration-200"
-            >
-              Run Follow-Up Test
-              <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </Link>
+            {(() => {
+              const { daysLeft, isOverdue } = getFollowUpInfo(analysis);
+              const unlocked = isOverdue || daysLeft <= 0;
+              if (unlocked) {
+                return (
+                  <Link
+                    href={`/lab/test?followUp=${analysis.id}`}
+                    className="inline-flex items-center gap-2 text-[11px] tracking-[0.18em] uppercase
+                               text-white border border-white/30 px-5 py-2.5
+                               hover:border-white hover:bg-white/[0.06]
+                               transition-all duration-200"
+                  >
+                    Run Follow-Up Test
+                    <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                    </svg>
+                  </Link>
+                );
+              }
+              return (
+                <div className="inline-flex items-center gap-2 text-[11px] tracking-[0.18em] uppercase
+                               text-white/20 border border-white/[0.08] px-5 py-2.5 cursor-not-allowed select-none">
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+                  </svg>
+                  Follow-Up in {daysLeft}d
+                </div>
+              );
+            })()}
 
             {analysis.has_pdf && (
               <DownloadPdfButton analysisId={analysis.id} date={date} />
