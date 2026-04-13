@@ -21,6 +21,10 @@ dist/
 .next/
 apps/web/.next/
 
+# ── Vendor exceptions (committed built packages) ──────────────────────────────
+!apps/api/vendor/**/dist/
+!apps/api/vendor/**/dist/**
+
 # ── TypeScript ────────────────────────────────────────────────────────────────
 *.tsbuildinfo
 
