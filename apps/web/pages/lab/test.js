@@ -363,6 +363,8 @@ function FormState({ onSubmit }) {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('patientContext', JSON.stringify(patientContext()));
+    if (session?.user?.discordId) formData.append('discord_id', session.user.discordId);
+    if (session?.user?.email)     formData.append('email',      session.user.email);
 
     onSubmit({ formData, mode: 'file' });
   }
@@ -370,7 +372,12 @@ function FormState({ onSubmit }) {
   function handleManualSubmit(e) {
     e.preventDefault();
     if (Object.keys(values).length === 0) return;
-    onSubmit({ labData: values, patientContext: patientContext() });
+    onSubmit({
+      labData:       values,
+      patientContext: patientContext(),
+      discord_id:    session?.user?.discordId || undefined,
+      email:         session?.user?.email     || undefined,
+    });
   }
 
   const filledCount = Object.keys(values).length;
@@ -584,7 +591,7 @@ export default function TestPage() {
   const [error,   setError]  = useState(null);
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
-  async function handleSubmit({ labData, patientContext, formData, mode }) {
+  async function handleSubmit({ labData, patientContext, formData, mode, discord_id, email }) {
     setState('loading');
     try {
       let res;
@@ -597,7 +604,7 @@ export default function TestPage() {
         res = await fetch(`${API}/analysis/engine`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ labData, patientContext }),
+          body: JSON.stringify({ labData, patientContext, discord_id, email }),
         });
       }
       let json;

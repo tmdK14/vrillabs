@@ -7,6 +7,10 @@ const {
   rejectSubmission,
   downloadAll,
   deleteSubmissions,
+  listBiohackerAnalyses,
+  getBiohackerInputUrl,
+  getBiohackerPdfUrl,
+  deleteBiohackerAnalyses,
 } = require('../controllers/adminController');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { adminLimiter } = require('../middleware/rateLimiter');
@@ -36,11 +40,16 @@ function requireAdmin(req, res, next) {
 router.use(adminLimiter);
 router.use(requireAdmin);
 
-router.get('/admin/submissions',             asyncHandler(listSubmissions));
-router.get('/admin/download-all',            asyncHandler(downloadAll));
-router.get('/admin/submission/:id/view-url', asyncHandler(getViewUrl));
-router.post('/admin/approve/:id',            asyncHandler(approveSubmission));
-router.post('/admin/reject/:id',             asyncHandler(rejectSubmission));
-router.post('/admin/delete',                 asyncHandler(deleteSubmissions));
+router.get('/admin/submissions',                    asyncHandler(listSubmissions));
+router.get('/admin/download-all',                   asyncHandler(downloadAll));
+router.get('/admin/submission/:id/view-url',        asyncHandler(getViewUrl));
+router.post('/admin/approve/:id',                   asyncHandler(approveSubmission));
+router.post('/admin/reject/:id',                    asyncHandler(rejectSubmission));
+router.post('/admin/delete',                        asyncHandler(deleteSubmissions));
+
+router.get('/admin/biohacker',                      asyncHandler(listBiohackerAnalyses));
+router.get('/admin/biohacker/:id/input-url',        asyncHandler(getBiohackerInputUrl));
+router.get('/admin/biohacker/:id/pdf-url',          asyncHandler(getBiohackerPdfUrl));
+router.post('/admin/biohacker/delete',              asyncHandler(deleteBiohackerAnalyses));
 
 module.exports = router;

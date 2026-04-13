@@ -33,6 +33,31 @@ const migrations = [
     `,
   },
   {
+    name: '003_biohacker_analyses',
+    sql: `
+      CREATE TABLE IF NOT EXISTS biohacker_analyses (
+        id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        discord_id              VARCHAR(20),
+        email                   VARCHAR(255),
+        status                  VARCHAR(20) NOT NULL DEFAULT 'complete',
+        result                  JSONB,
+        input_file_path         TEXT,
+        pdf_file_path           TEXT,
+        patient_context         JSONB,
+        health_score            INTEGER,
+        biological_age_estimate INTEGER,
+        created_at              TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        completed_at            TIMESTAMP WITH TIME ZONE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_biohacker_analyses_discord
+        ON biohacker_analyses(discord_id);
+
+      CREATE INDEX IF NOT EXISTS idx_biohacker_analyses_email
+        ON biohacker_analyses(email);
+    `,
+  },
+  {
     name: '002_email_login_support',
     sql: `
       -- OTP verification tokens for email login

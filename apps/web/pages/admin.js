@@ -98,18 +98,77 @@ function LoginScreen({ auth }) {
 // ── Main dashboard ────────────────────────────────────────────────────────────
 
 function Dashboard({ secret, onLogout }) {
+  const [activeTab, setActiveTab] = useState('bloodwork'); // 'bloodwork' | 'biohacker'
+
+  const headers = { Authorization: `Bearer ${secret}` };
+
+  return (
+    <>
+      <Head><title>Admin Dashboard — VRIL</title><link rel="icon" type="image/png" href="/logo.png" /><link rel="apple-touch-icon" href="/logo.png" /></Head>
+
+      <div className="min-h-screen bg-bg text-text">
+        {/* ── Top bar ─────────────────────────────────────────────────────── */}
+        <header className="sticky top-0 z-40 bg-bg border-b border-border px-4 md:px-6 py-3 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img src="/logo.png" alt="VRIL" className="w-7 h-7 object-contain" />
+            <span className="font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase">VRIL</span>
+            <span className="text-border hidden sm:inline">│</span>
+            <span className="font-mono text-[9.5px] tracking-widest uppercase text-faint hidden sm:inline">Admin</span>
+          </div>
+          <button onClick={onLogout} className="btn-ghost py-1.5 px-3 text-[9px]">
+            Logout
+          </button>
+        </header>
+
+        {/* ── Tabs ────────────────────────────────────────────────────────── */}
+        <div className="border-b border-border px-4 md:px-6">
+          <div className="flex gap-0 max-w-6xl mx-auto">
+            {[
+              { key: 'bloodwork', label: 'Bloodwork Analysis' },
+              { key: 'biohacker', label: 'Biohacker Biomarker' },
+            ].map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={[
+                  'font-mono text-[9.5px] font-bold tracking-[0.13em] uppercase px-5 py-3 border-b-2 transition-colors',
+                  activeTab === key
+                    ? 'border-accent text-text'
+                    : 'border-transparent text-faint hover:text-muted',
+                ].join(' ')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-10">
+          {activeTab === 'bloodwork' && (
+            <BloodworkSection headers={headers} secret={secret} />
+          )}
+          {activeTab === 'biohacker' && (
+            <BiohackerSection headers={headers} />
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ── Bloodwork section ─────────────────────────────────────────────────────────
+
+function BloodworkSection({ headers, secret }) {
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading]         = useState(true);
   const [error, setError]             = useState(null);
-  const [selected, setSelected]       = useState(null); // { submission, viewUrl }
-  const [actionLoading, setActionLoading] = useState(null); // submission id
+  const [selected, setSelected]       = useState(null);
+  const [actionLoading, setActionLoading] = useState(null);
   const [filter, setFilter]           = useState('all');
   const [toast, setToast]             = useState(null);
   const [downloading, setDownloading] = useState(false);
-  const [checked, setChecked]         = useState(new Set()); // selected submission ids
+  const [checked, setChecked]         = useState(new Set());
   const [deleting, setDeleting]       = useState(false);
-
-  const headers = { Authorization: `Bearer ${secret}` };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -117,10 +176,7 @@ function Dashboard({ secret, onLogout }) {
     try {
       const res  = await fetch(`${API}/admin/submissions`, { headers });
       const data = await res.json();
-      if (!res.ok) {
-        if (res.status === 401) { onLogout(); return; }
-        throw new Error(data.error || 'Failed to load submissions');
-      }
+      if (!res.ok) throw new Error(data.error || 'Failed to load submissions');
       setSubmissions(data);
     } catch (err) {
       setError(err.message);
@@ -252,214 +308,162 @@ function Dashboard({ secret, onLogout }) {
 
   return (
     <>
-      <Head><title>Admin Dashboard — VRIL</title><link rel="icon" type="image/png" href="/logo.png" /><link rel="apple-touch-icon" href="/logo.png" /></Head>
-
-      <div className="min-h-screen bg-bg text-text">
-        {/* ── Top bar ─────────────────────────────────────────────────────── */}
-        <header className="sticky top-0 z-40 bg-bg border-b border-border px-4 md:px-6 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <img src="/logo.png" alt="VRIL" className="w-7 h-7 object-contain" />
-            <span className="font-mono text-[10.5px] font-bold tracking-[0.14em] uppercase">VRIL</span>
-            <span className="text-border hidden sm:inline">│</span>
-            <span className="font-mono text-[9.5px] tracking-widest uppercase text-faint hidden sm:inline">Admin</span>
-          </div>
-          <div className="flex items-center gap-2 md:gap-4">
-            <button onClick={load} className="btn-ghost py-1.5 px-3 text-[9px]" disabled={loading}>
-              {loading ? '…' : 'Refresh'}
-            </button>
+      {/* Stats + toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="grid grid-cols-4 gap-3">
+          {['all', 'pending', 'approved', 'rejected'].map((s) => (
             <button
-              onClick={handleDownloadAll}
-              disabled={downloading || loading}
-              className="btn-ghost py-1.5 px-3 text-[9px] disabled:opacity-40"
-              title="Download all bloodwork files as ZIP"
+              key={s}
+              onClick={() => setFilter(s)}
+              className={[
+                'card px-4 py-3 text-left transition-colors duration-150 cursor-pointer',
+                filter === s ? 'border-accent' : 'hover:border-border-dk',
+              ].join(' ')}
             >
-              {downloading ? 'Zipping…' : '↓ Download All'}
+              <p className="section-label mb-1">{s}</p>
+              <p className="font-mono text-2xl font-bold text-text">{counts[s]}</p>
             </button>
-            {checked.size > 0 && (
-              <button
-                onClick={handleDelete}
-                disabled={deleting}
-                className="py-1.5 px-3 text-[9px] font-mono font-bold tracking-widest uppercase rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors"
-              >
-                {deleting ? 'Deleting…' : `✕ Delete (${checked.size})`}
-              </button>
-            )}
-            <button onClick={onLogout} className="btn-ghost py-1.5 px-3 text-[9px]">
-              Logout
+          ))}
+        </div>
+        <div className="flex gap-2">
+          <button onClick={load} className="btn-ghost py-1.5 px-3 text-[9px]" disabled={loading}>
+            {loading ? '…' : 'Refresh'}
+          </button>
+          <button
+            onClick={handleDownloadAll}
+            disabled={downloading || loading}
+            className="btn-ghost py-1.5 px-3 text-[9px] disabled:opacity-40"
+          >
+            {downloading ? 'Zipping…' : '↓ Download All'}
+          </button>
+          {checked.size > 0 && (
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="py-1.5 px-3 text-[9px] font-mono font-bold tracking-widest uppercase rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors"
+            >
+              {deleting ? 'Deleting…' : `✕ Delete (${checked.size})`}
             </button>
-          </div>
-        </header>
-
-        <div className="max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-10">
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6 md:mb-8">
-            {['all', 'pending', 'approved', 'rejected'].map((s) => (
-              <button
-                key={s}
-                onClick={() => setFilter(s)}
-                className={[
-                  'card px-4 py-3 text-left transition-colors duration-150 cursor-pointer',
-                  filter === s ? 'border-accent' : 'hover:border-border-dk',
-                ].join(' ')}
-              >
-                <p className="section-label mb-1">{s}</p>
-                <p className="font-mono text-2xl font-bold text-text">{counts[s]}</p>
-              </button>
-            ))}
-          </div>
-
-          {error && (
-            <div className="font-mono text-xs text-red-400 bg-[#1a0a0a] border border-red-900/40 rounded-sm px-4 py-3 mb-6">
-              {error}
-            </div>
           )}
-
-          {/* Table */}
-          <div className="card overflow-hidden">
-            <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-              <p className="section-label">
-                Submissions {filter !== 'all' && `· ${filter}`}
-              </p>
-              <p className="font-mono text-[9px] text-faint">{filtered.length} records</p>
-            </div>
-
-            {loading ? (
-              <div className="px-5 py-10 text-center text-faint font-mono text-xs">Loading…</div>
-            ) : filtered.length === 0 ? (
-              <div className="px-5 py-10 text-center text-faint font-mono text-xs">
-                No submissions found.
-              </div>
-            ) : (
-              <>
-                {/* ── Desktop table (md+) ─────────────────────────────────── */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border">
-                        <th className="px-5 py-3 w-8">
-                          <input
-                            type="checkbox"
-                            className="accent-red-500 cursor-pointer"
-                            checked={filtered.length > 0 && checked.size === filtered.length}
-                            onChange={toggleAll}
-                            title="Select all"
-                          />
-                        </th>
-                        {['Discord ID', 'File', 'Status', 'Stack', 'Submitted', 'Actions'].map((h) => (
-                          <th key={h} className="px-5 py-3 text-left section-label font-bold">
-                            {h}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filtered.map((sub) => (
-                        <tr
-                          key={sub.id}
-                          className={`border-b border-border last:border-0 hover:bg-surface/50 transition-colors ${checked.has(sub.id) ? 'bg-red-900/10' : ''}`}
-                        >
-                          <td className="px-5 py-3 w-8">
-                            <input
-                              type="checkbox"
-                              className="accent-red-500 cursor-pointer"
-                              checked={checked.has(sub.id)}
-                              onChange={() => toggleCheck(sub.id)}
-                            />
-                          </td>
-                          <td className="px-5 py-3 font-mono text-xs text-muted">{sub.discord_id}</td>
-                          <td className="px-5 py-3">
-                            <button
-                              onClick={() => openFile(sub)}
-                              className="font-mono text-xs text-accent hover:underline truncate max-w-[160px] block"
-                              title={sub.file_name}
-                            >
-                              {sub.file_name}
-                            </button>
-                          </td>
-                          <td className="px-5 py-3">
-                            <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
-                          </td>
-                          <td className="px-5 py-3">
-                            {sub.peptide_stack_interest
-                              ? <span className="badge bg-[#0d1a2a] text-blue-400 border border-blue-900/40">Yes</span>
-                              : <span className="font-mono text-[9px] text-faint">—</span>}
-                          </td>
-                          <td className="px-5 py-3 text-xs text-muted whitespace-nowrap">{fmt(sub.created_at)}</td>
-                          <td className="px-5 py-3">
-                            {sub.status === 'pending' ? (
-                              <div className="flex gap-2">
-                                <button onClick={() => action(sub.id, 'approve')} disabled={actionLoading === sub.id}
-                                  className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
-                                  {actionLoading === sub.id ? '…' : 'Approve'}
-                                </button>
-                                <button onClick={() => action(sub.id, 'reject')} disabled={actionLoading === sub.id}
-                                  className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
-                                  {actionLoading === sub.id ? '…' : 'Reject'}
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="font-mono text-[9px] text-faint uppercase tracking-widest">
-                                {sub.reviewed_at ? fmt(sub.reviewed_at) : '—'}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* ── Mobile cards (< md) ─────────────────────────────────── */}
-                <div className="md:hidden divide-y divide-border">
-                  {filtered.map((sub) => (
-                    <div key={sub.id} className={`px-4 py-4 space-y-3 ${checked.has(sub.id) ? 'bg-red-900/10' : ''}`}>
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            className="accent-red-500 cursor-pointer"
-                            checked={checked.has(sub.id)}
-                            onChange={() => toggleCheck(sub.id)}
-                          />
-                          <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
-                        </div>
-                        <span className="font-mono text-[10px] text-faint">{fmt(sub.created_at)}</span>
-                      </div>
-                      <p className="font-mono text-xs text-muted truncate">{sub.discord_id}</p>
-                      {sub.peptide_stack_interest && (
-                        <span className="badge bg-[#0d1a2a] text-blue-400 border border-blue-900/40">
-                          Peptide Stack Interest
-                        </span>
-                      )}
-                      <button
-                        onClick={() => openFile(sub)}
-                        className="font-mono text-xs text-accent hover:underline truncate block max-w-full text-left"
-                        title={sub.file_name}
-                      >
-                        {sub.file_name}
-                      </button>
-                      {sub.status === 'pending' && (
-                        <div className="flex gap-2 pt-1">
-                          <button onClick={() => action(sub.id, 'approve')} disabled={actionLoading === sub.id}
-                            className="flex-1 font-mono text-[9px] font-bold tracking-widest uppercase py-2 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
-                            {actionLoading === sub.id ? '…' : 'Approve'}
-                          </button>
-                          <button onClick={() => action(sub.id, 'reject')} disabled={actionLoading === sub.id}
-                            className="flex-1 font-mono text-[9px] font-bold tracking-widest uppercase py-2 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
-                            {actionLoading === sub.id ? '…' : 'Reject'}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
         </div>
       </div>
 
-      {/* ── File viewer modal ────────────────────────────────────────────── */}
+      {error && (
+        <div className="font-mono text-xs text-red-400 bg-[#1a0a0a] border border-red-900/40 rounded-sm px-4 py-3 mb-6">
+          {error}
+        </div>
+      )}
+
+      <div className="card overflow-hidden">
+        <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+          <p className="section-label">Submissions {filter !== 'all' && `· ${filter}`}</p>
+          <p className="font-mono text-[9px] text-faint">{filtered.length} records</p>
+        </div>
+
+        {loading ? (
+          <div className="px-5 py-10 text-center text-faint font-mono text-xs">Loading…</div>
+        ) : filtered.length === 0 ? (
+          <div className="px-5 py-10 text-center text-faint font-mono text-xs">No submissions found.</div>
+        ) : (
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="px-5 py-3 w-8">
+                      <input
+                        type="checkbox"
+                        className="accent-red-500 cursor-pointer"
+                        checked={filtered.length > 0 && checked.size === filtered.length}
+                        onChange={toggleAll}
+                      />
+                    </th>
+                    {['Discord ID', 'File', 'Status', 'Stack', 'Submitted', 'Actions'].map((h) => (
+                      <th key={h} className="px-5 py-3 text-left section-label font-bold">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((sub) => (
+                    <tr
+                      key={sub.id}
+                      className={`border-b border-border last:border-0 hover:bg-surface/50 transition-colors ${checked.has(sub.id) ? 'bg-red-900/10' : ''}`}
+                    >
+                      <td className="px-5 py-3 w-8">
+                        <input type="checkbox" className="accent-red-500 cursor-pointer" checked={checked.has(sub.id)} onChange={() => toggleCheck(sub.id)} />
+                      </td>
+                      <td className="px-5 py-3 font-mono text-xs text-muted">{sub.discord_id}</td>
+                      <td className="px-5 py-3">
+                        <button onClick={() => openFile(sub)} className="font-mono text-xs text-accent hover:underline truncate max-w-[160px] block" title={sub.file_name}>
+                          {sub.file_name}
+                        </button>
+                      </td>
+                      <td className="px-5 py-3">
+                        <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                      </td>
+                      <td className="px-5 py-3">
+                        {sub.peptide_stack_interest
+                          ? <span className="badge bg-[#0d1a2a] text-blue-400 border border-blue-900/40">Yes</span>
+                          : <span className="font-mono text-[9px] text-faint">—</span>}
+                      </td>
+                      <td className="px-5 py-3 text-xs text-muted whitespace-nowrap">{fmt(sub.created_at)}</td>
+                      <td className="px-5 py-3">
+                        {sub.status === 'pending' ? (
+                          <div className="flex gap-2">
+                            <button onClick={() => action(sub.id, 'approve')} disabled={actionLoading === sub.id}
+                              className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
+                              {actionLoading === sub.id ? '…' : 'Approve'}
+                            </button>
+                            <button onClick={() => action(sub.id, 'reject')} disabled={actionLoading === sub.id}
+                              className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
+                              {actionLoading === sub.id ? '…' : 'Reject'}
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="font-mono text-[9px] text-faint uppercase tracking-widest">
+                            {sub.reviewed_at ? fmt(sub.reviewed_at) : '—'}
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden divide-y divide-border">
+              {filtered.map((sub) => (
+                <div key={sub.id} className={`px-4 py-4 space-y-3 ${checked.has(sub.id) ? 'bg-red-900/10' : ''}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" className="accent-red-500 cursor-pointer" checked={checked.has(sub.id)} onChange={() => toggleCheck(sub.id)} />
+                      <span className={`badge badge-${sub.status}`}>{STATUS_LABELS[sub.status]}</span>
+                    </div>
+                    <span className="font-mono text-[10px] text-faint">{fmt(sub.created_at)}</span>
+                  </div>
+                  <p className="font-mono text-xs text-muted truncate">{sub.discord_id}</p>
+                  <button onClick={() => openFile(sub)} className="font-mono text-xs text-accent hover:underline truncate block max-w-full text-left">
+                    {sub.file_name}
+                  </button>
+                  {sub.status === 'pending' && (
+                    <div className="flex gap-2 pt-1">
+                      <button onClick={() => action(sub.id, 'approve')} disabled={actionLoading === sub.id}
+                        className="flex-1 font-mono text-[9px] font-bold tracking-widest uppercase py-2 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
+                        {actionLoading === sub.id ? '…' : 'Approve'}
+                      </button>
+                      <button onClick={() => action(sub.id, 'reject')} disabled={actionLoading === sub.id}
+                        className="flex-1 font-mono text-[9px] font-bold tracking-widest uppercase py-2 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
+                        {actionLoading === sub.id ? '…' : 'Reject'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
       {selected && (
         <FileModal
           submission={selected.submission}
@@ -471,19 +475,261 @@ function Dashboard({ secret, onLogout }) {
         />
       )}
 
-      {/* ── Toast ────────────────────────────────────────────────────────── */}
-      {toast && (
-        <div
-          className={[
-            'fixed bottom-6 right-6 z-50 font-mono text-xs px-4 py-3 rounded-sm border max-w-sm',
-            toast.type === 'ok'    && 'bg-[#0a1a0a] text-green-400 border-green-900/40',
-            toast.type === 'warn'  && 'bg-[#1a1a0a] text-yellow-400 border-yellow-900/40',
-            toast.type === 'error' && 'bg-[#1a0a0a] text-red-400 border-red-900/40',
-          ].filter(Boolean).join(' ')}
-        >
-          {toast.msg}
+      {toast && <Toast toast={toast} />}
+    </>
+  );
+}
+
+// ── Biohacker section ─────────────────────────────────────────────────────────
+
+function BiohackerSection({ headers }) {
+  const [analyses, setAnalyses] = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState(null);
+  const [checked, setChecked]   = useState(new Set());
+  const [deleting, setDeleting] = useState(false);
+  const [toast, setToast]       = useState(null);
+  const [urlLoading, setUrlLoading] = useState(null); // { id, type }
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res  = await fetch(`${API}/admin/biohacker`, { headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load analyses');
+      setAnalyses(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [headers]);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function openUrl(id, type) {
+    setUrlLoading({ id, type });
+    try {
+      const endpoint = type === 'input'
+        ? `${API}/admin/biohacker/${id}/input-url`
+        : `${API}/admin/biohacker/${id}/pdf-url`;
+      const res  = await fetch(endpoint, { headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      window.open(data.url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      showToast(`Could not open file: ${err.message}`, 'error');
+    } finally {
+      setUrlLoading(null);
+    }
+  }
+
+  function toggleCheck(id) {
+    setChecked(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    if (checked.size === analyses.length) {
+      setChecked(new Set());
+    } else {
+      setChecked(new Set(analyses.map(a => a.id)));
+    }
+  }
+
+  async function handleDelete() {
+    if (checked.size === 0) return;
+    if (!confirm(`Permanently delete ${checked.size} biohacker analysis record(s) and their files? This cannot be undone.`)) return;
+    setDeleting(true);
+    try {
+      const res  = await fetch(`${API}/admin/biohacker/delete`, {
+        method:  'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ ids: [...checked] }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Delete failed');
+      showToast(`Deleted ${data.deleted} record(s).`, 'ok');
+      setChecked(new Set());
+      setAnalyses(prev => prev.filter(a => !checked.has(a.id)));
+    } catch (err) {
+      showToast(`Delete failed: ${err.message}`, 'error');
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function showToast(msg, type = 'ok') {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 4000);
+  }
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div className="grid grid-cols-1 gap-3">
+          <div className="card px-4 py-3">
+            <p className="section-label mb-1">Total</p>
+            <p className="font-mono text-2xl font-bold text-text">{analyses.length}</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          <button onClick={load} className="btn-ghost py-1.5 px-3 text-[9px]" disabled={loading}>
+            {loading ? '…' : 'Refresh'}
+          </button>
+          {checked.size > 0 && (
+            <button
+              onClick={handleDelete}
+              disabled={deleting}
+              className="py-1.5 px-3 text-[9px] font-mono font-bold tracking-widest uppercase rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors"
+            >
+              {deleting ? 'Deleting…' : `✕ Delete (${checked.size})`}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && (
+        <div className="font-mono text-xs text-red-400 bg-[#1a0a0a] border border-red-900/40 rounded-sm px-4 py-3 mb-6">
+          {error}
         </div>
       )}
+
+      <div className="card overflow-hidden">
+        <div className="px-5 py-3 border-b border-border flex items-center justify-between">
+          <p className="section-label">Biohacker Analyses</p>
+          <p className="font-mono text-[9px] text-faint">{analyses.length} records</p>
+        </div>
+
+        {loading ? (
+          <div className="px-5 py-10 text-center text-faint font-mono text-xs">Loading…</div>
+        ) : analyses.length === 0 ? (
+          <div className="px-5 py-10 text-center text-faint font-mono text-xs">No analyses yet.</div>
+        ) : (
+          <>
+            {/* Desktop */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="px-5 py-3 w-8">
+                      <input
+                        type="checkbox"
+                        className="accent-red-500 cursor-pointer"
+                        checked={analyses.length > 0 && checked.size === analyses.length}
+                        onChange={toggleAll}
+                      />
+                    </th>
+                    {['Date', 'Discord ID', 'Email', 'Score', 'Bio Age', 'Input File', 'PDF Report', ''].map((h) => (
+                      <th key={h} className="px-5 py-3 text-left section-label font-bold">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {analyses.map((row) => (
+                    <tr
+                      key={row.id}
+                      className={`border-b border-border last:border-0 hover:bg-surface/50 transition-colors ${checked.has(row.id) ? 'bg-red-900/10' : ''}`}
+                    >
+                      <td className="px-5 py-3 w-8">
+                        <input type="checkbox" className="accent-red-500 cursor-pointer" checked={checked.has(row.id)} onChange={() => toggleCheck(row.id)} />
+                      </td>
+                      <td className="px-5 py-3 text-xs text-muted whitespace-nowrap">{fmt(row.created_at)}</td>
+                      <td className="px-5 py-3 font-mono text-xs text-muted">{row.discord_id || <span className="text-faint">—</span>}</td>
+                      <td className="px-5 py-3 font-mono text-xs text-muted">{row.email || <span className="text-faint">—</span>}</td>
+                      <td className="px-5 py-3">
+                        {row.health_score != null ? (
+                          <div className="flex items-center gap-2">
+                            <div className="w-16 h-1 bg-surface rounded-full overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${row.health_score >= 75 ? 'bg-green-400' : row.health_score >= 50 ? 'bg-yellow-400' : 'bg-red-400'}`}
+                                style={{ width: `${row.health_score}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-xs text-text">{row.health_score}</span>
+                          </div>
+                        ) : <span className="text-faint text-[9px]">—</span>}
+                      </td>
+                      <td className="px-5 py-3 font-mono text-xs text-muted">
+                        {row.biological_age_estimate != null ? row.biological_age_estimate : <span className="text-faint">—</span>}
+                      </td>
+                      <td className="px-5 py-3">
+                        {row.input_file_path ? (
+                          <button
+                            onClick={() => openUrl(row.id, 'input')}
+                            disabled={urlLoading?.id === row.id && urlLoading?.type === 'input'}
+                            className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-surface text-accent border border-border hover:border-accent disabled:opacity-40 transition-colors"
+                          >
+                            {urlLoading?.id === row.id && urlLoading?.type === 'input' ? '…' : 'Open ↗'}
+                          </button>
+                        ) : <span className="font-mono text-[9px] text-faint">—</span>}
+                      </td>
+                      <td className="px-5 py-3">
+                        {row.pdf_file_path ? (
+                          <button
+                            onClick={() => openUrl(row.id, 'pdf')}
+                            disabled={urlLoading?.id === row.id && urlLoading?.type === 'pdf'}
+                            className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-surface text-blue-400 border border-blue-900/30 hover:border-blue-500 disabled:opacity-40 transition-colors"
+                          >
+                            {urlLoading?.id === row.id && urlLoading?.type === 'pdf' ? '…' : 'PDF ↗'}
+                          </button>
+                        ) : <span className="font-mono text-[9px] text-faint">—</span>}
+                      </td>
+                      <td className="px-5 py-3 font-mono text-[9px] text-faint">{row.id.slice(0, 8)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile */}
+            <div className="md:hidden divide-y divide-border">
+              {analyses.map((row) => (
+                <div key={row.id} className={`px-4 py-4 space-y-3 ${checked.has(row.id) ? 'bg-red-900/10' : ''}`}>
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <input type="checkbox" className="accent-red-500 cursor-pointer" checked={checked.has(row.id)} onChange={() => toggleCheck(row.id)} />
+                      <span className="font-mono text-[10px] text-faint">{fmt(row.created_at)}</span>
+                    </div>
+                    {row.health_score != null && (
+                      <span className="font-mono text-xs font-bold text-text">Score {row.health_score}</span>
+                    )}
+                  </div>
+                  {row.discord_id && <p className="font-mono text-xs text-muted">Discord: {row.discord_id}</p>}
+                  {row.email && <p className="font-mono text-xs text-muted">{row.email}</p>}
+                  {row.biological_age_estimate != null && (
+                    <p className="font-mono text-xs text-muted">Bio age: {row.biological_age_estimate}</p>
+                  )}
+                  <div className="flex gap-2 pt-1">
+                    {row.input_file_path && (
+                      <button onClick={() => openUrl(row.id, 'input')} disabled={urlLoading?.id === row.id && urlLoading?.type === 'input'}
+                        className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-surface text-accent border border-border hover:border-accent disabled:opacity-40 transition-colors">
+                        Input ↗
+                      </button>
+                    )}
+                    {row.pdf_file_path && (
+                      <button onClick={() => openUrl(row.id, 'pdf')} disabled={urlLoading?.id === row.id && urlLoading?.type === 'pdf'}
+                        className="font-mono text-[9px] font-bold tracking-widest uppercase px-2.5 py-1 rounded-sm bg-surface text-blue-400 border border-blue-900/30 hover:border-blue-500 disabled:opacity-40 transition-colors">
+                        PDF ↗
+                      </button>
+                    )}
+                    {!row.input_file_path && !row.pdf_file_path && (
+                      <span className="font-mono text-[9px] text-faint">No files stored</span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {toast && <Toast toast={toast} />}
     </>
   );
 }
@@ -495,15 +741,8 @@ function FileModal({ submission, viewUrl, onClose, onApprove, onReject, actionLo
   const isPdf   = /\.pdf$/i.test(submission.file_name);
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="card w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Header */}
+    <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="card w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-3 border-b border-border flex-shrink-0">
           <div>
             <p className="section-label mb-0.5">Bloodwork File</p>
@@ -512,54 +751,33 @@ function FileModal({ submission, viewUrl, onClose, onApprove, onReject, actionLo
           <button onClick={onClose} className="text-faint hover:text-text text-lg leading-none">✕</button>
         </div>
 
-        {/* File preview */}
         <div className="flex-1 overflow-auto bg-black/30 min-h-0">
-          {isImage && (
-            <img src={viewUrl} alt="Bloodwork" className="max-w-full mx-auto" />
-          )}
-          {isPdf && (
-            <iframe src={viewUrl} className="w-full h-[60vh]" title="Bloodwork PDF" />
-          )}
+          {isImage && <img src={viewUrl} alt="Bloodwork" className="max-w-full mx-auto" />}
+          {isPdf && <iframe src={viewUrl} className="w-full h-[60vh]" title="Bloodwork PDF" />}
           {!isImage && !isPdf && (
             <div className="flex flex-col items-center justify-center py-16 gap-3">
               <p className="font-mono text-xs text-muted">Preview not available for this file type.</p>
-              <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost py-1.5 px-4">
-                Open File ↗
-              </a>
+              <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost py-1.5 px-4">Open File ↗</a>
             </div>
           )}
         </div>
 
-        {/* Actions */}
         <div className="flex items-center gap-3 px-5 py-3 border-t border-border flex-shrink-0">
-          <span className={`badge badge-${submission.status}`}>
-            {STATUS_LABELS[submission.status]}
-          </span>
+          <span className={`badge badge-${submission.status}`}>{STATUS_LABELS[submission.status]}</span>
           <div className="flex-1" />
           {submission.status === 'pending' && (
             <>
-              <button
-                onClick={onApprove}
-                disabled={actionLoading}
-                className="font-mono text-[9px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors"
-              >
+              <button onClick={onApprove} disabled={actionLoading}
+                className="font-mono text-[9px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-sm bg-green-900/30 text-green-400 border border-green-900/40 hover:bg-green-900/50 disabled:opacity-40 transition-colors">
                 {actionLoading ? '…' : 'Approve'}
               </button>
-              <button
-                onClick={onReject}
-                disabled={actionLoading}
-                className="font-mono text-[9px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors"
-              >
+              <button onClick={onReject} disabled={actionLoading}
+                className="font-mono text-[9px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-sm bg-red-900/30 text-red-400 border border-red-900/40 hover:bg-red-900/50 disabled:opacity-40 transition-colors">
                 {actionLoading ? '…' : 'Reject'}
               </button>
             </>
           )}
-          <a
-            href={viewUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn-ghost py-1.5 px-3 text-[9px]"
-          >
+          <a href={viewUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost py-1.5 px-3 text-[9px]">
             Open ↗
           </a>
         </div>
@@ -568,8 +786,20 @@ function FileModal({ submission, viewUrl, onClose, onApprove, onReject, actionLo
   );
 }
 
-const STATUS_LABELS_MODAL = STATUS_LABELS; // re-use same object (suppress lint)
-void STATUS_LABELS_MODAL;
+// ── Toast ─────────────────────────────────────────────────────────────────────
+
+function Toast({ toast }) {
+  return (
+    <div className={[
+      'fixed bottom-6 right-6 z-50 font-mono text-xs px-4 py-3 rounded-sm border max-w-sm',
+      toast.type === 'ok'    && 'bg-[#0a1a0a] text-green-400 border-green-900/40',
+      toast.type === 'warn'  && 'bg-[#1a1a0a] text-yellow-400 border-yellow-900/40',
+      toast.type === 'error' && 'bg-[#1a0a0a] text-red-400 border-red-900/40',
+    ].filter(Boolean).join(' ')}>
+      {toast.msg}
+    </div>
+  );
+}
 
 function fmt(iso) {
   if (!iso) return '—';

@@ -25,7 +25,7 @@ function ScoreBar({ score }) {
   );
 }
 
-function HistoryRow({ row, onDownload, downloading }) {
+function BloodworkRow({ row, onDownload, downloading }) {
   const st = STATUS_STYLES[row.status] || STATUS_STYLES.processing;
   const date = row.completed_at || row.created_at;
   const formatted = date
@@ -34,20 +34,15 @@ function HistoryRow({ row, onDownload, downloading }) {
 
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-4 border border-white/[0.07] bg-white/[0.02] px-6 py-5 hover:border-white/[0.14] transition-colors duration-200">
-      {/* Date + filename */}
       <div className="flex-1 min-w-0">
-        <p className="text-[13px] text-white/70 truncate">
-          {row.file_name || 'Bloodwork upload'}
-        </p>
+        <p className="text-[13px] text-white/70 truncate">{row.file_name || 'Bloodwork upload'}</p>
         <p className="text-[11px] text-white/25 mt-0.5 font-mono">{formatted}</p>
       </div>
 
-      {/* Score */}
       <div className="sm:w-36 flex-shrink-0">
         <ScoreBar score={row.overall_score} />
       </div>
 
-      {/* Biological age */}
       <div className="sm:w-24 flex-shrink-0">
         {row.biological_age ? (
           <p className="text-[12px] text-white/40">
@@ -58,13 +53,11 @@ function HistoryRow({ row, onDownload, downloading }) {
         )}
       </div>
 
-      {/* Status */}
       <div className="sm:w-24 flex-shrink-0 flex items-center gap-2">
         <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${st.dot}`} />
         <span className="text-[11px] tracking-[0.15em] uppercase text-white/35">{st.label}</span>
       </div>
 
-      {/* Actions */}
       <div className="flex items-center gap-3 flex-shrink-0">
         {row.status === 'complete' && (
           <>
@@ -106,11 +99,96 @@ function HistoryRow({ row, onDownload, downloading }) {
   );
 }
 
+function BiohackerRow({ row, onDownloadPdf, downloading }) {
+  const date = row.completed_at || row.created_at;
+  const formatted = date
+    ? new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : '—';
+
+  const ctx = row.patient_context || {};
+  const goalLabel = Array.isArray(ctx.goals) && ctx.goals.length > 0
+    ? ctx.goals.slice(0, 2).join(', ')
+    : null;
+
+  return (
+    <div className="flex flex-col sm:flex-row sm:items-center gap-4 border border-white/[0.07] bg-white/[0.02] px-6 py-5 hover:border-white/[0.14] transition-colors duration-200">
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 mb-0.5">
+          <span className="text-[9px] tracking-[0.2em] uppercase text-white/20 border border-white/10 px-1.5 py-0.5">
+            Biohacker
+          </span>
+          {goalLabel && (
+            <span className="text-[11px] text-white/35 truncate">{goalLabel}</span>
+          )}
+        </div>
+        <p className="text-[11px] text-white/25 font-mono">{formatted}</p>
+      </div>
+
+      <div className="sm:w-36 flex-shrink-0">
+        <ScoreBar score={row.health_score} />
+      </div>
+
+      <div className="sm:w-24 flex-shrink-0">
+        {row.biological_age_estimate != null ? (
+          <p className="text-[12px] text-white/40">
+            Bio age <span className="text-white/65">{row.biological_age_estimate}</span>
+          </p>
+        ) : (
+          <span className="text-white/20 text-[12px]">—</span>
+        )}
+      </div>
+
+      <div className="sm:w-24 flex-shrink-0 flex items-center gap-2">
+        <span className="w-1.5 h-1.5 rounded-full flex-shrink-0 bg-green-400" />
+        <span className="text-[11px] tracking-[0.15em] uppercase text-white/35">Complete</span>
+      </div>
+
+      <div className="flex items-center gap-3 flex-shrink-0">
+        {row.has_pdf && (
+          <button
+            onClick={() => onDownloadPdf(row)}
+            disabled={downloading === row.id}
+            className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.18em] uppercase
+                       text-white/40 border border-white/15 px-3 py-1.5
+                       hover:border-white/40 hover:text-white
+                       transition-all duration-200 disabled:opacity-30"
+          >
+            {downloading === row.id ? (
+              <span className="w-2.5 h-2.5 border border-white/30 border-t-white/70 rounded-full animate-spin" />
+            ) : (
+              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+            )}
+            PDF
+          </button>
+        )}
+        {!row.has_pdf && (
+          <button
+            onClick={() => onDownloadPdf(row)}
+            disabled={downloading === row.id}
+            className="inline-flex items-center gap-1.5 text-[11px] tracking-[0.18em] uppercase
+                       text-white/40 border border-white/15 px-3 py-1.5
+                       hover:border-white/40 hover:text-white
+                       transition-all duration-200 disabled:opacity-30"
+          >
+            {downloading === row.id ? (
+              <span className="w-2.5 h-2.5 border border-white/30 border-t-white/70 rounded-full animate-spin" />
+            ) : '↓'}
+            PDF
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function HistoryPage() {
   const { data: session } = useSession();
-  const [rows, setRows]   = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [downloading, setDownloading] = useState(null);
+  const [bloodworkRows, setBloodworkRows]   = useState([]);
+  const [biohackerRows, setBiohackerRows]   = useState([]);
+  const [loading, setLoading]               = useState(true);
+  const [downloading, setDownloading]       = useState(null);
 
   const userKey  = session?.user?.discordId || session?.user?.email;
   const username = session?.user?.username || session?.user?.name || '';
@@ -118,16 +196,20 @@ export default function HistoryPage() {
   useEffect(() => {
     if (!userKey) return;
 
-    fetch(`${API}/history/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
-      .then(data => { setRows(Array.isArray(data) ? data : []); setLoading(false); })
-      .catch(() => setLoading(false));
+    const encoded = encodeURIComponent(userKey);
+    Promise.all([
+      fetch(`${API}/history/${encoded}`).then(r => r.json()).catch(() => []),
+      fetch(`${API}/history/biohacker/${encoded}`).then(r => r.json()).catch(() => []),
+    ]).then(([bw, bh]) => {
+      setBloodworkRows(Array.isArray(bw) ? bw : []);
+      setBiohackerRows(Array.isArray(bh) ? bh : []);
+      setLoading(false);
+    }).catch(() => setLoading(false));
   }, [userKey]);
 
-  async function handleDownload(row) {
+  async function handleBloodworkDownload(row) {
     setDownloading(row.id);
     try {
-      // Fetch full analysis data
       const res  = await fetch(`${API}/analysis/${row.submission_id}`);
       const data = await res.json();
       const { generateBloodworkPDF } = await import('../../components/BloodworkPDFV2');
@@ -138,6 +220,44 @@ export default function HistoryPage() {
       setDownloading(null);
     }
   }
+
+  async function handleBiohackerPdfDownload(row) {
+    setDownloading(row.id);
+    try {
+      // Fetch full analysis result from DB
+      const res  = await fetch(`${API}/biohacker/${row.id}`);
+      const data = await res.json();
+
+      if (!data.result) throw new Error('No analysis data found');
+
+      // Re-generate PDF via the API
+      const pdfRes = await fetch(`${API}/analysis/action-plan-pdf`, {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({
+          data:        data.result,
+          patientName: username || 'VRIL Member',
+          date:        new Date(row.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+        }),
+      });
+
+      if (!pdfRes.ok) throw new Error('PDF generation failed');
+
+      const blob = await pdfRes.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement('a');
+      a.href     = url;
+      a.download = `vril-biohacker-${new Date(row.created_at).toISOString().slice(0, 10)}.pdf`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error('Biohacker PDF download failed:', err);
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  const totalRows = bloodworkRows.length + biohackerRows.length;
 
   return (
     <>
@@ -171,7 +291,7 @@ export default function HistoryPage() {
               <span className="w-3.5 h-3.5 border border-white/30 border-t-white/60 rounded-full animate-spin" />
               Loading history…
             </div>
-          ) : rows.length === 0 ? (
+          ) : totalRows === 0 ? (
             <div className="anim-fade-up-2 border border-white/[0.07] bg-white/[0.02] px-8 py-10">
               <p className="text-[13px] text-white/40 mb-4">No analyses yet.</p>
               <Link
@@ -182,15 +302,40 @@ export default function HistoryPage() {
               </Link>
             </div>
           ) : (
-            <div className="anim-fade-up-2 space-y-px">
-              {rows.map(row => (
-                <HistoryRow
-                  key={row.id}
-                  row={row}
-                  onDownload={handleDownload}
-                  downloading={downloading}
-                />
-              ))}
+            <div className="space-y-10 anim-fade-up-2">
+              {/* Biohacker tests */}
+              {biohackerRows.length > 0 && (
+                <div>
+                  <p className="text-[10px] tracking-[0.3em] uppercase text-white/25 mb-4">Biohacker Tests</p>
+                  <div className="space-y-px">
+                    {biohackerRows.map(row => (
+                      <BiohackerRow
+                        key={row.id}
+                        row={row}
+                        onDownloadPdf={handleBiohackerPdfDownload}
+                        downloading={downloading}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Bloodwork analyses */}
+              {bloodworkRows.length > 0 && (
+                <div>
+                  <p className="text-[10px] tracking-[0.3em] uppercase text-white/25 mb-4">Bloodwork Analyses</p>
+                  <div className="space-y-px">
+                    {bloodworkRows.map(row => (
+                      <BloodworkRow
+                        key={row.id}
+                        row={row}
+                        onDownload={handleBloodworkDownload}
+                        downloading={downloading}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </main>

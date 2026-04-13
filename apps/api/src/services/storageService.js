@@ -83,6 +83,18 @@ async function getSignedViewUrl(path, ttl = 900) {
 }
 
 /**
+ * Upload a buffer to an explicit storage path (no UUID generation, no validation).
+ * Used for internal/trusted uploads like generated PDFs.
+ */
+async function uploadRaw(storagePath, buffer, mimetype) {
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(storagePath, buffer, { contentType: mimetype, upsert: true });
+  if (error) throw Object.assign(new Error(error.message), { statusCode: 500 });
+  return storagePath;
+}
+
+/**
  * Delete an object from Supabase Storage.
  */
 async function deleteFile(path) {
@@ -90,4 +102,4 @@ async function deleteFile(path) {
   if (error) throw new Error(error.message);
 }
 
-module.exports = { validateFile, uploadFile, getSignedViewUrl, deleteFile };
+module.exports = { validateFile, uploadFile, uploadRaw, getSignedViewUrl, deleteFile };

@@ -2,11 +2,90 @@ const path            = require('path');
 const fs              = require('fs');
 const os              = require('os');
 const db              = require('../db');
+const storage         = require('../services/storageService');
 const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { analyzeBiohackerLab } = require('vril-biohacker-engine');
 // Bypass package exports restriction — resolve dist dir from main entry
 const _engineDist = path.dirname(require.resolve('vril-biohacker-engine'));
 const { generateActionPlanPDF } = require(path.join(_engineDist, 'pdf/generate'));
+
+// ─── Biohacker persistence helper ─────────────────────────────────────────────
+
+/**
+ * Persist a completed biohacker analysis to the DB and Supabase storage.
+ * Best-effort: file/PDF upload failures are logged but do not throw.
+ * @returns {string} analysisId (UUID)
+ */
+async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientContext, discord_id, email }) {
+  const healthScore = engineData?.healthReport?.score ?? null;
+  const rawBioAge   = engineData?.healthReport?.biologicalAge;
+  const bioAge      = rawBioAge?.estimate != null
+    ? parseInt(rawBioAge.estimate, 10)
+    : (rawBioAge != null ? parseInt(rawBioAge, 10) : null);
+
+  const { rows } = await db.query(
+    `INSERT INTO biohacker_analyses
+       (discord_id, email, status, result, patient_context, health_score, biological_age_estimate, completed_at)
+     VALUES ($1, $2, 'complete', $3, $4, $5, $6, NOW())
+     RETURNING id`,
+    [
+      discord_id   || null,
+      email        || null,
+      JSON.stringify(engineData),
+      patientContext ? JSON.stringify(patientContext) : null,
+      healthScore,
+      isNaN(bioAge) ? null : bioAge,
+    ]
+  );
+  const analysisId = rows[0].id;
+
+  let inputFilePath = null;
+  let pdfFilePath   = null;
+
+  // Upload input file (best-effort)
+  if (buffer && mimetype) {
+    try {
+      const EXT_MAP = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' };
+      const ext = EXT_MAP[mimetype] || 'bin';
+      inputFilePath = await storage.uploadRaw(
+        `biohacker_uploads/${analysisId}/input.${ext}`,
+        buffer,
+        mimetype
+      );
+    } catch (err) {
+      console.warn('[biohacker] Input file upload failed:', err.message);
+    }
+  }
+
+  // Generate and upload PDF (best-effort)
+  const tmpFile = path.join(os.tmpdir(), `biohacker-${analysisId}.pdf`);
+  try {
+    await generateActionPlanPDF(engineData, {
+      patientName: 'VRIL Member',
+      date:        new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      outputPath:  tmpFile,
+    });
+    const pdfBuffer = fs.readFileSync(tmpFile);
+    pdfFilePath = await storage.uploadRaw(
+      `biohacker_uploads/${analysisId}/action-plan.pdf`,
+      pdfBuffer,
+      'application/pdf'
+    );
+    fs.unlink(tmpFile, () => {});
+  } catch (err) {
+    console.warn('[biohacker] PDF storage failed:', err.message);
+    fs.unlink(tmpFile, () => {});
+  }
+
+  if (inputFilePath || pdfFilePath) {
+    await db.query(
+      `UPDATE biohacker_analyses SET input_file_path = $1, pdf_file_path = $2 WHERE id = $3`,
+      [inputFilePath, pdfFilePath, analysisId]
+    );
+  }
+
+  return analysisId;
+}
 
 /**
  * GET /analysis/:submissionId
@@ -147,6 +226,9 @@ async function extractAndRun(req, res) {
     try { patientContext = JSON.parse(req.body.patientContext); } catch {}
   }
 
+  const discord_id = req.body.discord_id || null;
+  const email      = req.body.email      || null;
+
   // Step 1: extract biomarkers from the uploaded file
   const extracted = await extractBiomarkersFromBuffer({
     buffer:   req.file.buffer,
@@ -174,6 +256,17 @@ async function extractAndRun(req, res) {
     return res.status(500).json({ error: result.error || 'Engine analysis failed' });
   }
 
+  // Step 4: persist to DB + Supabase (non-blocking — don't fail the response)
+  storeBiohackerAnalysis({
+    engineData:    result.data,
+    buffer:        req.file.buffer,
+    mimetype:      req.file.mimetype,
+    patientContext,
+    discord_id,
+    email,
+  }).then(id => console.log('[biohacker] Persisted analysis:', id))
+    .catch(err => console.error('[biohacker] Persist failed:', err.message));
+
   return res.status(200).json(result);
 }
 
@@ -184,7 +277,7 @@ async function extractAndRun(req, res) {
  * patientContext: { age, sex, goals }
  */
 async function runEngineAnalysis(req, res) {
-  const { labData, patientContext } = req.body;
+  const { labData, patientContext, discord_id, email } = req.body;
 
   if (!labData || typeof labData !== 'object' || Array.isArray(labData)) {
     return res.status(400).json({ error: 'labData must be a key-value object of biomarker results' });
@@ -199,6 +292,17 @@ async function runEngineAnalysis(req, res) {
   if (!result.success) {
     return res.status(500).json({ error: result.error || 'Analysis failed' });
   }
+
+  // Persist to DB + Supabase (non-blocking)
+  storeBiohackerAnalysis({
+    engineData:    result.data,
+    buffer:        null,
+    mimetype:      null,
+    patientContext: patientContext || {},
+    discord_id:    discord_id || null,
+    email:         email      || null,
+  }).then(id => console.log('[biohacker] Persisted analysis:', id))
+    .catch(err => console.error('[biohacker] Persist failed:', err.message));
 
   return res.status(200).json(result);
 }
@@ -237,4 +341,47 @@ async function generatePDF(req, res) {
   }
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF };
+/**
+ * GET /history/biohacker/:userKey
+ * Returns all biohacker analyses for a user, newest first.
+ */
+async function getBiohackerHistory(req, res) {
+  const { userKey } = req.params;
+
+  const { rows } = await db.query(
+    `SELECT id, discord_id, email, status, health_score, biological_age_estimate,
+            patient_context, created_at, completed_at,
+            (input_file_path IS NOT NULL) AS has_input_file,
+            (pdf_file_path   IS NOT NULL) AS has_pdf
+     FROM biohacker_analyses
+     WHERE discord_id = $1 OR email = $1
+     ORDER BY created_at DESC
+     LIMIT 50`,
+    [userKey]
+  );
+
+  return res.status(200).json(rows);
+}
+
+/**
+ * GET /biohacker/:id
+ * Returns a single biohacker analysis (including full result JSONB for PDF regeneration).
+ */
+async function getBiohackerAnalysis(req, res) {
+  const { id } = req.params;
+
+  const { rows } = await db.query(
+    `SELECT id, discord_id, email, status, result, patient_context,
+            health_score, biological_age_estimate, created_at, completed_at
+     FROM biohacker_analyses WHERE id = $1 LIMIT 1`,
+    [id]
+  );
+
+  if (rows.length === 0) {
+    return res.status(404).json({ error: 'Analysis not found' });
+  }
+
+  return res.status(200).json(rows[0]);
+}
+
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis };
