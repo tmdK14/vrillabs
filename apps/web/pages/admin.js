@@ -125,7 +125,7 @@ function Dashboard({ secret, onLogout }) {
           <div className="flex gap-0 max-w-6xl mx-auto">
             {[
               { key: 'bloodwork', label: 'Bloodwork Analysis' },
-              { key: 'biohacker', label: 'Biohacker Biomarker' },
+              { key: 'biohacker', label: 'Biomarkers & Precision Medicine' },
             ].map(({ key, label }) => (
               <button
                 key={key}

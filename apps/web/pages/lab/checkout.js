@@ -152,7 +152,7 @@ export default function CheckoutPage() {
               <div style={s.successCard}>
                 <p style={s.successEyebrow}>Access Unlocked</p>
                 <h2 style={s.successTitle}>Payment confirmed.</h2>
-                <p style={s.successDesc}>Your Biohacker Biomarker Stack is now active.</p>
+                <p style={s.successDesc}>Your Biomarkers & Precision Medicine is now active.</p>
                 <Link href="/lab/dashboard" style={s.successCta}>Go to Dashboard →</Link>
               </div>
             </div>
@@ -173,7 +173,7 @@ export default function CheckoutPage() {
 
                 <div style={s.summaryDivider} />
 
-                <p style={s.productName}>Biohacker Biomarker Stack</p>
+                <p style={s.productName}>Biomarkers & Precision Medicine</p>
                 <p style={s.productDesc}>
                   ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
                 </p>
@@ -182,7 +182,7 @@ export default function CheckoutPage() {
 
                 {/* Line item */}
                 <div style={s.lineItem}>
-                  <span style={s.lineLabel}>Biohacker Biomarker Stack</span>
+                  <span style={s.lineLabel}>Biomarkers & Precision Medicine</span>
                   <span style={s.linePrice}>$99</span>
                 </div>
 

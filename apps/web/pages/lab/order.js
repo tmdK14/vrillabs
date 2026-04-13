@@ -205,7 +205,7 @@ export default function OrderPage() {
                 Biomarker Testing
               </p>
               <h1 className="text-4xl font-bold tracking-tight text-white mb-3 leading-tight">
-                Biohacker<br />Biomarker Stack
+                Biomarkers &amp; Precision Medicine
               </h1>
               <p className="text-[13px] text-white/40 mb-7">
                 ~32 markers across 3 tiers — performance + peptide monitoring + longevity
