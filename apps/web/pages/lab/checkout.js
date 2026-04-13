@@ -150,49 +150,69 @@ function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, use
     return txHash;
   }
 
+  // Solana path: bypass Privy, connect directly to Phantom
   async function paySol() {
-    if (!solWallet) { setErr('SOL wallet not configured.'); return; }
-    const wallet = solWallets?.[0];
-    if (!wallet) throw new Error('No Solana wallet connected. Please connect a Solana wallet.');
+    if (!solWallet) throw new Error('SOL wallet not configured.');
 
-    // Dynamically load Solana libs
     const [web3, spl] = await Promise.all([
       import('@solana/web3.js'),
       import('@solana/spl-token'),
     ]);
 
-    const connection   = new web3.Connection(
+    // Connect to injected Solana wallet (Phantom, Backpack, etc.)
+    const provider = window?.phantom?.solana || window?.solana;
+    if (!provider) throw new Error('Phantom wallet not found. Please install Phantom.');
+
+    const { publicKey } = await provider.connect();
+
+    const connection = new web3.Connection(
       process.env.NEXT_PUBLIC_SOLANA_RPC || web3.clusterApiUrl('mainnet-beta'),
       'confirmed'
     );
-    const USDC_MINT    = new web3.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-    const senderPubkey = new web3.PublicKey(wallet.address);
+    const USDC_MINT      = new web3.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
     const receiverPubkey = new web3.PublicKey(solWallet);
 
-    const senderATA   = await spl.getAssociatedTokenAddress(USDC_MINT, senderPubkey);
+    const senderATA   = await spl.getAssociatedTokenAddress(USDC_MINT, publicKey);
     const receiverATA = await spl.getAssociatedTokenAddress(USDC_MINT, receiverPubkey);
 
     const tx = new web3.Transaction().add(
-      spl.createTransferInstruction(senderATA, receiverATA, senderPubkey, usdcAmount)
+      spl.createTransferInstruction(senderATA, receiverATA, publicKey, usdcAmount)
     );
-    tx.feePayer = senderPubkey;
+    tx.feePayer = publicKey;
     tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
 
-    const { signature } = await wallet.sendTransaction(tx, connection);
+    const { signature } = await provider.signAndSendTransaction(tx);
     return signature;
   }
 
   async function handlePay() {
     setErr('');
+    // Solana: direct Phantom flow, no Privy login needed
+    if (chain === 'sol') {
+      try {
+        setStep('sending');
+        const txHash = await paySol();
+        setStep('confirming');
+        await confirmOrder(txHash);
+        setStep('done');
+        onSuccess();
+      } catch (err) {
+        setErr(err.message || 'Payment failed.');
+        setStep('idle');
+        onError(err.message);
+      }
+      return;
+    }
+    // ETH: requires Privy login
     if (!authenticated) {
       setStep('connecting');
       try { await login(); } catch (_) {}
-      setStep('idle'); // re-enable button; user clicks Pay once more after login
+      setStep('idle');
       return;
     }
     try {
       setStep('sending');
-      const txHash = chain === 'sol' ? await paySol() : await payEth();
+      const txHash = await payEth();
       setStep('confirming');
       await confirmOrder(txHash);
       setStep('done');
@@ -225,10 +245,13 @@ function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, use
       >
         {labels[step] || labels.idle}
       </button>
-      {authenticated && step === 'idle' && (
+      {chain === 'sol' && step === 'idle' && (
+        <p style={styles.hint}>Phantom wallet required. Click Pay to connect and confirm.</p>
+      )}
+      {chain !== 'sol' && authenticated && step === 'idle' && (
         <p style={styles.hint}>Logged in — click Pay to send payment.</p>
       )}
-      {!authenticated && step === 'idle' && (
+      {chain !== 'sol' && !authenticated && step === 'idle' && (
         <p style={styles.hint}>You'll be prompted to log in first, then confirm payment.</p>
       )}
       {errorMsg && <p style={styles.errorText}>{errorMsg}</p>}
