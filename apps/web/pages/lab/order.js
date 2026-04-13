@@ -253,7 +253,7 @@ export default function OrderPage() {
               {/* CTA */}
               <div className="mt-10">
                 <Link
-                  href="/lab/test"
+                  href="/lab/checkout"
                   className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                              border border-white/35 px-8 py-4
                              transition-all duration-300

@@ -94,6 +94,25 @@ const migrations = [
         ADD COLUMN IF NOT EXISTS email VARCHAR(255);
     `,
   },
+  {
+    name: '005_orders',
+    sql: `
+      CREATE TABLE IF NOT EXISTS orders (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        discord_id    VARCHAR(20),
+        email         VARCHAR(255),
+        amount_usd    INTEGER NOT NULL DEFAULT 100,
+        gateway       VARCHAR(20),
+        status        VARCHAR(20) NOT NULL DEFAULT 'pending',
+        gateway_ref   TEXT,
+        created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        completed_at  TIMESTAMP WITH TIME ZONE
+      );
+      CREATE INDEX IF NOT EXISTS idx_orders_discord ON orders(discord_id);
+      CREATE INDEX IF NOT EXISTS idx_orders_email   ON orders(email);
+      CREATE INDEX IF NOT EXISTS idx_orders_status  ON orders(status);
+    `,
+  },
 ];
 
 async function runMigrations() {

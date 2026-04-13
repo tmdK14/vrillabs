@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@privy-io/react-auth": "^1.99.1",
     "jspdf": "^4.2.1",
     "next": "^14.2.35",
     "next-auth": "^4.24.13",

@@ -1,7 +1,10 @@
 import Head from 'next/head';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 const card = 'border border-white/10 bg-white/[0.02] p-8 flex flex-col justify-between min-h-[320px] hover:border-white/25 hover:bg-white/[0.04] transition-all duration-300';
 const tag  = 'text-[10px] tracking-[0.3em] uppercase text-white/25 mb-6';
@@ -16,7 +19,26 @@ export default function LabPage() {
   const { data: session } = useSession();
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
-  const isBetaUser = session?.user?.discordId && BETA_USERS.includes(session.user.discordId);
+
+  const [hasAccess, setHasAccess] = useState(false);
+
+  useEffect(() => {
+    if (!session) return;
+    const userKey = session.user?.discordId || session.user?.email;
+    if (!userKey) return;
+
+    // Check env var beta list first (existing users)
+    if (BETA_USERS.includes(session.user?.discordId)) {
+      setHasAccess(true);
+      return;
+    }
+
+    // Check paid orders
+    fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
+      .then(r => r.json())
+      .then(data => { if (data.hasAccess) setHasAccess(true); })
+      .catch(() => {});
+  }, [session]);
 
   return (
     <>
@@ -43,7 +65,7 @@ export default function LabPage() {
           </div>
 
           {/* ── Feature cards ───────────────────────────────────────────── */}
-          <div className={`anim-fade-up-2 grid grid-cols-1 ${isBetaUser ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-px bg-white/[0.06]`}>
+          <div className={`anim-fade-up-2 grid grid-cols-1 ${hasAccess ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-px bg-white/[0.06]`}>
 
             {/* 01 — Upload + Analysis */}
             <div className={card} style={{ background: '#050505' }}>
@@ -80,7 +102,7 @@ export default function LabPage() {
             </div>
 
             {/* 02 — Buy Biomarker Test */}
-            {isBetaUser ? (
+            {hasAccess ? (
               <Link href="/lab/order" className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
@@ -119,8 +141,8 @@ export default function LabPage() {
               </div>
             )}
 
-            {/* 03 — Biohacker Dashboard (beta users only) */}
-            {isBetaUser && (
+            {/* 03 — Biohacker Dashboard (access users only) */}
+            {hasAccess && (
               <Link href="/lab/dashboard" className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>03</p>
