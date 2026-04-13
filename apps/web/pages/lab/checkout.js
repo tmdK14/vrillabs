@@ -114,7 +114,7 @@ export default function CheckoutPage() {
 
   const userKey      = session?.user?.discordId || session?.user?.email || '';
   const moonpayKey   = process.env.NEXT_PUBLIC_MOONPAY_KEY;
-  const vrilWallet   = process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
+  const vrilWallet   = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
   const moonpayUrl   = orderId && moonpayKey && vrilWallet
     ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}`
     : null;
