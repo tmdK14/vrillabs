@@ -235,11 +235,11 @@ function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, use
     <div>
       <button
         onClick={handlePay}
-        disabled={step !== 'idle' || !ready}
+        disabled={step !== 'idle'}
         style={{
           ...styles.payBtn,
-          opacity: (step !== 'idle' || !ready) ? 0.5 : 1,
-          cursor:  (step !== 'idle' || !ready) ? 'not-allowed' : 'pointer',
+          opacity: step !== 'idle' ? 0.5 : 1,
+          cursor:  step !== 'idle' ? 'not-allowed' : 'pointer',
         }}
       >
         {labels[step] || labels.idle}
