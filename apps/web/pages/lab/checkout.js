@@ -35,30 +35,26 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
 }
 
 // ── PrivyPaySection ───────────────────────────────────────────────────────────
+// Dynamically loads PrivyProvider so there is no static import that could
+// crash the build when the SDK isn't installed or the env var isn't set.
 
 function PrivyPaySection({ orderId, onSuccess, onError }) {
-  const [privyLoaded, setPrivyLoaded]   = useState(false);
-  const [hooks, setHooks]               = useState(null);
-  const [step, setStep]                 = useState('idle'); // idle | connecting | sending | confirming | done
-  const [errorMsg, setErrorMsg]         = useState('');
+  const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+  const [privy, setPrivy] = useState(null); // { Provider, usePrivy, useSendTransaction }
+  const [loadError, setLoadError] = useState(false);
 
-  // Dynamically import privy hooks to avoid crash when SDK not installed
   useEffect(() => {
-    let cancelled = false;
+    if (!appId) return;
     import('@privy-io/react-auth')
-      .then((mod) => {
-        if (!cancelled) {
-          setHooks({ usePrivy: mod.usePrivy, useSendTransaction: mod.useSendTransaction });
-          setPrivyLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setPrivyLoaded(false);
-      });
-    return () => { cancelled = true; };
-  }, []);
+      .then(mod => setPrivy({
+        Provider:           mod.PrivyProvider,
+        usePrivy:           mod.usePrivy,
+        useSendTransaction: mod.useSendTransaction,
+      }))
+      .catch(() => setLoadError(true));
+  }, [appId]);
 
-  if (!process.env.NEXT_PUBLIC_PRIVY_APP_ID || !privyLoaded || !hooks) {
+  if (!appId || loadError) {
     return (
       <div style={styles.methodComingSoon}>
         <p style={styles.methodComingSoonText}>Crypto wallet payment — coming soon</p>
@@ -66,11 +62,25 @@ function PrivyPaySection({ orderId, onSuccess, onError }) {
     );
   }
 
-  return <PrivyPayInner orderId={orderId} hooks={hooks} onSuccess={onSuccess} onError={onError} />;
+  if (!privy) {
+    return <p style={styles.hint}>Loading wallet…</p>;
+  }
+
+  const { Provider, usePrivy, useSendTransaction } = privy;
+  return (
+    <Provider appId={appId} config={{ loginMethods: ['wallet', 'email', 'google'] }}>
+      <PrivyPayInner
+        orderId={orderId}
+        usePrivy={usePrivy}
+        useSendTransaction={useSendTransaction}
+        onSuccess={onSuccess}
+        onError={onError}
+      />
+    </Provider>
+  );
 }
 
-function PrivyPayInner({ orderId, hooks, onSuccess, onError }) {
-  const { usePrivy, useSendTransaction } = hooks;
+function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onError }) {
   const { ready, authenticated, login }  = usePrivy();
   const { sendTransaction }              = useSendTransaction();
 
