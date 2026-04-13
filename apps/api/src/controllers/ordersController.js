@@ -51,13 +51,36 @@ async function getAccess(req, res) {
 
 // ── confirmPrivyTx ────────────────────────────────────────────────────────────
 // POST /orders/:id/confirm-privy
-// Body: { txHash }
+// Body: { txHash, privyToken? }
+// If PRIVY_APP_SECRET is set, verifies the Privy JWT before accepting the tx hash.
 async function confirmPrivyTx(req, res) {
   const { id } = req.params;
-  const { txHash } = req.body || {};
+  const { txHash, privyToken } = req.body || {};
 
   if (!txHash) {
     return res.status(400).json({ error: 'txHash is required' });
+  }
+
+  // Verify Privy auth token when secret is configured
+  const appSecret = process.env.PRIVY_APP_SECRET;
+  if (appSecret) {
+    if (!privyToken) {
+      return res.status(401).json({ error: 'privyToken is required' });
+    }
+    try {
+      // Privy tokens are signed JWTs — verify with HMAC-SHA256
+      const [header, payload, signature] = privyToken.split('.');
+      if (!header || !payload || !signature) throw new Error('Malformed token');
+      const expected = crypto
+        .createHmac('sha256', appSecret)
+        .update(`${header}.${payload}`)
+        .digest('base64url');
+      if (!crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+        return res.status(401).json({ error: 'Invalid Privy token' });
+      }
+    } catch {
+      return res.status(401).json({ error: 'Invalid Privy token' });
+    }
   }
 
   const { rows } = await db.query(

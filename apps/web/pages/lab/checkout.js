@@ -81,8 +81,8 @@ function PrivyPaySection({ orderId, onSuccess, onError }) {
 }
 
 function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onError }) {
-  const { ready, authenticated, login }  = usePrivy();
-  const { sendTransaction }              = useSendTransaction();
+  const { ready, authenticated, login, getAccessToken } = usePrivy();
+  const { sendTransaction }                             = useSendTransaction();
 
   const [step, setStep]    = useState('idle');
   const [errorMsg, setErr] = useState('');
@@ -117,10 +117,11 @@ function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onErr
       if (!txHash) throw new Error('No transaction hash returned.');
 
       setStep('confirming');
+      const privyToken = await getAccessToken().catch(() => null);
       const res  = await fetch(`${API}/orders/${orderId}/confirm-privy`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ txHash }),
+        body:    JSON.stringify({ txHash, ...(privyToken && { privyToken }) }),
       });
       if (!res.ok) throw new Error('Failed to confirm order.');
 
