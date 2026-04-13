@@ -1,0 +1,57 @@
+{
+  "name": "vril-biohacker-engine",
+  "version": "1.0.0",
+  "description": "Standalone biohacker lab analysis engine powered by Claude AI. Analyzes bloodwork through the lens of optimal health — scores biomarkers, identifies actionable issues, and generates a full personalized protocol + PDF report.",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "require": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rimraf dist",
+    "prepare": "npm run build",
+    "prepublishOnly": "npm run clean && npm run build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "run:labcorp": "node node_modules/vite-node/dist/cli.mjs scripts/run-labcorp.ts"
+  },
+  "keywords": [
+    "biohacker",
+    "biomarker",
+    "lab-analysis",
+    "bloodwork",
+    "health",
+    "longevity",
+    "peptides",
+    "claude",
+    "anthropic",
+    "ai",
+    "vril"
+  ],
+  "author": "VRIL Labs",
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.39.0",
+    "pdfkit": "^0.18.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/pdfkit": "^0.17.5",
+    "rimraf": "^5.0.7",
+    "typescript": "^5.5.0",
+    "vite-node": "^1.6.0",
+    "vitest": "^1.6.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

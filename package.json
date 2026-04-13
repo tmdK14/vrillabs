@@ -17,7 +17,6 @@
     "vril": "apps/cli/dist/index.js"
   },
   "dependencies": {
-    "dotenv": "^17.4.1",
-    "vril-biohacker-engine": "file:../vril-biohacker-engine"
+    "dotenv": "^17.4.1"
   }
 }

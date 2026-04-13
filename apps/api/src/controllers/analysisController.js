@@ -5,10 +5,9 @@ const db              = require('../db');
 const storage         = require('../services/storageService');
 const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { normalizeBiohackerResult } = require('../utils/biohackerResult');
-const { analyzeBiohackerLab } = require('vril-biohacker-engine');
-// Bypass package exports restriction — resolve dist dir from main entry
-const _engineDist = path.dirname(require.resolve('vril-biohacker-engine'));
-const { generateActionPlanPDF } = require(path.join(_engineDist, 'pdf/generate'));
+const ENGINE_DIST = path.join(__dirname, '..', '..', 'vendor', 'vril-biohacker-engine', 'dist');
+const { analyzeBiohackerLab } = require(path.join(ENGINE_DIST, 'index.js'));
+const { generateActionPlanPDF } = require(path.join(ENGINE_DIST, 'pdf', 'generate.js'));
 
 // ─── Biohacker persistence helper ─────────────────────────────────────────────
 
