@@ -1,20 +1,11 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
-// ── USDC transfer calldata encoding ──────────────────────────────────────────
-
-function encodeUSDCTransfer(toAddress, amount) {
-  const selector    = 'a9059cbb';
-  const paddedTo    = toAddress.toLowerCase().replace('0x', '').padStart(64, '0');
-  const paddedAmount = BigInt(amount).toString(16).padStart(64, '0');
-  return '0x' + selector + paddedTo + paddedAmount;
-}
 
 // ── Access polling ────────────────────────────────────────────────────────────
 
@@ -24,9 +15,7 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
       const res  = await fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`);
       const data = await res.json();
       if (data.hasAccess) return true;
-    } catch (_) {
-      // swallow network errors — keep polling
-    }
+    } catch (_) {}
     if (i < maxAttempts - 1) {
       await new Promise(r => setTimeout(r, intervalMs));
     }
@@ -34,143 +23,11 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
   return false;
 }
 
-// ── CryptoPaySection ──────────────────────────────────────────────────────────
-
-function CryptoPaySection({ orderId, onSuccess, onError }) {
-  const ethWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const solWallet = process.env.NEXT_PUBLIC_VRIL_SOL_WALLET;
-  const [chain, setChain] = useState('eth');
-  const [step, setStep]   = useState('idle');
-  const [errorMsg, setErr] = useState('');
-
-  const usdcAmount = 99_000_000; // 99 USDC, 6 decimals
-
-  async function confirmOrder(txHash) {
-    const res = await fetch(`${API}/orders/${orderId}/confirm-privy`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ txHash }),
-    });
-    if (!res.ok) throw new Error('Failed to confirm order.');
-  }
-
-  async function payEth() {
-    if (!ethWallet) throw new Error('ETH wallet not configured.');
-    const provider = window?.ethereum;
-    if (!provider) throw new Error('MetaMask not found. Please install MetaMask.');
-    const accounts = await provider.request({ method: 'eth_requestAccounts' });
-    const from = accounts[0];
-    if (!from) throw new Error('No account found in MetaMask.');
-    const calldata = encodeUSDCTransfer(ethWallet, usdcAmount);
-    const txHash = await provider.request({
-      method: 'eth_sendTransaction',
-      params: [{ from, to: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', data: calldata }],
-    });
-    if (!txHash) throw new Error('No transaction hash returned.');
-    return txHash;
-  }
-
-  async function paySol() {
-    if (!solWallet) throw new Error('SOL wallet not configured.');
-    const [web3, spl] = await Promise.all([
-      import('@solana/web3.js'),
-      import('@solana/spl-token'),
-    ]);
-    const provider = window?.phantom?.solana || window?.solana;
-    if (!provider) throw new Error('Phantom wallet not found. Please install Phantom.');
-    const { publicKey } = await provider.connect();
-    const connection = new web3.Connection(
-      process.env.NEXT_PUBLIC_SOLANA_RPC || web3.clusterApiUrl('mainnet-beta'),
-      'confirmed'
-    );
-    const USDC_MINT      = new web3.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-    const receiverPubkey = new web3.PublicKey(solWallet);
-    const senderATA      = await spl.getAssociatedTokenAddress(USDC_MINT, publicKey);
-    const receiverATA    = await spl.getAssociatedTokenAddress(USDC_MINT, receiverPubkey);
-    const tx = new web3.Transaction().add(
-      spl.createTransferInstruction(senderATA, receiverATA, publicKey, usdcAmount)
-    );
-    tx.feePayer = publicKey;
-    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
-    const { signature } = await provider.signAndSendTransaction(tx);
-    return signature;
-  }
-
-  async function handlePay() {
-    setErr('');
-    try {
-      setStep('sending');
-      const txHash = chain === 'sol' ? await paySol() : await payEth();
-      setStep('confirming');
-      await confirmOrder(txHash);
-      setStep('done');
-      onSuccess();
-    } catch (err) {
-      setErr(err.message || 'Payment failed.');
-      setStep('idle');
-      onError(err.message);
-    }
-  }
-
-  const labels = {
-    idle:       `Pay 99 USDC (${chain === 'sol' ? 'Solana' : 'Ethereum'})`,
-    sending:    'Confirm in wallet…',
-    confirming: 'Recording payment…',
-    done:       'Payment confirmed',
-  };
-
-  return (
-    <div>
-      {/* Chain selector */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
-        {[
-          { key: 'eth', label: 'Ethereum (USDC)', available: !!ethWallet },
-          { key: 'sol', label: 'Solana (USDC)',   available: !!solWallet },
-        ].map(({ key, label, available }) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => available && setChain(key)}
-            style={{
-              fontSize: 11, letterSpacing: '0.15em', textTransform: 'uppercase',
-              padding: '6px 14px',
-              color: chain === key ? '#fff' : available ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.15)',
-              cursor: available ? 'pointer' : 'not-allowed',
-              background: 'transparent', border: 'none',
-              borderBottom: `2px solid ${chain === key ? '#fff' : 'rgba(255,255,255,0.1)'}`,
-            }}
-          >
-            {label}{!available ? ' — soon' : ''}
-          </button>
-        ))}
-      </div>
-
-      <button
-        onClick={handlePay}
-        disabled={step !== 'idle'}
-        style={{
-          ...styles.payBtn,
-          opacity: step !== 'idle' ? 0.5 : 1,
-          cursor:  step !== 'idle' ? 'not-allowed' : 'pointer',
-        }}
-      >
-        {labels[step] || labels.idle}
-      </button>
-      {step === 'idle' && (
-        <p style={styles.hint}>
-          {chain === 'sol' ? 'Phantom wallet required.' : 'MetaMask required.'} Click Pay to connect and confirm.
-        </p>
-      )}
-      {errorMsg && <p style={styles.errorText}>{errorMsg}</p>}
-    </div>
-  );
-}
-
 // ── PollSection ───────────────────────────────────────────────────────────────
 
-function PollSection({ orderId, userKey, onSuccess }) {
+function PollSection({ userKey, onSuccess }) {
   const [polling, setPolling] = useState(false);
-  const [result, setResult]   = useState(null); // null | 'success' | 'timeout'
+  const [result, setResult]   = useState(null);
 
   async function handlePolling() {
     setPolling(true);
@@ -181,7 +38,7 @@ function PollSection({ orderId, userKey, onSuccess }) {
     if (found) onSuccess();
   }
 
-  if (result === 'success') return null; // parent will show success panel
+  if (result === 'success') return null;
 
   return (
     <div style={{ marginTop: 12 }}>
@@ -220,12 +77,10 @@ export default function CheckoutPage() {
 
   // Redirect to auth if not logged in
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.replace('/auth');
-    }
+    if (status === 'unauthenticated') router.replace('/auth');
   }, [status, router]);
 
-  // Redirect to dashboard if user already paid — they can't buy again
+  // Redirect to dashboard if user already paid
   useEffect(() => {
     if (!session) return;
     const userKey = session.user?.discordId || session.user?.email;
@@ -241,14 +96,13 @@ export default function CheckoutPage() {
   useEffect(() => {
     if (!session || orderCreated.current) return;
     orderCreated.current = true;
-
-    const discordId = session.user?.discordId || null;
-    const email     = session.user?.email     || null;
-
     fetch(`${API}/orders/create`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ discord_id: discordId, email }),
+      body:    JSON.stringify({
+        discord_id: session.user?.discordId || null,
+        email:      session.user?.email     || null,
+      }),
     })
       .then(r => r.json())
       .then(data => {
@@ -258,11 +112,10 @@ export default function CheckoutPage() {
       .catch(() => setOrderErr('Network error. Please refresh.'));
   }, [session]);
 
-  const userKey = session?.user?.discordId || session?.user?.email || '';
-
+  const userKey      = session?.user?.discordId || session?.user?.email || '';
   const moonpayKey   = process.env.NEXT_PUBLIC_MOONPAY_KEY;
   const vrilWallet   = process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const moonpayWidgetUrl = orderId && moonpayKey && vrilWallet
+  const moonpayUrl   = orderId && moonpayKey && vrilWallet
     ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}`
     : null;
 
@@ -301,10 +154,7 @@ export default function CheckoutPage() {
             </div>
           </div>
 
-          {/* ── Error state ───────────────────────────────── */}
-          {orderErr && (
-            <p style={styles.errorText}>{orderErr}</p>
-          )}
+          {orderErr && <p style={styles.errorText}>{orderErr}</p>}
 
           {/* ── Success state ─────────────────────────────── */}
           {success && (
@@ -320,74 +170,39 @@ export default function CheckoutPage() {
             </div>
           )}
 
-          {/* ── Payment methods ───────────────────────────── */}
+          {/* ── Payment ───────────────────────────────────── */}
           {!success && orderId && (
-            <div style={styles.methods}>
-
-              {/* Method 1 — Privy crypto wallet */}
-              <div style={styles.methodCard}>
-                <div style={styles.methodHeader}>
-                  <span style={styles.methodNum}>01</span>
-                  <div>
-                    <p style={styles.methodTitle}>Crypto Wallet</p>
-                    <p style={styles.methodDesc}>Pay 99 USDC via your connected wallet (Privy)</p>
-                  </div>
-                </div>
-                <div style={styles.methodBody}>
-                  <CryptoPaySection
-                    orderId={orderId}
+            <div style={styles.payBox}>
+              {moonpayUrl ? (
+                <>
+                  <a
+                    href={moonpayUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={styles.payBtn}
+                  >
+                    Pay with MoonPay →
+                  </a>
+                  <p style={styles.hint}>
+                    Pay $99 USDC with card or crypto via MoonPay. Opens in a new tab.
+                  </p>
+                  <PollSection
+                    userKey={userKey}
                     onSuccess={() => setSuccess(true)}
-                    onError={() => {}}
                   />
-                </div>
-              </div>
-
-              {/* Method 2 — MoonPay */}
-              <div style={styles.methodCard}>
-                <div style={styles.methodHeader}>
-                  <span style={styles.methodNum}>02</span>
-                  <div>
-                    <p style={styles.methodTitle}>Card → Crypto (MoonPay)</p>
-                    <p style={styles.methodDesc}>Buy USDC with your debit / credit card</p>
-                  </div>
-                </div>
-                <div style={styles.methodBody}>
-                  {moonpayWidgetUrl ? (
-                    <>
-                      <a
-                        href={moonpayWidgetUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={styles.payBtn}
-                      >
-                        Pay with MoonPay →
-                      </a>
-                      <PollSection
-                        orderId={orderId}
-                        userKey={userKey}
-                        onSuccess={() => setSuccess(true)}
-                      />
-                    </>
-                  ) : (
-                    <div style={styles.methodComingSoon}>
-                      <p style={styles.methodComingSoonText}>MoonPay — coming soon</p>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-
+                </>
+              ) : (
+                <p style={styles.hint}>Payment loading…</p>
+              )}
             </div>
           )}
 
-          {/* Order ID reference */}
           {orderId && !success && (
             <p style={styles.orderId}>
               Order ref: <span style={{ fontFamily: 'monospace' }}>{orderId}</span>
             </p>
           )}
 
-          {/* Disclaimer */}
           <div style={styles.disclaimer}>
             <p style={styles.disclaimerText}>
               Biomarker testing is for informational and research purposes only.
@@ -401,7 +216,7 @@ export default function CheckoutPage() {
   );
 }
 
-// ── Inline styles (VRIL aesthetic) ────────────────────────────────────────────
+// ── Inline styles ─────────────────────────────────────────────────────────────
 
 const styles = {
   root: {
@@ -415,7 +230,7 @@ const styles = {
     paddingBottom: 112,
     paddingLeft: 32,
     paddingRight: 32,
-    maxWidth: 640,
+    maxWidth: 560,
   },
   back: {
     display: 'inline-block',
@@ -425,7 +240,6 @@ const styles = {
     color: 'rgba(255,255,255,0.25)',
     textDecoration: 'none',
     marginBottom: 40,
-    transition: 'color 0.2s',
   },
   loadingWrap: {
     minHeight: '100vh',
@@ -474,53 +288,8 @@ const styles = {
     color: 'rgba(255,255,255,0.25)',
     letterSpacing: '0.05em',
   },
-  methods: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 2,
+  payBox: {
     marginBottom: 32,
-  },
-  methodCard: {
-    border: '1px solid rgba(255,255,255,0.1)',
-    background: 'rgba(255,255,255,0.02)',
-    padding: '20px 24px',
-  },
-  methodHeader: {
-    display: 'flex',
-    alignItems: 'flex-start',
-    gap: 16,
-    marginBottom: 16,
-  },
-  methodNum: {
-    fontSize: 11,
-    fontFamily: 'monospace',
-    color: 'rgba(255,255,255,0.2)',
-    letterSpacing: '0.1em',
-    paddingTop: 2,
-    flexShrink: 0,
-  },
-  methodTitle: {
-    fontSize: 14,
-    fontWeight: 600,
-    color: 'rgba(255,255,255,0.8)',
-    marginBottom: 3,
-  },
-  methodDesc: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.3)',
-    lineHeight: 1.5,
-  },
-  methodBody: {
-    paddingLeft: 32,
-  },
-  methodComingSoon: {
-    padding: '10px 0',
-  },
-  methodComingSoonText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.2)',
-    letterSpacing: '0.15em',
-    textTransform: 'uppercase',
   },
   payBtn: {
     display: 'inline-flex',
@@ -534,7 +303,6 @@ const styles = {
     padding: '10px 20px',
     cursor: 'pointer',
     textDecoration: 'none',
-    transition: 'border-color 0.2s, background 0.2s',
     fontFamily: 'inherit',
   },
   secondaryBtn: {
@@ -549,7 +317,6 @@ const styles = {
     padding: '8px 16px',
     cursor: 'pointer',
     textDecoration: 'none',
-    transition: 'border-color 0.2s',
     fontFamily: 'inherit',
     marginTop: 10,
   },
@@ -600,7 +367,6 @@ const styles = {
     border: '1px solid rgba(255,255,255,0.35)',
     padding: '10px 20px',
     textDecoration: 'none',
-    transition: 'border-color 0.2s',
   },
   orderId: {
     fontSize: 11,
