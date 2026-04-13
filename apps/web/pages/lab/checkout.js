@@ -114,14 +114,7 @@ function PrivyPaySection({ orderId, sessionEmail, onSuccess, onError }) {
 }
 
 function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, usePrivy, useSendTransaction, useSolanaWallets, onSuccess, onError }) {
-  const { ready, authenticated, login, logout, getAccessToken } = usePrivy();
-
-  // Always start checkout with a clean Privy session
-  useEffect(() => {
-    if (ready && authenticated) logout();
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { sendTransaction }    = useSendTransaction();
-  const { wallets: solWallets } = useSolanaWallets();
+  const { getAccessToken } = usePrivy();
 
   const [step, setStep]    = useState('idle');
   const [errorMsg, setErr] = useState('');
@@ -138,14 +131,26 @@ function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, use
     if (!res.ok) throw new Error('Failed to confirm order.');
   }
 
+  // ETH path: bypass Privy, connect directly to MetaMask
   async function payEth() {
-    if (!ethWallet) { setErr('ETH wallet not configured.'); return; }
+    if (!ethWallet) throw new Error('ETH wallet not configured.');
+
+    const provider = window?.ethereum;
+    if (!provider) throw new Error('MetaMask not found. Please install MetaMask.');
+
+    const accounts = await provider.request({ method: 'eth_requestAccounts' });
+    const from = accounts[0];
+    if (!from) throw new Error('No account found in MetaMask.');
+
     const calldata = encodeUSDCTransfer(ethWallet, usdcAmount);
-    const txResult = await sendTransaction({
-      to:   '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', // USDC mainnet
-      data: calldata,
+    const txHash = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{
+        from,
+        to:   '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', // USDC mainnet
+        data: calldata,
+      }],
     });
-    const txHash = txResult?.hash || txResult?.transactionHash || txResult;
     if (!txHash) throw new Error('No transaction hash returned.');
     return txHash;
   }
@@ -203,13 +208,7 @@ function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, use
       }
       return;
     }
-    // ETH: requires Privy login
-    if (!authenticated) {
-      setStep('connecting');
-      try { await login(); } catch (_) {}
-      setStep('idle');
-      return;
-    }
+    // ETH: direct MetaMask flow
     try {
       setStep('sending');
       const txHash = await payEth();
@@ -245,14 +244,10 @@ function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, use
       >
         {labels[step] || labels.idle}
       </button>
-      {chain === 'sol' && step === 'idle' && (
-        <p style={styles.hint}>Phantom wallet required. Click Pay to connect and confirm.</p>
-      )}
-      {chain !== 'sol' && authenticated && step === 'idle' && (
-        <p style={styles.hint}>Logged in — click Pay to send payment.</p>
-      )}
-      {chain !== 'sol' && !authenticated && step === 'idle' && (
-        <p style={styles.hint}>You'll be prompted to log in first, then confirm payment.</p>
+      {step === 'idle' && (
+        <p style={styles.hint}>
+          {chain === 'sol' ? 'Phantom wallet required.' : 'MetaMask required.'} Click Pay to connect and confirm.
+        </p>
       )}
       {errorMsg && <p style={styles.errorText}>{errorMsg}</p>}
     </div>
