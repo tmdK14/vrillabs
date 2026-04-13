@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
@@ -34,39 +34,90 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
   return false;
 }
 
-// ── PrivyPaySection ───────────────────────────────────────────────────────────
+// ── CryptoPaySection ──────────────────────────────────────────────────────────
 
-function PrivyPaySection({ orderId, sessionEmail, onSuccess, onError }) {
-  const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
-  const [privy, setPrivy]       = useState(null);
-  const [loadError, setLoadError] = useState(false);
-  const [chain, setChain]       = useState('eth'); // 'eth' | 'sol'
-
-  useEffect(() => {
-    if (!appId) return;
-    import('@privy-io/react-auth')
-      .then(mod => setPrivy({
-        Provider:              mod.PrivyProvider,
-        usePrivy:              mod.usePrivy,
-        useSendTransaction:    mod.useSendTransaction,
-        useSolanaWallets:      mod.useSolanaWallets,
-      }))
-      .catch(() => setLoadError(true));
-  }, [appId]);
-
-  if (!appId || loadError) {
-    return (
-      <div style={styles.methodComingSoon}>
-        <p style={styles.methodComingSoonText}>Crypto wallet payment — coming soon</p>
-      </div>
-    );
-  }
-
-  if (!privy) return <p style={styles.hint}>Loading wallet…</p>;
-
-  const { Provider, usePrivy, useSendTransaction, useSolanaWallets } = privy;
+function CryptoPaySection({ orderId, onSuccess, onError }) {
   const ethWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
   const solWallet = process.env.NEXT_PUBLIC_VRIL_SOL_WALLET;
+  const [chain, setChain] = useState('eth');
+  const [step, setStep]   = useState('idle');
+  const [errorMsg, setErr] = useState('');
+
+  const usdcAmount = 99_000_000; // 99 USDC, 6 decimals
+
+  async function confirmOrder(txHash) {
+    const res = await fetch(`${API}/orders/${orderId}/confirm-privy`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ txHash }),
+    });
+    if (!res.ok) throw new Error('Failed to confirm order.');
+  }
+
+  async function payEth() {
+    if (!ethWallet) throw new Error('ETH wallet not configured.');
+    const provider = window?.ethereum;
+    if (!provider) throw new Error('MetaMask not found. Please install MetaMask.');
+    const accounts = await provider.request({ method: 'eth_requestAccounts' });
+    const from = accounts[0];
+    if (!from) throw new Error('No account found in MetaMask.');
+    const calldata = encodeUSDCTransfer(ethWallet, usdcAmount);
+    const txHash = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [{ from, to: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', data: calldata }],
+    });
+    if (!txHash) throw new Error('No transaction hash returned.');
+    return txHash;
+  }
+
+  async function paySol() {
+    if (!solWallet) throw new Error('SOL wallet not configured.');
+    const [web3, spl] = await Promise.all([
+      import('@solana/web3.js'),
+      import('@solana/spl-token'),
+    ]);
+    const provider = window?.phantom?.solana || window?.solana;
+    if (!provider) throw new Error('Phantom wallet not found. Please install Phantom.');
+    const { publicKey } = await provider.connect();
+    const connection = new web3.Connection(
+      process.env.NEXT_PUBLIC_SOLANA_RPC || web3.clusterApiUrl('mainnet-beta'),
+      'confirmed'
+    );
+    const USDC_MINT      = new web3.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+    const receiverPubkey = new web3.PublicKey(solWallet);
+    const senderATA      = await spl.getAssociatedTokenAddress(USDC_MINT, publicKey);
+    const receiverATA    = await spl.getAssociatedTokenAddress(USDC_MINT, receiverPubkey);
+    const tx = new web3.Transaction().add(
+      spl.createTransferInstruction(senderATA, receiverATA, publicKey, usdcAmount)
+    );
+    tx.feePayer = publicKey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+    const { signature } = await provider.signAndSendTransaction(tx);
+    return signature;
+  }
+
+  async function handlePay() {
+    setErr('');
+    try {
+      setStep('sending');
+      const txHash = chain === 'sol' ? await paySol() : await payEth();
+      setStep('confirming');
+      await confirmOrder(txHash);
+      setStep('done');
+      onSuccess();
+    } catch (err) {
+      setErr(err.message || 'Payment failed.');
+      setStep('idle');
+      onError(err.message);
+    }
+  }
+
+  const labels = {
+    idle:       `Pay 99 USDC (${chain === 'sol' ? 'Solana' : 'Ethereum'})`,
+    sending:    'Confirm in wallet…',
+    confirming: 'Recording payment…',
+    done:       'Payment confirmed',
+  };
 
   return (
     <div>
@@ -83,7 +134,6 @@ function PrivyPaySection({ orderId, sessionEmail, onSuccess, onError }) {
             style={{
               fontSize: 11, letterSpacing: '0.15em', textTransform: 'uppercase',
               padding: '6px 14px',
-              borderBottom: `2px solid ${chain === key ? '#fff' : 'rgba(255,255,255,0.1)'}`,
               color: chain === key ? '#fff' : available ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.15)',
               cursor: available ? 'pointer' : 'not-allowed',
               background: 'transparent', border: 'none',
@@ -95,144 +145,6 @@ function PrivyPaySection({ orderId, sessionEmail, onSuccess, onError }) {
         ))}
       </div>
 
-      <Provider appId={appId} config={{ loginMethods: ['wallet', 'email'] }}>
-        <PrivyPayInner
-          orderId={orderId}
-          chain={chain}
-          sessionEmail={sessionEmail}
-          ethWallet={ethWallet}
-          solWallet={solWallet}
-          usePrivy={usePrivy}
-          useSendTransaction={useSendTransaction}
-          useSolanaWallets={useSolanaWallets}
-          onSuccess={onSuccess}
-          onError={onError}
-        />
-      </Provider>
-    </div>
-  );
-}
-
-function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, usePrivy, useSendTransaction, useSolanaWallets, onSuccess, onError }) {
-  const { getAccessToken } = usePrivy();
-
-  const [step, setStep]    = useState('idle');
-  const [errorMsg, setErr] = useState('');
-
-  const usdcAmount = 99_000_000; // 99 USDC, 6 decimals
-
-  async function confirmOrder(txHash) {
-    const privyToken = await getAccessToken().catch(() => null);
-    const res = await fetch(`${API}/orders/${orderId}/confirm-privy`, {
-      method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body:    JSON.stringify({ txHash, ...(privyToken && { privyToken }) }),
-    });
-    if (!res.ok) throw new Error('Failed to confirm order.');
-  }
-
-  // ETH path: bypass Privy, connect directly to MetaMask
-  async function payEth() {
-    if (!ethWallet) throw new Error('ETH wallet not configured.');
-
-    const provider = window?.ethereum;
-    if (!provider) throw new Error('MetaMask not found. Please install MetaMask.');
-
-    const accounts = await provider.request({ method: 'eth_requestAccounts' });
-    const from = accounts[0];
-    if (!from) throw new Error('No account found in MetaMask.');
-
-    const calldata = encodeUSDCTransfer(ethWallet, usdcAmount);
-    const txHash = await provider.request({
-      method: 'eth_sendTransaction',
-      params: [{
-        from,
-        to:   '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', // USDC mainnet
-        data: calldata,
-      }],
-    });
-    if (!txHash) throw new Error('No transaction hash returned.');
-    return txHash;
-  }
-
-  // Solana path: bypass Privy, connect directly to Phantom
-  async function paySol() {
-    if (!solWallet) throw new Error('SOL wallet not configured.');
-
-    const [web3, spl] = await Promise.all([
-      import('@solana/web3.js'),
-      import('@solana/spl-token'),
-    ]);
-
-    // Connect to injected Solana wallet (Phantom, Backpack, etc.)
-    const provider = window?.phantom?.solana || window?.solana;
-    if (!provider) throw new Error('Phantom wallet not found. Please install Phantom.');
-
-    const { publicKey } = await provider.connect();
-
-    const connection = new web3.Connection(
-      process.env.NEXT_PUBLIC_SOLANA_RPC || web3.clusterApiUrl('mainnet-beta'),
-      'confirmed'
-    );
-    const USDC_MINT      = new web3.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
-    const receiverPubkey = new web3.PublicKey(solWallet);
-
-    const senderATA   = await spl.getAssociatedTokenAddress(USDC_MINT, publicKey);
-    const receiverATA = await spl.getAssociatedTokenAddress(USDC_MINT, receiverPubkey);
-
-    const tx = new web3.Transaction().add(
-      spl.createTransferInstruction(senderATA, receiverATA, publicKey, usdcAmount)
-    );
-    tx.feePayer = publicKey;
-    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
-
-    const { signature } = await provider.signAndSendTransaction(tx);
-    return signature;
-  }
-
-  async function handlePay() {
-    setErr('');
-    // Solana: direct Phantom flow, no Privy login needed
-    if (chain === 'sol') {
-      try {
-        setStep('sending');
-        const txHash = await paySol();
-        setStep('confirming');
-        await confirmOrder(txHash);
-        setStep('done');
-        onSuccess();
-      } catch (err) {
-        setErr(err.message || 'Payment failed.');
-        setStep('idle');
-        onError(err.message);
-      }
-      return;
-    }
-    // ETH: direct MetaMask flow
-    try {
-      setStep('sending');
-      const txHash = await payEth();
-      setStep('confirming');
-      await confirmOrder(txHash);
-      setStep('done');
-      onSuccess();
-    } catch (err) {
-      setErr(err.message || 'Payment failed.');
-      setStep('idle');
-      onError(err.message);
-    }
-  }
-
-  const labels = {
-    idle:        `Pay 99 USDC (${chain === 'sol' ? 'Solana' : 'Ethereum'})`,
-    connecting:  'Connecting wallet…',
-    sending:     'Confirm in wallet…',
-    confirming:  'Recording payment…',
-    done:        'Payment confirmed',
-  };
-
-  return (
-    <div>
       <button
         onClick={handlePay}
         disabled={step !== 'idle'}
@@ -422,9 +334,8 @@ export default function CheckoutPage() {
                   </div>
                 </div>
                 <div style={styles.methodBody}>
-                  <PrivyPaySection
+                  <CryptoPaySection
                     orderId={orderId}
-                    sessionEmail={session?.user?.email || ''}
                     onSuccess={() => setSuccess(true)}
                     onError={() => {}}
                   />
