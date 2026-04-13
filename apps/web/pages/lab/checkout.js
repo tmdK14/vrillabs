@@ -185,10 +185,6 @@ export default function CheckoutPage() {
                   <span style={s.lineLabel}>Biohacker Biomarker Stack</span>
                   <span style={s.linePrice}>$99</span>
                 </div>
-                <div style={s.lineItem}>
-                  <span style={s.lineLabel}>One-time payment</span>
-                  <span style={{ ...s.linePrice, color: 'rgba(255,255,255,0.25)', fontSize: 11 }}>Includes a full year of continuous follow-up.</span>
-                </div>
 
                 <div style={s.summaryDivider} />
 
