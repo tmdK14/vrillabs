@@ -7,6 +7,131 @@ import Navbar from '../../components/Navbar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
+// ── Follow-up schedule logic ──────────────────────────────────────────────────
+
+/**
+ * Derive recommended follow-up interval (in months) from a stored analysis.
+ * Based on health score and highest-priority monitored issue.
+ */
+function getFollowUpMonths(analysis) {
+  const score  = analysis.health_score ?? 100;
+  const result = analysis.result || {};
+  const issues = result.monitoredIssues || [];
+
+  const hasHigh   = issues.some(i => i.priority === 'high');
+  const hasMedium = issues.some(i => i.priority === 'medium');
+
+  if (hasHigh   || score < 55) return 3;
+  if (hasMedium || score < 70) return 4;
+  if (score < 82)              return 6;
+  return 12;
+}
+
+/**
+ * Return due date and time-remaining breakdown for a follow-up.
+ */
+function getFollowUpInfo(analysis) {
+  const months  = getFollowUpMonths(analysis);
+  const base    = new Date(analysis.completed_at || analysis.created_at);
+  const due     = new Date(base);
+  due.setMonth(due.getMonth() + months);
+
+  const now     = new Date();
+  const msLeft  = due - now;
+  const daysLeft = Math.ceil(msLeft / (1000 * 60 * 60 * 24));
+  const isOverdue = daysLeft < 0;
+
+  return { months, due, daysLeft, isOverdue };
+}
+
+// ── Countdown component ───────────────────────────────────────────────────────
+
+function FollowUpCountdown({ analysis }) {
+  const { months, due, daysLeft, isOverdue } = getFollowUpInfo(analysis);
+  const [tick, setTick] = useState(0);
+
+  // Re-render every hour to keep countdown live
+  useEffect(() => {
+    const id = setInterval(() => setTick(t => t + 1), 3600_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const dueStr = due.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+  const absDays = Math.abs(daysLeft);
+  const weeksLeft = Math.floor(absDays / 7);
+  const remDays   = absDays % 7;
+
+  const urgencyColor = isOverdue
+    ? 'text-red-400 border-red-500/20 bg-red-500/[0.04]'
+    : daysLeft <= 14
+      ? 'text-yellow-400 border-yellow-500/20 bg-yellow-500/[0.03]'
+      : 'text-white/60 border-white/[0.07] bg-white/[0.02]';
+
+  const timeStr = absDays === 0
+    ? 'Today'
+    : weeksLeft > 0
+      ? `${weeksLeft}w ${remDays > 0 ? `${remDays}d` : ''}`.trim()
+      : `${absDays}d`;
+
+  return (
+    <div className={`border px-6 py-5 mb-10 ${urgencyColor}`}>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-[10px] tracking-[0.3em] uppercase opacity-50 mb-2">
+            {isOverdue ? 'Follow-Up Overdue' : 'Next Follow-Up Recommended'}
+          </p>
+          <p className="text-[13px] opacity-70">
+            {isOverdue
+              ? `Was due ${dueStr} — ${absDays} day${absDays !== 1 ? 's' : ''} ago`
+              : `Due ${dueStr} · ${months}-month interval`}
+          </p>
+        </div>
+
+        <div className="text-right flex-shrink-0">
+          <p className="text-3xl font-bold font-mono tracking-tight">{isOverdue ? `+${timeStr}` : timeStr}</p>
+          <p className="text-[10px] tracking-[0.2em] uppercase opacity-40 mt-1">
+            {isOverdue ? 'overdue' : 'remaining'}
+          </p>
+        </div>
+      </div>
+
+      {!isOverdue && daysLeft <= 30 && (
+        <div className="mt-4 pt-4 border-t border-current/10">
+          <Link
+            href={`/lab/test?followUp=${analysis.id}`}
+            className="inline-flex items-center gap-2 text-[11px] tracking-[0.18em] uppercase
+                       border border-current/30 px-4 py-2
+                       hover:border-current/70
+                       transition-all duration-200"
+          >
+            Run Follow-Up Now
+            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </Link>
+        </div>
+      )}
+
+      {isOverdue && (
+        <div className="mt-4 pt-4 border-t border-current/10">
+          <Link
+            href={`/lab/test?followUp=${analysis.id}`}
+            className="inline-flex items-center gap-2 text-[11px] tracking-[0.18em] uppercase
+                       border border-current/30 px-4 py-2
+                       hover:border-current/70
+                       transition-all duration-200"
+          >
+            Run Follow-Up Test
+            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </Link>
+        </div>
+      )}
+    </div>
+  );
+}
+
 // ── Score ring (small) ────────────────────────────────────────────────────────
 
 function ScoreRing({ score, size = 64 }) {
@@ -133,6 +258,16 @@ function TestCard({ analysis, index, isLatest }) {
           {goals.length > 0 && (
             <p className="text-[11px] text-white/25 mt-0.5 truncate">{goals.join(' · ')}</p>
           )}
+          {isLatest && (() => {
+            const { months, daysLeft, isOverdue } = getFollowUpInfo(analysis);
+            return (
+              <p className={`text-[10px] mt-1 font-mono ${isOverdue ? 'text-red-400/70' : daysLeft <= 14 ? 'text-yellow-400/70' : 'text-white/20'}`}>
+                {isOverdue
+                  ? `Follow-up ${Math.abs(daysLeft)}d overdue`
+                  : `Follow-up in ${daysLeft <= 6 ? `${daysLeft}d` : daysLeft <= 30 ? `${Math.ceil(daysLeft/7)}w` : `${months}mo`}`}
+              </p>
+            );
+          })()}
         </div>
 
         <div className="flex items-center gap-4 flex-shrink-0">
@@ -268,8 +403,9 @@ export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const [analyses, setAnalyses] = useState([]);
-  const [loading, setLoading]   = useState(true);
+  const [analyses, setAnalyses]       = useState([]);
+  const [latestFull, setLatestFull]   = useState(null); // full result for countdown
+  const [loading, setLoading]         = useState(true);
 
   const userKey  = session?.user?.discordId || session?.user?.email;
   const username = session?.user?.username || session?.user?.name || '';
@@ -283,9 +419,18 @@ export default function DashboardPage() {
 
     fetch(`${API}/history/biohacker/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
-      .then(data => {
-        setAnalyses(Array.isArray(data) ? data : []);
+      .then(async data => {
+        const list = Array.isArray(data) ? data : [];
+        setAnalyses(list);
         setLoading(false);
+
+        // Fetch full result for latest analysis (needed for follow-up schedule)
+        if (list[0]) {
+          try {
+            const full = await fetch(`${API}/biohacker/${list[0].id}`).then(r => r.json());
+            setLatestFull({ ...list[0], result: full.result });
+          } catch {}
+        }
       })
       .catch(() => setLoading(false));
   }, [userKey, status, router]);
@@ -299,9 +444,9 @@ export default function DashboardPage() {
     return { ...a, _scoreDiff: diff };
   });
 
-  const latest   = analysesWithDiff[0];
+  const latest     = analysesWithDiff[0];
   const totalTests = analyses.length;
-  const improved = analysesWithDiff.filter(a => a._scoreDiff != null && a._scoreDiff > 0).length;
+  const improved   = analysesWithDiff.filter(a => a._scoreDiff != null && a._scoreDiff > 0).length;
 
   return (
     <>
@@ -381,6 +526,13 @@ export default function DashboardPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Follow-up countdown */}
+              {(latestFull || latest) && (
+                <div className="anim-fade-up-2">
+                  <FollowUpCountdown analysis={latestFull || latest} />
+                </div>
+              )}
 
               {/* Trend chart */}
               <div className="anim-fade-up-2">
