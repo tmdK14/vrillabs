@@ -581,7 +581,20 @@ export default function TestPage() {
   const [result,  setResult] = useState(null);
   const [error,   setError]  = useState(null);
   const [priorAnalysis, setPriorAnalysis] = useState(null);
+  const [locked, setLocked]  = useState(false); // true when initial test already done
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
+  const isFollowUp  = !!router.query.followUp;
+
+  // Block non-follow-up tests if user already completed their initial test
+  useEffect(() => {
+    if (isFollowUp || !session) return;
+    const userKey = session.user?.discordId || session.user?.email;
+    if (!userKey) return;
+    fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
+      .then(r => r.json())
+      .then(data => { if (data.hasInitialTest) setLocked(true); })
+      .catch(() => {});
+  }, [session, isFollowUp]);
 
   // Load prior analysis when ?followUp=id is in URL
   useEffect(() => {
@@ -641,10 +654,38 @@ export default function TestPage() {
       <div className="min-h-screen bg-black text-white" style={{ fontFamily: 'var(--f-sans)' }}>
         <Navbar />
 
-        {state === 'form'    && <FormState    onSubmit={handleSubmit} priorAnalysis={priorAnalysis} />}
-        {state === 'loading' && <LoadingState />}
-        {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
-        {state === 'error'   && <ErrorState   message={error} onRetry={() => setState('form')} />}
+        {locked ? (
+          <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-2xl">
+            <div className="border border-white/10 bg-white/[0.02] px-8 py-10">
+              <p className="text-[10px] tracking-[0.3em] uppercase text-white/25 mb-4">Initial Test Complete</p>
+              <h2 className="text-2xl font-bold tracking-tight text-white mb-3">
+                You've already taken your biomarker test
+              </h2>
+              <p className="text-[13px] text-white/35 leading-relaxed mb-8">
+                Your one-time test has been used. Follow-up tests become available from your
+                dashboard once your recommended interval is complete.
+              </p>
+              <Link
+                href="/lab/dashboard"
+                className="inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60
+                           hover:text-white border border-white/20 hover:border-white/50 px-6 py-2.5
+                           transition-all duration-200"
+              >
+                Go to Dashboard
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </Link>
+            </div>
+          </main>
+        ) : (
+          <>
+            {state === 'form'    && <FormState    onSubmit={handleSubmit} priorAnalysis={priorAnalysis} />}
+            {state === 'loading' && <LoadingState />}
+            {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
+            {state === 'error'   && <ErrorState   message={error} onRetry={() => setState('form')} />}
+          </>
+        )}
       </div>
     </>
   );

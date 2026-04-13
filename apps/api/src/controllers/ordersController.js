@@ -11,7 +11,7 @@ async function createOrder(req, res) {
 
   const { rows } = await db.query(
     `INSERT INTO orders (discord_id, email, amount_usd, status)
-     VALUES ($1, $2, 100, 'pending')
+     VALUES ($1, $2, 99, 'pending')
      RETURNING id, status, amount_usd`,
     [discord_id || null, email || null]
   );
@@ -24,15 +24,29 @@ async function createOrder(req, res) {
 async function getAccess(req, res) {
   const { userKey } = req.params;
 
-  const { rows } = await db.query(
+  const { rows: orderRows } = await db.query(
     `SELECT id FROM orders
      WHERE (discord_id = $1 OR email = $1)
        AND status = 'complete'
      LIMIT 1`,
     [userKey]
   );
+  const hasAccess = orderRows.length > 0;
 
-  res.json({ hasAccess: rows.length > 0 });
+  // Check whether the user has already completed their initial (non-follow-up) biohacker test
+  let hasInitialTest = false;
+  if (hasAccess) {
+    const { rows: testRows } = await db.query(
+      `SELECT id FROM biohacker_analyses
+       WHERE (discord_id = $1 OR email = $1)
+         AND prior_analysis_id IS NULL
+       LIMIT 1`,
+      [userKey]
+    );
+    hasInitialTest = testRows.length > 0;
+  }
+
+  res.json({ hasAccess, hasInitialTest });
 }
 
 // ── confirmPrivyTx ────────────────────────────────────────────────────────────

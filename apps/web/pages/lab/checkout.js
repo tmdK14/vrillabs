@@ -89,7 +89,7 @@ function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onErr
 
   const vrilWallet  = process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
   const usdcAddress = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
-  const usdcAmount  = 100_000_000; // 100 USDC, 6 decimals
+  const usdcAmount  = 99_000_000; // 99 USDC, 6 decimals
 
   async function handlePay() {
     setErr('');
@@ -221,6 +221,17 @@ export default function CheckoutPage() {
     }
   }, [status, router]);
 
+  // Redirect to dashboard if user already paid — they can't buy again
+  useEffect(() => {
+    if (!session) return;
+    const userKey = session.user?.discordId || session.user?.email;
+    if (!userKey) return;
+    fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
+      .then(r => r.json())
+      .then(data => { if (data.hasAccess) router.replace('/lab/dashboard'); })
+      .catch(() => {});
+  }, [session]);
+
   // Create order on mount (once session is ready)
   const orderCreated = useRef(false);
   useEffect(() => {
@@ -250,11 +261,11 @@ export default function CheckoutPage() {
   const paydropUrl   = process.env.NEXT_PUBLIC_PAYDROP_URL;
 
   const moonpayWidgetUrl = orderId && moonpayKey && vrilWallet
-    ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=100&externalTransactionId=${orderId}`
+    ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}`
     : null;
 
   const paydropRedirectUrl = orderId && paydropUrl
-    ? `${paydropUrl}?orderId=${orderId}&amount=100&currency=USD`
+    ? `${paydropUrl}?orderId=${orderId}&amount=99&currency=USD`
     : null;
 
   if (status === 'loading' || status === 'unauthenticated') {
@@ -287,8 +298,8 @@ export default function CheckoutPage() {
             <p style={styles.productLabel}>Biomarker Testing</p>
             <h1 style={styles.productTitle}>Biohacker Biomarker Stack</h1>
             <div style={styles.priceRow}>
-              <span style={styles.price}>$100</span>
-              <span style={styles.priceSub}>one-time · ~32 markers</span>
+              <span style={styles.price}>$99</span>
+              <span style={styles.priceSub}>one-time payment · ~32 markers</span>
             </div>
           </div>
 
@@ -321,7 +332,7 @@ export default function CheckoutPage() {
                   <span style={styles.methodNum}>01</span>
                   <div>
                     <p style={styles.methodTitle}>Crypto Wallet</p>
-                    <p style={styles.methodDesc}>Pay 100 USDC via your connected wallet (Privy)</p>
+                    <p style={styles.methodDesc}>Pay 99 USDC via your connected wallet (Privy)</p>
                   </div>
                 </div>
                 <div style={styles.methodBody}>

@@ -20,7 +20,8 @@ export default function LabPage() {
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
 
-  const [hasAccess, setHasAccess] = useState(false);
+  const [hasAccess, setHasAccess]         = useState(false);
+  const [hasInitialTest, setHasInitialTest] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -33,10 +34,13 @@ export default function LabPage() {
       return;
     }
 
-    // Check paid orders
+    // Check paid orders + whether initial test is done
     fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
-      .then(data => { if (data.hasAccess) setHasAccess(true); })
+      .then(data => {
+        if (data.hasAccess)      setHasAccess(true);
+        if (data.hasInitialTest) setHasInitialTest(true);
+      })
       .catch(() => {});
   }, [session]);
 
@@ -101,14 +105,15 @@ export default function LabPage() {
               </Link>
             </div>
 
-            {/* 02 — Buy Biomarker Test */}
-            {hasAccess ? (
+            {/* 02 — Biomarker Test */}
+            {hasAccess && !hasInitialTest ? (
+              // Paid, no test yet — let them begin
               <Link href="/lab/order" className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
                   <p className={tag}>Biomarker Testing</p>
                   <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                    Buy a<br />Biomarker Test
+                    Biohacker<br />Biomarker Test
                   </h2>
                   <p className="text-[13px] text-white/40 leading-relaxed">
                     Comprehensive at-home bloodwork panel — ~32 biohacker markers
@@ -122,6 +127,30 @@ export default function LabPage() {
                   </svg>
                 </div>
               </Link>
+            ) : hasAccess && hasInitialTest ? (
+              // Paid + initial test done — follow-ups only via dashboard
+              <div className={card} style={{ background: '#050505' }}>
+                <div>
+                  <p className={num}>02</p>
+                  <p className={tag}>Biomarker Testing</p>
+                  <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
+                    Initial Test<br />Complete
+                  </h2>
+                  <p className="text-[13px] text-white/40 leading-relaxed">
+                    Your one-time test has been used. Follow-up tests open from your
+                    dashboard once your recommended interval is due.
+                  </p>
+                </div>
+                <Link
+                  href="/lab/dashboard"
+                  className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200"
+                >
+                  Go to Dashboard
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                  </svg>
+                </Link>
+              </div>
             ) : (
               <div className="border border-white/[0.06] bg-white/[0.01] p-8 flex flex-col justify-between min-h-[320px]" style={{ background: '#050505' }}>
                 <div>
