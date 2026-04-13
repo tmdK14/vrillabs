@@ -116,8 +116,7 @@ export default function LabPage() {
                     Biohacker<br />Biomarker Test
                   </h2>
                   <p className="text-[13px] text-white/40 leading-relaxed">
-                    Comprehensive at-home bloodwork panel — ~32 biohacker markers
-                    across 3 tiers. Results automatically analyzed on VRIL.
+                    ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
                   </p>
                 </div>
                 <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
@@ -160,8 +159,7 @@ export default function LabPage() {
                     Buy a<br />Biomarker Test
                   </h2>
                   <p className="text-[13px] text-white/25 leading-relaxed">
-                    Comprehensive at-home bloodwork panel — ~32 biohacker markers
-                    across 3 tiers. Results automatically analyzed on VRIL.
+                    ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
                   </p>
                 </div>
                 <p className="mt-8 text-[12px] tracking-[0.22em] uppercase text-white/20">
