@@ -36,7 +36,7 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
 
 // ── PrivyPaySection ───────────────────────────────────────────────────────────
 
-function PrivyPaySection({ orderId, onSuccess, onError }) {
+function PrivyPaySection({ orderId, sessionEmail, onSuccess, onError }) {
   const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
   const [privy, setPrivy]       = useState(null);
   const [loadError, setLoadError] = useState(false);
@@ -99,6 +99,7 @@ function PrivyPaySection({ orderId, onSuccess, onError }) {
         <PrivyPayInner
           orderId={orderId}
           chain={chain}
+          sessionEmail={sessionEmail}
           ethWallet={ethWallet}
           solWallet={solWallet}
           usePrivy={usePrivy}
@@ -112,8 +113,17 @@ function PrivyPaySection({ orderId, onSuccess, onError }) {
   );
 }
 
-function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSendTransaction, useSolanaWallets, onSuccess, onError }) {
-  const { ready, authenticated, login, getAccessToken } = usePrivy();
+function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, usePrivy, useSendTransaction, useSolanaWallets, onSuccess, onError }) {
+  const { ready, authenticated, login, logout, getAccessToken, user } = usePrivy();
+
+  // If Privy session belongs to a different account, clear it
+  useEffect(() => {
+    if (!authenticated) return;
+    const privyEmail = user?.email?.address;
+    if (sessionEmail && privyEmail && privyEmail !== sessionEmail) {
+      logout();
+    }
+  }, [authenticated, user]); // eslint-disable-line react-hooks/exhaustive-deps
   const { sendTransaction }    = useSendTransaction();
   const { wallets: solWallets } = useSolanaWallets();
 
@@ -406,6 +416,7 @@ export default function CheckoutPage() {
                 <div style={styles.methodBody}>
                   <PrivyPaySection
                     orderId={orderId}
+                    sessionEmail={session?.user?.email || ''}
                     onSuccess={() => setSuccess(true)}
                     onError={() => {}}
                   />
