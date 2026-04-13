@@ -7,8 +7,6 @@ import Navbar from '../../components/Navbar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-// ── Access polling ────────────────────────────────────────────────────────────
-
 async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
   for (let i = 0; i < maxAttempts; i++) {
     try {
@@ -16,14 +14,10 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
       const data = await res.json();
       if (data.hasAccess) return true;
     } catch (_) {}
-    if (i < maxAttempts - 1) {
-      await new Promise(r => setTimeout(r, intervalMs));
-    }
+    if (i < maxAttempts - 1) await new Promise(r => setTimeout(r, intervalMs));
   }
   return false;
 }
-
-// ── PollSection ───────────────────────────────────────────────────────────────
 
 function PollSection({ userKey, onSuccess }) {
   const [polling, setPolling] = useState(false);
@@ -41,31 +35,44 @@ function PollSection({ userKey, onSuccess }) {
   if (result === 'success') return null;
 
   return (
-    <div style={{ marginTop: 12 }}>
+    <div style={{ marginTop: 16 }}>
       <button
         onClick={handlePolling}
         disabled={polling}
         style={{
-          ...styles.secondaryBtn,
+          width: '100%',
+          padding: '11px 0',
+          fontSize: 11,
+          letterSpacing: '0.18em',
+          textTransform: 'uppercase',
+          color: 'rgba(255,255,255,0.35)',
+          background: 'transparent',
+          border: '1px solid rgba(255,255,255,0.1)',
+          cursor: polling ? 'not-allowed' : 'pointer',
           opacity: polling ? 0.5 : 1,
-          cursor:  polling ? 'not-allowed' : 'pointer',
+          fontFamily: 'inherit',
         }}
       >
-        {polling ? 'Checking payment…' : "I've completed my payment"}
+        {polling ? 'Checking…' : "I've completed my payment"}
       </button>
-      {polling && (
-        <p style={styles.hint}>Checking every 5 s — up to 60 s. Keep this tab open.</p>
-      )}
+      {polling && <p style={s.hint}>Checking every 5 s — keep this tab open.</p>}
       {result === 'timeout' && (
-        <p style={styles.errorText}>
-          Payment not detected yet. Webhooks may take a moment — try again shortly.
-        </p>
+        <p style={s.errText}>Payment not detected yet — try again shortly.</p>
       )}
     </div>
   );
 }
 
-// ── Main Checkout Page ────────────────────────────────────────────────────────
+const INCLUDES = [
+  { label: 'Thyroid panel',         sub: 'TSH, T3, T4' },
+  { label: 'Metabolic panel',       sub: 'Glucose, BUN, creatinine' },
+  { label: 'Lipid panel',           sub: 'LDL, HDL, triglycerides' },
+  { label: 'CBC with differential', sub: 'RBC, WBC, platelets' },
+  { label: 'Hormone markers',       sub: 'Testosterone, DHEA-S, cortisol' },
+  { label: 'Inflammation markers',  sub: 'CRP, homocysteine' },
+  { label: 'Vitamin & mineral',     sub: 'D, B12, magnesium, iron' },
+  { label: 'Liver & kidney',        sub: 'ALT, AST, GFR' },
+];
 
 export default function CheckoutPage() {
   const { data: session, status } = useSession();
@@ -75,12 +82,10 @@ export default function CheckoutPage() {
   const [orderErr, setOrderErr] = useState('');
   const [success, setSuccess]   = useState(false);
 
-  // Redirect to auth if not logged in
   useEffect(() => {
     if (status === 'unauthenticated') router.replace('/auth');
   }, [status, router]);
 
-  // Redirect to dashboard if user already paid
   useEffect(() => {
     if (!session) return;
     const userKey = session.user?.discordId || session.user?.email;
@@ -91,7 +96,6 @@ export default function CheckoutPage() {
       .catch(() => {});
   }, [session]);
 
-  // Create order on mount (once session is ready)
   const orderCreated = useRef(false);
   useEffect(() => {
     if (!session || orderCreated.current) return;
@@ -112,17 +116,17 @@ export default function CheckoutPage() {
       .catch(() => setOrderErr('Network error. Please refresh.'));
   }, [session]);
 
-  const userKey      = session?.user?.discordId || session?.user?.email || '';
-  const moonpayKey   = process.env.NEXT_PUBLIC_MOONPAY_KEY;
-  const vrilWallet   = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const moonpayUrl   = orderId && moonpayKey && vrilWallet
+  const userKey    = session?.user?.discordId || session?.user?.email || '';
+  const moonpayKey = process.env.NEXT_PUBLIC_MOONPAY_KEY;
+  const vrilWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
+  const moonpayUrl = orderId && moonpayKey && vrilWallet
     ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}`
     : null;
 
   if (status === 'loading' || status === 'unauthenticated') {
     return (
-      <div style={styles.loadingWrap}>
-        <p style={styles.loadingText}>Loading…</p>
+      <div style={{ minHeight: '100vh', background: '#000', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <p style={{ color: 'rgba(255,255,255,0.2)', fontSize: 12, letterSpacing: '0.2em' }}>Loading…</p>
       </div>
     );
   }
@@ -135,80 +139,123 @@ export default function CheckoutPage() {
         <link rel="icon" type="image/png" href="/logo.png" />
       </Head>
 
-      <div style={styles.root}>
+      <div style={s.root}>
         <Navbar />
 
-        <main style={styles.main}>
+        <main style={s.main}>
 
-          <Link href="/lab/order" style={styles.back}>
-            ← Back
-          </Link>
+          <Link href="/lab/order" style={s.back}>← Back</Link>
 
-          {/* ── Product summary ───────────────────────────── */}
-          <div style={styles.productBox}>
-            <p style={styles.productLabel}>Biomarker Testing</p>
-            <h1 style={styles.productTitle}>Biohacker Biomarker Stack</h1>
-            <div style={styles.priceRow}>
-              <span style={styles.price}>$99</span>
-              <span style={styles.priceSub}>one-time payment · ~32 markers</span>
+          {success ? (
+            /* ── Success ──────────────────────────────────── */
+            <div style={s.successWrap}>
+              <div style={s.successCard}>
+                <p style={s.successEyebrow}>Access Unlocked</p>
+                <h2 style={s.successTitle}>Payment confirmed.</h2>
+                <p style={s.successDesc}>Your Biohacker Biomarker Stack is now active.</p>
+                <Link href="/lab/dashboard" style={s.successCta}>Go to Dashboard →</Link>
+              </div>
             </div>
-          </div>
+          ) : (
+            /* ── Two-column layout ────────────────────────── */
+            <div style={s.grid}>
 
-          {orderErr && <p style={styles.errorText}>{orderErr}</p>}
+              {/* ── Left: Order summary ─────────────────── */}
+              <div style={s.summaryCard}>
+                <p style={s.summaryHeading}>Order Summary</p>
 
-          {/* ── Success state ─────────────────────────────── */}
-          {success && (
-            <div style={styles.successBox}>
-              <p style={styles.successLabel}>Access Unlocked</p>
-              <p style={styles.successTitle}>Payment confirmed.</p>
-              <p style={styles.successDesc}>
-                Your Biohacker Biomarker Stack is now active.
-              </p>
-              <Link href="/lab/dashboard" style={styles.successCta}>
-                Go to Dashboard →
-              </Link>
+                {/* Biomarker category visual */}
+                <div style={s.markerGrid}>
+                  {['Thyroid', 'Metabolic', 'Lipids', 'CBC', 'Hormones', 'Inflammation', 'Vitamins', 'Liver/Kidney'].map(cat => (
+                    <span key={cat} style={s.markerChip}>{cat}</span>
+                  ))}
+                </div>
+
+                <div style={s.summaryDivider} />
+
+                <p style={s.productName}>Biohacker Biomarker Stack</p>
+                <p style={s.productDesc}>
+                  ~32 precision biomarkers across 8 panels. AI-interpreted results with
+                  personalised optimisation protocol delivered instantly.
+                </p>
+
+                <div style={s.summaryDivider} />
+
+                {/* Line item */}
+                <div style={s.lineItem}>
+                  <span style={s.lineLabel}>Biohacker Biomarker Stack</span>
+                  <span style={s.linePrice}>$99</span>
+                </div>
+                <div style={s.lineItem}>
+                  <span style={s.lineLabel}>One-time payment</span>
+                  <span style={{ ...s.linePrice, color: 'rgba(255,255,255,0.25)', fontSize: 11 }}>no subscription</span>
+                </div>
+
+                <div style={s.summaryDivider} />
+
+                <div style={{ ...s.lineItem, marginBottom: 0 }}>
+                  <span style={{ ...s.lineLabel, fontWeight: 700, color: '#fff' }}>Total</span>
+                  <span style={{ ...s.linePrice, fontSize: 22, fontWeight: 700 }}>$99</span>
+                </div>
+              </div>
+
+              {/* ── Right: Payment + includes ────────────── */}
+              <div style={s.payColumn}>
+
+                {/* What's included */}
+                <div style={s.includesCard}>
+                  <p style={s.includesHeading}>What's included</p>
+                  <ul style={s.includesList}>
+                    {INCLUDES.map(item => (
+                      <li key={item.label} style={s.includesItem}>
+                        <span style={s.includeDot} />
+                        <span>
+                          <span style={s.includeLabel}>{item.label}</span>
+                          <span style={s.includeSub}> — {item.sub}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                {/* Payment */}
+                <div style={s.payCard}>
+                  <p style={s.payHeading}>Payment</p>
+
+                  {orderErr && <p style={s.errText}>{orderErr}</p>}
+
+                  {moonpayUrl ? (
+                    <>
+                      <a
+                        href={moonpayUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={s.payBtn}
+                      >
+                        Pay $99 with MoonPay →
+                      </a>
+                      <p style={s.hint}>Card or crypto · opens in a new tab</p>
+                      <PollSection userKey={userKey} onSuccess={() => setSuccess(true)} />
+                    </>
+                  ) : (
+                    <p style={s.hint}>Preparing payment…</p>
+                  )}
+
+                  {orderId && (
+                    <p style={s.orderRef}>
+                      ref: <span style={{ fontFamily: 'monospace' }}>{orderId}</span>
+                    </p>
+                  )}
+                </div>
+
+                <p style={s.disclaimer}>
+                  Biomarker testing is for informational and research purposes only.
+                  VRIL Labs is not a medical provider.
+                </p>
+              </div>
+
             </div>
           )}
-
-          {/* ── Payment ───────────────────────────────────── */}
-          {!success && orderId && (
-            <div style={styles.payBox}>
-              {moonpayUrl ? (
-                <>
-                  <a
-                    href={moonpayUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={styles.payBtn}
-                  >
-                    Pay with MoonPay →
-                  </a>
-                  <p style={styles.hint}>
-                    Pay $99 USDC with card or crypto via MoonPay. Opens in a new tab.
-                  </p>
-                  <PollSection
-                    userKey={userKey}
-                    onSuccess={() => setSuccess(true)}
-                  />
-                </>
-              ) : (
-                <p style={styles.hint}>Payment loading…</p>
-              )}
-            </div>
-          )}
-
-          {orderId && !success && (
-            <p style={styles.orderId}>
-              Order ref: <span style={{ fontFamily: 'monospace' }}>{orderId}</span>
-            </p>
-          )}
-
-          <div style={styles.disclaimer}>
-            <p style={styles.disclaimerText}>
-              Biomarker testing is for informational and research purposes only.
-              VRIL Labs is not a medical provider.
-            </p>
-          </div>
 
         </main>
       </div>
@@ -216,9 +263,7 @@ export default function CheckoutPage() {
   );
 }
 
-// ── Inline styles ─────────────────────────────────────────────────────────────
-
-const styles = {
+const s = {
   root: {
     minHeight: '100vh',
     background: '#000',
@@ -226,11 +271,12 @@ const styles = {
     fontFamily: 'var(--f-sans, system-ui, sans-serif)',
   },
   main: {
-    paddingTop: 128,
-    paddingBottom: 112,
+    paddingTop: 112,
+    paddingBottom: 96,
     paddingLeft: 32,
     paddingRight: 32,
-    maxWidth: 560,
+    maxWidth: 1040,
+    margin: '0 auto',
   },
   back: {
     display: 'inline-block',
@@ -239,86 +285,150 @@ const styles = {
     textTransform: 'uppercase',
     color: 'rgba(255,255,255,0.25)',
     textDecoration: 'none',
-    marginBottom: 40,
+    marginBottom: 48,
   },
-  loadingWrap: {
-    minHeight: '100vh',
-    background: '#000',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)',
+    gap: 24,
+    alignItems: 'start',
   },
-  loadingText: {
-    color: 'rgba(255,255,255,0.25)',
-    fontSize: 13,
-    letterSpacing: '0.15em',
+  // ── Summary card ──
+  summaryCard: {
+    border: '1px solid rgba(255,255,255,0.1)',
+    background: 'rgba(255,255,255,0.02)',
+    padding: '32px 28px',
   },
-  productBox: {
-    borderBottom: '1px solid rgba(255,255,255,0.08)',
-    paddingBottom: 28,
-    marginBottom: 40,
-  },
-  productLabel: {
+  summaryHeading: {
     fontSize: 10,
     letterSpacing: '0.35em',
     textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.25)',
+    color: 'rgba(255,255,255,0.3)',
+    marginBottom: 20,
+  },
+  markerGrid: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 24,
+  },
+  markerChip: {
+    fontSize: 10,
+    letterSpacing: '0.08em',
+    padding: '4px 10px',
+    border: '1px solid rgba(255,255,255,0.12)',
+    color: 'rgba(255,255,255,0.45)',
+    background: 'rgba(255,255,255,0.03)',
+  },
+  summaryDivider: {
+    borderTop: '1px solid rgba(255,255,255,0.07)',
+    margin: '20px 0',
+  },
+  productName: {
+    fontSize: 18,
+    fontWeight: 700,
+    color: '#fff',
+    marginBottom: 8,
+    letterSpacing: '-0.01em',
+  },
+  productDesc: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.35)',
+    lineHeight: 1.65,
+  },
+  lineItem: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
     marginBottom: 10,
   },
-  productTitle: {
-    fontSize: 28,
-    fontWeight: 700,
-    letterSpacing: '-0.01em',
-    color: '#fff',
-    marginBottom: 14,
+  lineLabel: {
+    fontSize: 12,
+    color: 'rgba(255,255,255,0.45)',
   },
-  priceRow: {
+  linePrice: {
+    fontSize: 14,
+    fontWeight: 600,
+    color: '#fff',
+    fontFamily: 'monospace',
+  },
+  // ── Pay column ──
+  payColumn: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 16,
+  },
+  includesCard: {
+    border: '1px solid rgba(255,255,255,0.1)',
+    background: 'rgba(255,255,255,0.02)',
+    padding: '24px 28px',
+  },
+  includesHeading: {
+    fontSize: 10,
+    letterSpacing: '0.35em',
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.3)',
+    marginBottom: 16,
+  },
+  includesList: {
+    listStyle: 'none',
+    padding: 0,
+    margin: 0,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 10,
+  },
+  includesItem: {
     display: 'flex',
     alignItems: 'baseline',
-    gap: 12,
-  },
-  price: {
-    fontSize: 36,
-    fontWeight: 700,
-    fontFamily: 'monospace',
-    color: '#fff',
-  },
-  priceSub: {
+    gap: 10,
     fontSize: 12,
-    color: 'rgba(255,255,255,0.25)',
-    letterSpacing: '0.05em',
+    color: 'rgba(255,255,255,0.55)',
+    lineHeight: 1.5,
   },
-  payBox: {
-    marginBottom: 32,
+  includeDot: {
+    width: 4,
+    height: 4,
+    borderRadius: '50%',
+    background: 'rgba(255,255,255,0.2)',
+    flexShrink: 0,
+    marginTop: 6,
+  },
+  includeLabel: {
+    color: 'rgba(255,255,255,0.75)',
+    fontWeight: 500,
+  },
+  includeSub: {
+    color: 'rgba(255,255,255,0.3)',
+  },
+  payCard: {
+    border: '1px solid rgba(255,255,255,0.1)',
+    background: 'rgba(255,255,255,0.02)',
+    padding: '24px 28px',
+  },
+  payHeading: {
+    fontSize: 10,
+    letterSpacing: '0.35em',
+    textTransform: 'uppercase',
+    color: 'rgba(255,255,255,0.3)',
+    marginBottom: 20,
   },
   payBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
+    display: 'block',
+    width: '100%',
+    textAlign: 'center',
+    padding: '13px 0',
     fontSize: 12,
     letterSpacing: '0.2em',
     textTransform: 'uppercase',
-    color: '#fff',
-    background: 'transparent',
-    border: '1px solid rgba(255,255,255,0.35)',
-    padding: '10px 20px',
+    color: '#000',
+    background: '#fff',
+    border: 'none',
     cursor: 'pointer',
     textDecoration: 'none',
     fontFamily: 'inherit',
-  },
-  secondaryBtn: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    fontSize: 11,
-    letterSpacing: '0.15em',
-    textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.4)',
-    background: 'transparent',
-    border: '1px solid rgba(255,255,255,0.15)',
-    padding: '8px 16px',
-    cursor: 'pointer',
-    textDecoration: 'none',
-    fontFamily: 'inherit',
-    marginTop: 10,
+    fontWeight: 600,
+    boxSizing: 'border-box',
   },
   hint: {
     fontSize: 11,
@@ -326,27 +436,44 @@ const styles = {
     marginTop: 8,
     lineHeight: 1.5,
   },
-  errorText: {
+  errText: {
     fontSize: 11,
     color: '#e05050',
-    marginTop: 8,
+    marginBottom: 12,
     lineHeight: 1.5,
   },
-  successBox: {
-    border: '1px solid rgba(255,255,255,0.15)',
-    background: 'rgba(255,255,255,0.03)',
-    padding: '28px 32px',
-    marginBottom: 32,
+  orderRef: {
+    fontSize: 10,
+    color: 'rgba(255,255,255,0.1)',
+    marginTop: 16,
+    wordBreak: 'break-all',
+    letterSpacing: '0.05em',
   },
-  successLabel: {
+  disclaimer: {
+    fontSize: 11,
+    color: 'rgba(255,255,255,0.15)',
+    lineHeight: 1.6,
+    borderLeft: '1px solid rgba(255,255,255,0.08)',
+    paddingLeft: 14,
+  },
+  // ── Success ──
+  successWrap: {
+    maxWidth: 480,
+  },
+  successCard: {
+    border: '1px solid rgba(255,255,255,0.12)',
+    background: 'rgba(255,255,255,0.02)',
+    padding: '36px 32px',
+  },
+  successEyebrow: {
     fontSize: 10,
     letterSpacing: '0.35em',
     textTransform: 'uppercase',
     color: 'rgba(255,255,255,0.3)',
-    marginBottom: 10,
+    marginBottom: 12,
   },
   successTitle: {
-    fontSize: 22,
+    fontSize: 26,
     fontWeight: 700,
     color: '#fff',
     marginBottom: 8,
@@ -354,8 +481,8 @@ const styles = {
   successDesc: {
     fontSize: 13,
     color: 'rgba(255,255,255,0.4)',
-    marginBottom: 20,
     lineHeight: 1.6,
+    marginBottom: 24,
   },
   successCta: {
     display: 'inline-flex',
@@ -367,22 +494,5 @@ const styles = {
     border: '1px solid rgba(255,255,255,0.35)',
     padding: '10px 20px',
     textDecoration: 'none',
-  },
-  orderId: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.15)',
-    marginBottom: 24,
-    wordBreak: 'break-all',
-  },
-  disclaimer: {
-    borderLeft: '1px solid rgba(255,255,255,0.1)',
-    paddingLeft: 16,
-    marginTop: 48,
-  },
-  disclaimerText: {
-    fontSize: 11,
-    color: 'rgba(255,255,255,0.2)',
-    lineHeight: 1.6,
-    maxWidth: 480,
   },
 };
