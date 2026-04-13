@@ -4,6 +4,7 @@ const os              = require('os');
 const db              = require('../db');
 const storage         = require('../services/storageService');
 const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
+const { normalizeBiohackerResult } = require('../utils/biohackerResult');
 const { analyzeBiohackerLab } = require('vril-biohacker-engine');
 // Bypass package exports restriction — resolve dist dir from main entry
 const _engineDist = path.dirname(require.resolve('vril-biohacker-engine'));
@@ -17,8 +18,9 @@ const { generateActionPlanPDF } = require(path.join(_engineDist, 'pdf/generate')
  * @returns {string} analysisId (UUID)
  */
 async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientContext, discord_id, email }) {
-  const healthScore = engineData?.healthReport?.score ?? null;
-  const rawBioAge   = engineData?.healthReport?.biologicalAge;
+  const normalizedEngineData = normalizeBiohackerResult(engineData);
+  const healthScore = normalizedEngineData?.healthReport?.score ?? null;
+  const rawBioAge   = normalizedEngineData?.healthReport?.biologicalAge;
   const bioAge      = rawBioAge?.estimate != null
     ? parseInt(rawBioAge.estimate, 10)
     : (rawBioAge != null ? parseInt(rawBioAge, 10) : null);
@@ -31,7 +33,7 @@ async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientCon
     [
       discord_id   || null,
       email        || null,
-      JSON.stringify(engineData),
+      JSON.stringify(normalizedEngineData),
       patientContext ? JSON.stringify(patientContext) : null,
       healthScore,
       isNaN(bioAge) ? null : bioAge,
@@ -60,7 +62,7 @@ async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientCon
   // Generate and upload PDF (best-effort)
   const tmpFile = path.join(os.tmpdir(), `biohacker-${analysisId}.pdf`);
   try {
-    await generateActionPlanPDF(engineData, {
+    await generateActionPlanPDF(normalizedEngineData, {
       patientName: 'VRIL Member',
       date:        new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       outputPath:  tmpFile,
@@ -256,9 +258,11 @@ async function extractAndRun(req, res) {
     return res.status(500).json({ error: result.error || 'Engine analysis failed' });
   }
 
+  const normalizedData = normalizeBiohackerResult(result.data);
+
   // Step 4: persist to DB + Supabase (non-blocking — don't fail the response)
   storeBiohackerAnalysis({
-    engineData:    result.data,
+    engineData:    normalizedData,
     buffer:        req.file.buffer,
     mimetype:      req.file.mimetype,
     patientContext,
@@ -267,7 +271,7 @@ async function extractAndRun(req, res) {
   }).then(id => console.log('[biohacker] Persisted analysis:', id))
     .catch(err => console.error('[biohacker] Persist failed:', err.message));
 
-  return res.status(200).json(result);
+  return res.status(200).json({ ...result, data: normalizedData });
 }
 
 /**
@@ -293,9 +297,11 @@ async function runEngineAnalysis(req, res) {
     return res.status(500).json({ error: result.error || 'Analysis failed' });
   }
 
+  const normalizedData = normalizeBiohackerResult(result.data);
+
   // Persist to DB + Supabase (non-blocking)
   storeBiohackerAnalysis({
-    engineData:    result.data,
+    engineData:    normalizedData,
     buffer:        null,
     mimetype:      null,
     patientContext: patientContext || {},
@@ -304,7 +310,7 @@ async function runEngineAnalysis(req, res) {
   }).then(id => console.log('[biohacker] Persisted analysis:', id))
     .catch(err => console.error('[biohacker] Persist failed:', err.message));
 
-  return res.status(200).json(result);
+  return res.status(200).json({ ...result, data: normalizedData });
 }
 
 /**
@@ -320,9 +326,10 @@ async function generatePDF(req, res) {
   }
 
   const tmpFile = path.join(os.tmpdir(), `vril-action-plan-${Date.now()}.pdf`);
+  const normalizedData = normalizeBiohackerResult(data);
 
   try {
-    await generateActionPlanPDF(data, {
+    await generateActionPlanPDF(normalizedData, {
       patientName: patientName || 'VRIL Member',
       date:        date        || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       outputPath:  tmpFile,
@@ -381,7 +388,10 @@ async function getBiohackerAnalysis(req, res) {
     return res.status(404).json({ error: 'Analysis not found' });
   }
 
-  return res.status(200).json(rows[0]);
+  const row = rows[0];
+  row.result = normalizeBiohackerResult(row.result);
+
+  return res.status(200).json(row);
 }
 
 module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis };

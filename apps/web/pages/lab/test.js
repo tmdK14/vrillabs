@@ -3,6 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+import { getProtocolSections, normalizeBiohackerResult } from '../../lib/biohackerResult';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -77,11 +78,27 @@ function ScoreRing({ score }) {
 }
 
 function resolveText(item) {
-  if (typeof item === 'string') return { primary: item, secondary: null };
-  if (typeof item !== 'object' || item === null) return { primary: String(item), secondary: null };
+  if (typeof item === 'string') return { primary: item, details: [] };
+  if (typeof item !== 'object' || item === null) return { primary: String(item), details: [] };
+
   const primary = item.label || item.recommendation || item.name || item.title || item.text || JSON.stringify(item);
-  const secondary = item.detail || item.description || item.rationale || item.dosing || null;
-  return { primary, secondary };
+  const details = [
+    ['What it looks like', item.whatItLooksLike],
+    ['Why adopt this', item.whyAdoptThis],
+    ['Examples', Array.isArray(item.examples) && item.examples.length ? item.examples.join(' | ') : null],
+    ['What it is', item.whatItIs],
+    ['Why it matters', item.whyItMatters],
+    ['How to use it', item.howToUseIt],
+    ['Monitoring', item.monitoring],
+    ['How to take it', item.howToTakeIt],
+    ['Why test it', item.whyTestIt],
+    ['Detail', item.detail],
+    ['Description', item.description],
+    ['Rationale', item.rationale],
+    ['Dosing', item.dosing],
+  ].filter(([, value]) => typeof value === 'string' && value.trim().length > 0);
+
+  return { primary, details };
 }
 
 function ProtocolList({ title, items }) {
@@ -91,13 +108,18 @@ function ProtocolList({ title, items }) {
       <p className="text-[10px] tracking-[0.25em] uppercase text-white/25 mb-2">{title}</p>
       <div className="space-y-1">
         {items.map((item, i) => {
-          const { primary, secondary } = resolveText(item);
+          const { primary, details } = resolveText(item);
           return (
             <div key={i} className="flex gap-3 px-4 py-2.5 rounded" style={{ background: 'rgba(255,255,255,0.03)' }}>
               <span className="text-white/20 text-[11px] font-mono mt-0.5 flex-shrink-0">{String(i + 1).padStart(2, '0')}</span>
               <div>
                 <p className="text-[12px] text-white/55 leading-relaxed">{primary}</p>
-                {secondary && <p className="text-[11px] text-white/30 mt-0.5 leading-relaxed">{secondary}</p>}
+                {details.map(([label, value]) => (
+                  <p key={label} className="text-[11px] text-white/30 mt-1 leading-relaxed">
+                    <span className="text-white/20 uppercase tracking-[0.16em] text-[9px] mr-2">{label}</span>
+                    {value}
+                  </p>
+                ))}
               </div>
             </div>
           );
@@ -148,9 +170,11 @@ function ErrorState({ message, onRetry }) {
 }
 
 function ResultsState({ result, onReset, patientName }) {
-  const { healthReport = {}, monitoredIssues = [], protocol = {} } = result || {};
+  const normalizedResult = normalizeBiohackerResult(result);
+  const { healthReport = {}, monitoredIssues = [], protocol = {}, disclaimer } = normalizedResult;
   const bioAge = healthReport.biologicalAge;
   const [pdfLoading, setPdfLoading] = useState(false);
+  const protocolSections = getProtocolSections(protocol);
 
   async function handleDownloadPDF() {
     setPdfLoading(true);
@@ -159,7 +183,7 @@ function ResultsState({ result, onReset, patientName }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          data: result,
+          data: normalizedResult,
           patientName,
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         }),
@@ -301,14 +325,13 @@ function ResultsState({ result, onReset, patientName }) {
       )}
 
       {/* Protocol */}
-      {(protocol.lifestyle?.length || protocol.nutrition?.length || protocol.supplements?.length || protocol.diagnosticTests?.length) && (
+      {protocolSections.length > 0 && (
         <div className="anim-fade-up-3 mb-14">
           <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Your Protocol</p>
           <div className="space-y-6">
-            <ProtocolList title="Supplements" items={protocol.supplements} />
-            <ProtocolList title="Nutrition" items={protocol.nutrition} />
-            <ProtocolList title="Lifestyle" items={protocol.lifestyle} />
-            <ProtocolList title="Diagnostic Tests" items={protocol.diagnosticTests} />
+            {protocolSections.map(section => (
+              <ProtocolList key={section.title} title={section.title} items={section.items} />
+            ))}
           </div>
         </div>
       )}
@@ -316,9 +339,13 @@ function ResultsState({ result, onReset, patientName }) {
       {/* Disclaimer */}
       <div className="border-l border-white/10 pl-5">
         <p className="text-[11px] text-white/20 leading-relaxed max-w-xl">
-          This analysis is generated by AI for informational and research purposes only.
-          It does not constitute medical advice. Consult a licensed physician before
-          making any health or supplementation decisions.
+          {disclaimer || (
+            <>
+              This analysis is generated by AI for informational and research purposes only.
+              It does not constitute medical advice. Consult a licensed physician before
+              making any health or supplementation decisions.
+            </>
+          )}
         </p>
       </div>
     </main>
@@ -617,7 +644,7 @@ export default function TestPage() {
       if (!res.ok || !json.success) {
         throw new Error(json.error || `Analysis failed (${res.status})`);
       }
-      setResult(json.data);
+      setResult(normalizeBiohackerResult(json.data));
       setState('results');
     } catch (err) {
       console.error('[biohacker] error:', err);
