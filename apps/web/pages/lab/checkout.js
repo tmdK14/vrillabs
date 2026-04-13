@@ -35,21 +35,21 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
 }
 
 // ── PrivyPaySection ───────────────────────────────────────────────────────────
-// Dynamically loads PrivyProvider so there is no static import that could
-// crash the build when the SDK isn't installed or the env var isn't set.
 
 function PrivyPaySection({ orderId, onSuccess, onError }) {
   const appId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
-  const [privy, setPrivy] = useState(null); // { Provider, usePrivy, useSendTransaction }
+  const [privy, setPrivy]       = useState(null);
   const [loadError, setLoadError] = useState(false);
+  const [chain, setChain]       = useState('eth'); // 'eth' | 'sol'
 
   useEffect(() => {
     if (!appId) return;
     import('@privy-io/react-auth')
       .then(mod => setPrivy({
-        Provider:           mod.PrivyProvider,
-        usePrivy:           mod.usePrivy,
-        useSendTransaction: mod.useSendTransaction,
+        Provider:              mod.PrivyProvider,
+        usePrivy:              mod.usePrivy,
+        useSendTransaction:    mod.useSendTransaction,
+        useSolanaWallets:      mod.useSolanaWallets,
       }))
       .catch(() => setLoadError(true));
   }, [appId]);
@@ -62,34 +62,119 @@ function PrivyPaySection({ orderId, onSuccess, onError }) {
     );
   }
 
-  if (!privy) {
-    return <p style={styles.hint}>Loading wallet…</p>;
-  }
+  if (!privy) return <p style={styles.hint}>Loading wallet…</p>;
 
-  const { Provider, usePrivy, useSendTransaction } = privy;
+  const { Provider, usePrivy, useSendTransaction, useSolanaWallets } = privy;
+  const ethWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
+  const solWallet = process.env.NEXT_PUBLIC_VRIL_SOL_WALLET;
+
   return (
-    <Provider appId={appId} config={{ loginMethods: ['wallet', 'email', 'google'] }}>
-      <PrivyPayInner
-        orderId={orderId}
-        usePrivy={usePrivy}
-        useSendTransaction={useSendTransaction}
-        onSuccess={onSuccess}
-        onError={onError}
-      />
-    </Provider>
+    <div>
+      {/* Chain selector */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+        {[
+          { key: 'eth', label: 'Ethereum (USDC)', available: !!ethWallet },
+          { key: 'sol', label: 'Solana (USDC)',   available: !!solWallet },
+        ].map(({ key, label, available }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => available && setChain(key)}
+            style={{
+              fontSize: 11, letterSpacing: '0.15em', textTransform: 'uppercase',
+              padding: '6px 14px',
+              borderBottom: `2px solid ${chain === key ? '#fff' : 'rgba(255,255,255,0.1)'}`,
+              color: chain === key ? '#fff' : available ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.15)',
+              cursor: available ? 'pointer' : 'not-allowed',
+              background: 'transparent', border: 'none',
+              borderBottom: `2px solid ${chain === key ? '#fff' : 'rgba(255,255,255,0.1)'}`,
+            }}
+          >
+            {label}{!available ? ' — soon' : ''}
+          </button>
+        ))}
+      </div>
+
+      <Provider appId={appId} config={{ loginMethods: ['wallet', 'email'] }}>
+        <PrivyPayInner
+          orderId={orderId}
+          chain={chain}
+          ethWallet={ethWallet}
+          solWallet={solWallet}
+          usePrivy={usePrivy}
+          useSendTransaction={useSendTransaction}
+          useSolanaWallets={useSolanaWallets}
+          onSuccess={onSuccess}
+          onError={onError}
+        />
+      </Provider>
+    </div>
   );
 }
 
-function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onError }) {
+function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSendTransaction, useSolanaWallets, onSuccess, onError }) {
   const { ready, authenticated, login, getAccessToken } = usePrivy();
-  const { sendTransaction }                             = useSendTransaction();
+  const { sendTransaction }    = useSendTransaction();
+  const { wallets: solWallets } = useSolanaWallets();
 
   const [step, setStep]    = useState('idle');
   const [errorMsg, setErr] = useState('');
 
-  const vrilWallet  = process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const usdcAddress = '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48';
-  const usdcAmount  = 99_000_000; // 99 USDC, 6 decimals
+  const usdcAmount = 99_000_000; // 99 USDC, 6 decimals
+
+  async function confirmOrder(txHash) {
+    const privyToken = await getAccessToken().catch(() => null);
+    const res = await fetch(`${API}/orders/${orderId}/confirm-privy`, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ txHash, ...(privyToken && { privyToken }) }),
+    });
+    if (!res.ok) throw new Error('Failed to confirm order.');
+  }
+
+  async function payEth() {
+    if (!ethWallet) { setErr('ETH wallet not configured.'); return; }
+    const calldata = encodeUSDCTransfer(ethWallet, usdcAmount);
+    const txResult = await sendTransaction({
+      to:   '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', // USDC mainnet
+      data: calldata,
+    });
+    const txHash = txResult?.hash || txResult?.transactionHash || txResult;
+    if (!txHash) throw new Error('No transaction hash returned.');
+    return txHash;
+  }
+
+  async function paySol() {
+    if (!solWallet) { setErr('SOL wallet not configured.'); return; }
+    const wallet = solWallets?.[0];
+    if (!wallet) throw new Error('No Solana wallet connected. Please connect a Solana wallet.');
+
+    // Dynamically load Solana libs
+    const [web3, spl] = await Promise.all([
+      import('@solana/web3.js'),
+      import('@solana/spl-token'),
+    ]);
+
+    const connection   = new web3.Connection(
+      process.env.NEXT_PUBLIC_SOLANA_RPC || web3.clusterApiUrl('mainnet-beta'),
+      'confirmed'
+    );
+    const USDC_MINT    = new web3.PublicKey('EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v');
+    const senderPubkey = new web3.PublicKey(wallet.address);
+    const receiverPubkey = new web3.PublicKey(solWallet);
+
+    const senderATA   = await spl.getAssociatedTokenAddress(USDC_MINT, senderPubkey);
+    const receiverATA = await spl.getAssociatedTokenAddress(USDC_MINT, receiverPubkey);
+
+    const tx = new web3.Transaction().add(
+      spl.createTransferInstruction(senderATA, receiverATA, senderPubkey, usdcAmount)
+    );
+    tx.feePayer = senderPubkey;
+    tx.recentBlockhash = (await connection.getLatestBlockhash()).blockhash;
+
+    const { signature } = await wallet.sendTransaction(tx, connection);
+    return signature;
+  }
 
   async function handlePay() {
     setErr('');
@@ -97,34 +182,12 @@ function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onErr
       if (!authenticated) {
         setStep('connecting');
         await login();
-        return; // after login, user will click again
-      }
-
-      if (!vrilWallet) {
-        setErr('VRIL wallet address not configured.');
         return;
       }
-
       setStep('sending');
-      const calldata = encodeUSDCTransfer(vrilWallet, usdcAmount);
-
-      const txResult = await sendTransaction({
-        to:   usdcAddress,
-        data: calldata,
-      });
-
-      const txHash = txResult?.hash || txResult?.transactionHash || txResult;
-      if (!txHash) throw new Error('No transaction hash returned.');
-
+      const txHash = chain === 'sol' ? await paySol() : await payEth();
       setStep('confirming');
-      const privyToken = await getAccessToken().catch(() => null);
-      const res  = await fetch(`${API}/orders/${orderId}/confirm-privy`, {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ txHash, ...(privyToken && { privyToken }) }),
-      });
-      if (!res.ok) throw new Error('Failed to confirm order.');
-
+      await confirmOrder(txHash);
       setStep('done');
       onSuccess();
     } catch (err) {
@@ -135,7 +198,7 @@ function PrivyPayInner({ orderId, usePrivy, useSendTransaction, onSuccess, onErr
   }
 
   const labels = {
-    idle:        'Pay 100 USDC with Wallet',
+    idle:        `Pay 99 USDC (${chain === 'sol' ? 'Solana' : 'Ethereum'})`,
     connecting:  'Connecting wallet…',
     sending:     'Confirm in wallet…',
     confirming:  'Recording payment…',
