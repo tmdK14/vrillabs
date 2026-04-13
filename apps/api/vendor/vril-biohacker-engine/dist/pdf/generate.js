@@ -41,12 +41,12 @@ const pdfkit_1 = __importDefault(require("pdfkit"));
 const fs = __importStar(require("fs"));
 // ─── Design tokens — VRIL Labs aesthetic ──────────────────────────────────────
 const C = {
-    bg: "#000000",
-    surface: "#0F0F0F",
-    border: "#2A2A2A",
-    white: "#FFFFFF",
-    gray: "#888888",
-    muted: "#444444",
+    bg: "#FFFFFF",
+    surface: "#F5F1EA",
+    border: "#D5CEC2",
+    white: "#111111",
+    gray: "#4B4B4B",
+    muted: "#7A746A",
     optimal: "#22C55E",
     inRange: "#CA8A04",
     outOfRange: "#EF4444",
