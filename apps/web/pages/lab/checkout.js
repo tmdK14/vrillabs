@@ -119,9 +119,27 @@ export default function CheckoutPage() {
   const userKey    = session?.user?.discordId || session?.user?.email || '';
   const moonpayKey = process.env.NEXT_PUBLIC_MOONPAY_KEY;
   const vrilWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const moonpayUrl = orderId && moonpayKey && vrilWallet
-    ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}`
-    : null;
+  const moonpayReady = !!(orderId && moonpayKey && vrilWallet);
+
+  async function openMoonPay() {
+    const { loadMoonPay } = await import('@moonpay/moonpay-js');
+    const moonPay = await loadMoonPay();
+    const sdk = moonPay({
+      flow: 'buy',
+      environment: process.env.NEXT_PUBLIC_MOONPAY_ENV || 'production',
+      variant: 'overlay',
+      params: {
+        apiKey:                  moonpayKey,
+        theme:                   'dark',
+        baseCurrencyCode:        'usd',
+        baseCurrencyAmount:      '99',
+        currencyCode:            'usdc',
+        walletAddress:           vrilWallet,
+        externalTransactionId:   orderId,
+      },
+    });
+    sdk.show();
+  }
 
   if (status === 'loading' || status === 'unauthenticated') {
     return (
@@ -219,17 +237,15 @@ export default function CheckoutPage() {
 
                   {orderErr && <p style={s.errText}>{orderErr}</p>}
 
-                  {moonpayUrl ? (
+                  {moonpayReady ? (
                     <>
-                      <a
-                        href={moonpayUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                      <button
+                        onClick={openMoonPay}
                         style={s.payBtn}
                       >
                         Pay $99 with MoonPay →
-                      </a>
-                      <p style={s.hint}>Card or crypto · opens in a new tab</p>
+                      </button>
+                      <p style={s.hint}>Card or crypto · secure overlay powered by MoonPay</p>
                       <PollSection userKey={userKey} onSuccess={() => setSuccess(true)} />
                     </>
                   ) : (
