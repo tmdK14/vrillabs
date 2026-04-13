@@ -575,7 +575,7 @@ function FormState({ onSubmit, priorAnalysis }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TestPage() {
-  const { data: session }  = useSession();
+  const { data: session, status } = useSession();
   const router             = useRouter();
   const [state,   setState]  = useState('form');
   const [result,  setResult] = useState(null);
@@ -584,16 +584,20 @@ export default function TestPage() {
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
   const isFollowUp  = !!router.query.followUp;
 
-  // Block non-follow-up tests if user already completed their initial test
+  // Auth + payment gate
   useEffect(() => {
-    if (isFollowUp || !session) return;
+    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
+    if (!session) return;
     const userKey = session.user?.discordId || session.user?.email;
     if (!userKey) return;
     fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
-      .then(data => { if (data.hasInitialTest) router.replace('/lab/dashboard'); })
+      .then(data => {
+        if (!data.hasAccess) { router.replace('/lab/checkout'); return; }
+        if (!isFollowUp && data.hasInitialTest) router.replace('/lab/dashboard');
+      })
       .catch(() => {});
-  }, [session, isFollowUp]);
+  }, [session, status, isFollowUp]);
 
   // Load prior analysis when ?followUp=id is in URL
   useEffect(() => {

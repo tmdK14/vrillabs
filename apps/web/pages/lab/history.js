@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 
@@ -184,7 +185,8 @@ function BiohackerRow({ row, onDownloadPdf, downloading }) {
 }
 
 export default function HistoryPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const [bloodworkRows, setBloodworkRows]   = useState([]);
   const [biohackerRows, setBiohackerRows]   = useState([]);
   const [loading, setLoading]               = useState(true);
@@ -194,6 +196,7 @@ export default function HistoryPage() {
   const username = session?.user?.username || session?.user?.name || '';
 
   useEffect(() => {
+    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!userKey) return;
 
     const encoded = encodeURIComponent(userKey);
