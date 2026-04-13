@@ -119,7 +119,6 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
 
   const [step, setStep]    = useState('idle');
   const [errorMsg, setErr] = useState('');
-  const pendingPay = useRef(false);
 
   const usdcAmount = 99_000_000; // 99 USDC, 6 decimals
 
@@ -177,16 +176,14 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
     return signature;
   }
 
-  // Auto-proceed to payment once Privy login completes
-  useEffect(() => {
-    if (authenticated && pendingPay.current) {
-      pendingPay.current = false;
-      executePay();
-    }
-  }, [authenticated]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function executePay() {
+  async function handlePay() {
     setErr('');
+    if (!authenticated) {
+      setStep('connecting');
+      try { await login(); } catch (_) {}
+      setStep('idle'); // re-enable button; user clicks Pay once more after login
+      return;
+    }
     try {
       setStep('sending');
       const txHash = chain === 'sol' ? await paySol() : await payEth();
@@ -199,17 +196,6 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
       setStep('idle');
       onError(err.message);
     }
-  }
-
-  async function handlePay() {
-    setErr('');
-    if (!authenticated) {
-      setStep('connecting');
-      pendingPay.current = true;
-      try { await login(); } catch { pendingPay.current = false; setStep('idle'); }
-      return;
-    }
-    await executePay();
   }
 
   const labels = {
@@ -233,8 +219,11 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
       >
         {labels[step] || labels.idle}
       </button>
+      {authenticated && step === 'idle' && (
+        <p style={styles.hint}>Logged in — click Pay to send payment.</p>
+      )}
       {!authenticated && step === 'idle' && (
-        <p style={styles.hint}>You'll be prompted to connect your wallet.</p>
+        <p style={styles.hint}>You'll be prompted to log in first, then confirm payment.</p>
       )}
       {errorMsg && <p style={styles.errorText}>{errorMsg}</p>}
     </div>
