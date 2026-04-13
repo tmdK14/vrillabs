@@ -114,16 +114,12 @@ function PrivyPaySection({ orderId, sessionEmail, onSuccess, onError }) {
 }
 
 function PrivyPayInner({ orderId, chain, sessionEmail, ethWallet, solWallet, usePrivy, useSendTransaction, useSolanaWallets, onSuccess, onError }) {
-  const { ready, authenticated, login, logout, getAccessToken, user } = usePrivy();
+  const { ready, authenticated, login, logout, getAccessToken } = usePrivy();
 
-  // If Privy session belongs to a different account, clear it
+  // Always start checkout with a clean Privy session
   useEffect(() => {
-    if (!authenticated) return;
-    const privyEmail = user?.email?.address;
-    if (sessionEmail && privyEmail && privyEmail !== sessionEmail) {
-      logout();
-    }
-  }, [authenticated, user]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (ready && authenticated) logout();
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const { sendTransaction }    = useSendTransaction();
   const { wallets: solWallets } = useSolanaWallets();
 
