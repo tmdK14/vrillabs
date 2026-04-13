@@ -121,24 +121,12 @@ export default function CheckoutPage() {
   const vrilWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
   const moonpayReady = !!(orderId && moonpayKey && vrilWallet);
 
-  async function openMoonPay() {
-    const { loadMoonPay } = await import('@moonpay/moonpay-js');
-    const moonPay = await loadMoonPay();
-    const sdk = moonPay({
-      flow: 'buy',
-      environment: process.env.NEXT_PUBLIC_MOONPAY_ENV || 'production',
-      variant: 'overlay',
-      params: {
-        apiKey:                  moonpayKey,
-        theme:                   'dark',
-        baseCurrencyCode:        'usd',
-        baseCurrencyAmount:      '99',
-        currencyCode:            'usdc',
-        walletAddress:           vrilWallet,
-        externalTransactionId:   orderId,
-      },
-    });
-    sdk.show();
+  const moonpayUrl = moonpayReady
+    ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}&theme=dark`
+    : null;
+
+  function openMoonPay() {
+    if (moonpayUrl) window.open(moonpayUrl, '_blank', 'noopener,noreferrer');
   }
 
   if (status === 'loading' || status === 'unauthenticated') {
