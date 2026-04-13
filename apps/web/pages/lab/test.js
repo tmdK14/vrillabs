@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Head from 'next/head';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 import { getProtocolSections, normalizeBiohackerResult } from '../../lib/biohackerResult';
@@ -354,18 +355,21 @@ function ResultsState({ result, onReset, patientName }) {
 
 // ── Form ──────────────────────────────────────────────────────────────────────
 
-function FormState({ onSubmit }) {
+function FormState({ onSubmit, priorAnalysis }) {
   const { data: session } = useSession();
+  const isFollowUp = !!priorAnalysis;
 
-  const [mode, setMode]       = useState('file'); // 'file' | 'manual'
-  const [values, setValues]   = useState({});
-  const [age, setAge]         = useState('');
-  const [sex, setSex]         = useState('');
-  const [goals, setGoals]     = useState([]);
-  const [fetching, setFetching] = useState(false);
+  const [mode, setMode]         = useState('file'); // 'file' | 'manual'
+  const [values, setValues]     = useState({});
+  const [age, setAge]           = useState('');
+  const [sex, setSex]           = useState('');
+  const [goals, setGoals]       = useState([]);
+  const [file, setFile]         = useState(null);
 
-  // File mode state
-  const [file, setFile] = useState(null);
+  // Follow-up questionnaire state
+  const [peptidesSince,    setPeptidesSince]    = useState('');
+  const [lifestyleSince,   setLifestyleSince]   = useState('');
+  const [otherSince,       setOtherSince]       = useState('');
 
   function setValue(name, val) {
     setValues(prev => val === '' ? (({ [name]: _, ...rest }) => rest)(prev) : { ...prev, [name]: parseFloat(val) });
@@ -375,11 +379,20 @@ function FormState({ onSubmit }) {
     setGoals(prev => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]);
   }
 
-  const patientContext = () => {
+  const buildPatientContext = () => {
     const ctx = {};
     if (age)          ctx.age   = parseInt(age, 10);
     if (sex)          ctx.sex   = sex;
     if (goals.length) ctx.goals = goals.map(g => g.toLowerCase());
+    if (isFollowUp) {
+      ctx.followUp = {
+        interventionsSince: {
+          ...(peptidesSince.trim()  && { peptides:  peptidesSince.trim()  }),
+          ...(lifestyleSince.trim() && { lifestyle: lifestyleSince.trim() }),
+          ...(otherSince.trim()     && { other:     otherSince.trim()     }),
+        },
+      };
+    }
     return ctx;
   };
 
@@ -389,9 +402,10 @@ function FormState({ onSubmit }) {
 
     const formData = new FormData();
     formData.append('file', file);
-    formData.append('patientContext', JSON.stringify(patientContext()));
-    if (session?.user?.discordId) formData.append('discord_id', session.user.discordId);
-    if (session?.user?.email)     formData.append('email',      session.user.email);
+    formData.append('patientContext', JSON.stringify(buildPatientContext()));
+    if (session?.user?.discordId) formData.append('discord_id',       session.user.discordId);
+    if (session?.user?.email)     formData.append('email',            session.user.email);
+    if (isFollowUp)               formData.append('priorAnalysisId',  priorAnalysis.id);
 
     onSubmit({ formData, mode: 'file' });
   }
@@ -400,14 +414,76 @@ function FormState({ onSubmit }) {
     e.preventDefault();
     if (Object.keys(values).length === 0) return;
     onSubmit({
-      labData:       values,
-      patientContext: patientContext(),
-      discord_id:    session?.user?.discordId || undefined,
-      email:         session?.user?.email     || undefined,
+      labData:         values,
+      patientContext:  buildPatientContext(),
+      discord_id:      session?.user?.discordId || undefined,
+      email:           session?.user?.email     || undefined,
+      priorAnalysisId: isFollowUp ? priorAnalysis.id : undefined,
     });
   }
 
   const filledCount = Object.keys(values).length;
+
+  // Prior analysis summary block (follow-up only)
+  const priorSummaryBlock = isFollowUp && priorAnalysis && (
+    <div className="mb-8 pb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+      <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Prior Test Summary</p>
+      <div className="flex flex-wrap gap-6 mb-5">
+        {priorAnalysis.health_score != null && (
+          <div>
+            <p className="text-[9px] tracking-widest uppercase text-white/20 mb-1">Score</p>
+            <p className="text-2xl font-bold font-mono text-white/70">{priorAnalysis.health_score}</p>
+          </div>
+        )}
+        {priorAnalysis.biological_age_estimate != null && (
+          <div>
+            <p className="text-[9px] tracking-widest uppercase text-white/20 mb-1">Bio Age</p>
+            <p className="text-2xl font-bold font-mono text-white/70">{priorAnalysis.biological_age_estimate}</p>
+          </div>
+        )}
+        <div>
+          <p className="text-[9px] tracking-widest uppercase text-white/20 mb-1">Test Date</p>
+          <p className="text-[13px] text-white/50">
+            {new Date(priorAnalysis.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+          </p>
+        </div>
+      </div>
+
+      <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-3">Since Your Last Test</p>
+      <div className="space-y-3">
+        <div>
+          <label className="block text-[11px] text-white/30 mb-1.5">Peptides / compounds used</label>
+          <textarea
+            rows={2}
+            placeholder="e.g. BPC-157 250mcg daily, TB-500 2mg/week for 8 weeks…"
+            value={peptidesSince}
+            onChange={e => setPeptidesSince(e.target.value)}
+            className="w-full bg-white/[0.03] border border-white/[0.08] px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/25 transition-colors resize-none"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] text-white/30 mb-1.5">Lifestyle changes (sleep, diet, exercise, stress)</label>
+          <textarea
+            rows={2}
+            placeholder="e.g. Added zone 2 cardio 3x/week, improved sleep to 8h, reduced alcohol…"
+            value={lifestyleSince}
+            onChange={e => setLifestyleSince(e.target.value)}
+            className="w-full bg-white/[0.03] border border-white/[0.08] px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/25 transition-colors resize-none"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] text-white/30 mb-1.5">Other notes</label>
+          <textarea
+            rows={2}
+            placeholder="Any other health events, medications, or context…"
+            value={otherSince}
+            onChange={e => setOtherSince(e.target.value)}
+            className="w-full bg-white/[0.03] border border-white/[0.08] px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/25 transition-colors resize-none"
+          />
+        </div>
+      </div>
+    </div>
+  );
 
   const contextBlock = (
     <div className="mb-8 pb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
@@ -457,17 +533,25 @@ function FormState({ onSubmit }) {
   return (
     <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-4xl">
       <Link
-        href="/lab/order"
+        href={isFollowUp ? '/lab/dashboard' : '/lab/order'}
         className="text-[11px] tracking-[0.25em] uppercase text-white/25 hover:text-white/50 transition-colors duration-200 mb-10 inline-block"
       >
-        ← Back
+        ← {isFollowUp ? 'Dashboard' : 'Back'}
       </Link>
 
       <div className="anim-fade-up-1 mb-10">
-        <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">Biomarker Testing</p>
+        <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">
+          {isFollowUp ? 'Follow-Up Test' : 'Biomarker Testing'}
+        </p>
         <h1 className="text-4xl font-bold tracking-tight text-white leading-tight mb-3">
-          Enter Your<br />Lab Values
+          {isFollowUp ? <>Follow-Up<br />Analysis</> : <>Enter Your<br />Lab Values</>}
         </h1>
+        {isFollowUp && (
+          <p className="text-[13px] text-white/30 max-w-sm leading-relaxed">
+            Upload your new bloodwork and tell us what you&rsquo;ve changed since your last test.
+            The engine will compare and track your progress.
+          </p>
+        )}
       </div>
 
       {/* Mode toggle */}
@@ -493,6 +577,7 @@ function FormState({ onSubmit }) {
       {/* ── File mode ───────────────────────────────────────────────────────── */}
       {mode === 'file' && (
         <form onSubmit={handleFileSubmit}>
+          {priorSummaryBlock}
           {contextBlock}
 
           <div className="mb-10">
@@ -561,6 +646,7 @@ function FormState({ onSubmit }) {
       {/* ── Manual mode ─────────────────────────────────────────────────────── */}
       {mode === 'manual' && (
         <form onSubmit={handleManualSubmit}>
+          {priorSummaryBlock}
           {contextBlock}
 
           <div className="space-y-8 mb-12">
@@ -612,13 +698,27 @@ function FormState({ onSubmit }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function TestPage() {
-  const { data: session } = useSession();
-  const [state,   setState]  = useState('form'); // form | loading | results | error
+  const { data: session }  = useSession();
+  const router             = useRouter();
+  const [state,   setState]  = useState('form');
   const [result,  setResult] = useState(null);
   const [error,   setError]  = useState(null);
+  const [priorAnalysis, setPriorAnalysis] = useState(null);
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
-  async function handleSubmit({ labData, patientContext, formData, mode, discord_id, email }) {
+  // Load prior analysis when ?followUp=id is in URL
+  useEffect(() => {
+    const id = router.query.followUp;
+    if (!id) return;
+    fetch(`${API}/biohacker/${id}`)
+      .then(r => r.json())
+      .then(data => {
+        if (data?.id) setPriorAnalysis(data);
+      })
+      .catch(() => {});
+  }, [router.query.followUp]);
+
+  async function handleSubmit({ labData, patientContext, formData, mode, discord_id, email, priorAnalysisId }) {
     setState('loading');
     try {
       let res;
@@ -656,7 +756,7 @@ export default function TestPage() {
   return (
     <>
       <Head>
-        <title>Biomarker Test — VRIL Labs</title>
+        <title>{priorAnalysis ? 'Follow-Up Test' : 'Biomarker Test'} — VRIL Labs</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" type="image/png" href="/logo.png" />
       </Head>
@@ -664,7 +764,7 @@ export default function TestPage() {
       <div className="min-h-screen bg-black text-white" style={{ fontFamily: 'var(--f-sans)' }}>
         <Navbar />
 
-        {state === 'form'    && <FormState    onSubmit={handleSubmit} />}
+        {state === 'form'    && <FormState    onSubmit={handleSubmit} priorAnalysis={priorAnalysis} />}
         {state === 'loading' && <LoadingState />}
         {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
         {state === 'error'   && <ErrorState   message={error} onRetry={() => setState('form')} />}

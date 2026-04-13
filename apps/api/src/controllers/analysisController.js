@@ -16,7 +16,7 @@ const { generateActionPlanPDF } = require(path.join(ENGINE_DIST, 'pdf', 'generat
  * Best-effort: file/PDF upload failures are logged but do not throw.
  * @returns {string} analysisId (UUID)
  */
-async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientContext, discord_id, email }) {
+async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientContext, discord_id, email, priorAnalysisId }) {
   const normalizedEngineData = normalizeBiohackerResult(engineData);
   const healthScore = normalizedEngineData?.healthReport?.score ?? null;
   const rawBioAge   = normalizedEngineData?.healthReport?.biologicalAge;
@@ -26,16 +26,17 @@ async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientCon
 
   const { rows } = await db.query(
     `INSERT INTO biohacker_analyses
-       (discord_id, email, status, result, patient_context, health_score, biological_age_estimate, completed_at)
-     VALUES ($1, $2, 'complete', $3, $4, $5, $6, NOW())
+       (discord_id, email, status, result, patient_context, health_score, biological_age_estimate, prior_analysis_id, completed_at)
+     VALUES ($1, $2, 'complete', $3, $4, $5, $6, $7, NOW())
      RETURNING id`,
     [
-      discord_id   || null,
-      email        || null,
+      discord_id      || null,
+      email           || null,
       JSON.stringify(normalizedEngineData),
-      patientContext ? JSON.stringify(patientContext) : null,
+      patientContext  ? JSON.stringify(patientContext) : null,
       healthScore,
-      isNaN(bioAge) ? null : bioAge,
+      isNaN(bioAge)   ? null : bioAge,
+      priorAnalysisId || null,
     ]
   );
   const analysisId = rows[0].id;
@@ -227,8 +228,33 @@ async function extractAndRun(req, res) {
     try { patientContext = JSON.parse(req.body.patientContext); } catch {}
   }
 
-  const discord_id = req.body.discord_id || null;
-  const email      = req.body.email      || null;
+  const discord_id      = req.body.discord_id      || null;
+  const email           = req.body.email           || null;
+  const priorAnalysisId = req.body.priorAnalysisId || null;
+
+  // Enrich patientContext with prior analysis data for follow-up tests
+  if (priorAnalysisId) {
+    try {
+      const { rows: priorRows } = await db.query(
+        `SELECT result, health_score, biological_age_estimate, created_at FROM biohacker_analyses WHERE id = $1`,
+        [priorAnalysisId]
+      );
+      if (priorRows.length > 0) {
+        const prior     = priorRows[0];
+        const priorData = prior.result || {};
+        patientContext.followUp = {
+          priorTestDate:      prior.created_at,
+          priorHealthScore:   prior.health_score,
+          priorBiologicalAge: prior.biological_age_estimate,
+          priorIssues:        (priorData.monitoredIssues || []).slice(0, 5).map(i => i.issue || i.name || String(i)),
+          priorProtocol:      priorData.protocol || {},
+          ...patientContext.followUp, // preserves questionnaire answers already set by frontend
+        };
+      }
+    } catch (err) {
+      console.warn('[biohacker] Could not load prior analysis:', err.message);
+    }
+  }
 
   // Step 1: extract biomarkers from the uploaded file
   const extracted = await extractBiomarkersFromBuffer({
@@ -261,12 +287,13 @@ async function extractAndRun(req, res) {
 
   // Step 4: persist to DB + Supabase (non-blocking — don't fail the response)
   storeBiohackerAnalysis({
-    engineData:    normalizedData,
-    buffer:        req.file.buffer,
-    mimetype:      req.file.mimetype,
+    engineData:     normalizedData,
+    buffer:         req.file.buffer,
+    mimetype:       req.file.mimetype,
     patientContext,
     discord_id,
     email,
+    priorAnalysisId,
   }).then(id => console.log('[biohacker] Persisted analysis:', id))
     .catch(err => console.error('[biohacker] Persist failed:', err.message));
 
@@ -280,15 +307,44 @@ async function extractAndRun(req, res) {
  * patientContext: { age, sex, goals }
  */
 async function runEngineAnalysis(req, res) {
-  const { labData, patientContext, discord_id, email } = req.body;
+  const { labData, patientContext: rawContext, discord_id, email, priorAnalysisId } = req.body;
 
   if (!labData || typeof labData !== 'object' || Array.isArray(labData)) {
     return res.status(400).json({ error: 'labData must be a key-value object of biomarker results' });
   }
 
+  let patientContext = rawContext || {};
+
+  // Enrich with prior analysis for follow-up tests
+  if (priorAnalysisId) {
+    try {
+      const { rows: priorRows } = await db.query(
+        `SELECT result, health_score, biological_age_estimate, created_at FROM biohacker_analyses WHERE id = $1`,
+        [priorAnalysisId]
+      );
+      if (priorRows.length > 0) {
+        const prior     = priorRows[0];
+        const priorData = prior.result || {};
+        patientContext = {
+          ...patientContext,
+          followUp: {
+            priorTestDate:      prior.created_at,
+            priorHealthScore:   prior.health_score,
+            priorBiologicalAge: prior.biological_age_estimate,
+            priorIssues:        (priorData.monitoredIssues || []).slice(0, 5).map(i => i.issue || i.name || String(i)),
+            priorProtocol:      priorData.protocol || {},
+            ...patientContext.followUp,
+          },
+        };
+      }
+    } catch (err) {
+      console.warn('[biohacker] Could not load prior analysis:', err.message);
+    }
+  }
+
   const result = await analyzeBiohackerLab({
     labData,
-    patientContext: patientContext || {},
+    patientContext,
     apiKey: process.env.BIOHACKER_API_KEY,
   });
 
@@ -300,12 +356,13 @@ async function runEngineAnalysis(req, res) {
 
   // Persist to DB + Supabase (non-blocking)
   storeBiohackerAnalysis({
-    engineData:    normalizedData,
-    buffer:        null,
-    mimetype:      null,
-    patientContext: patientContext || {},
-    discord_id:    discord_id || null,
-    email:         email      || null,
+    engineData:     normalizedData,
+    buffer:         null,
+    mimetype:       null,
+    patientContext,
+    discord_id:     discord_id      || null,
+    email:          email           || null,
+    priorAnalysisId: priorAnalysisId || null,
   }).then(id => console.log('[biohacker] Persisted analysis:', id))
     .catch(err => console.error('[biohacker] Persist failed:', err.message));
 
@@ -356,7 +413,7 @@ async function getBiohackerHistory(req, res) {
 
   const { rows } = await db.query(
     `SELECT id, discord_id, email, status, health_score, biological_age_estimate,
-            patient_context, created_at, completed_at,
+            patient_context, prior_analysis_id, created_at, completed_at,
             (input_file_path IS NOT NULL) AS has_input_file,
             (pdf_file_path   IS NOT NULL) AS has_pdf
      FROM biohacker_analyses

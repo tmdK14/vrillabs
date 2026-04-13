@@ -58,6 +58,16 @@ const migrations = [
     `,
   },
   {
+    name: '004_biohacker_prior_analysis',
+    sql: `
+      ALTER TABLE biohacker_analyses
+        ADD COLUMN IF NOT EXISTS prior_analysis_id UUID REFERENCES biohacker_analyses(id) ON DELETE SET NULL;
+
+      CREATE INDEX IF NOT EXISTS idx_biohacker_analyses_prior
+        ON biohacker_analyses(prior_analysis_id);
+    `,
+  },
+  {
     name: '002_email_login_support',
     sql: `
       -- OTP verification tokens for email login
