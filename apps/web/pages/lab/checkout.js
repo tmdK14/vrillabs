@@ -332,14 +332,8 @@ export default function CheckoutPage() {
 
   const moonpayKey   = process.env.NEXT_PUBLIC_MOONPAY_KEY;
   const vrilWallet   = process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const paydropUrl   = process.env.NEXT_PUBLIC_PAYDROP_URL;
-
   const moonpayWidgetUrl = orderId && moonpayKey && vrilWallet
     ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}`
-    : null;
-
-  const paydropRedirectUrl = orderId && paydropUrl
-    ? `${paydropUrl}?orderId=${orderId}&amount=99&currency=USD`
     : null;
 
   if (status === 'loading' || status === 'unauthenticated') {
@@ -453,39 +447,6 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Method 3 — PayDrop */}
-              <div style={styles.methodCard}>
-                <div style={styles.methodHeader}>
-                  <span style={styles.methodNum}>03</span>
-                  <div>
-                    <p style={styles.methodTitle}>PayDrop</p>
-                    <p style={styles.methodDesc}>Pay via PayDrop checkout</p>
-                  </div>
-                </div>
-                <div style={styles.methodBody}>
-                  {paydropRedirectUrl ? (
-                    <>
-                      <a
-                        href={paydropRedirectUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={styles.payBtn}
-                      >
-                        Pay with PayDrop →
-                      </a>
-                      <PollSection
-                        orderId={orderId}
-                        userKey={userKey}
-                        onSuccess={() => setSuccess(true)}
-                      />
-                    </>
-                  ) : (
-                    <div style={styles.methodComingSoon}>
-                      <p style={styles.methodComingSoonText}>PayDrop — coming soon</p>
-                    </div>
-                  )}
-                </div>
-              </div>
 
             </div>
           )}
