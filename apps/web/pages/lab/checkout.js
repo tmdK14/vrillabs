@@ -119,6 +119,7 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
 
   const [step, setStep]    = useState('idle');
   const [errorMsg, setErr] = useState('');
+  const pendingPay = useRef(false);
 
   const usdcAmount = 99_000_000; // 99 USDC, 6 decimals
 
@@ -176,14 +177,17 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
     return signature;
   }
 
-  async function handlePay() {
+  // Auto-proceed to payment once Privy login completes
+  useEffect(() => {
+    if (authenticated && pendingPay.current) {
+      pendingPay.current = false;
+      executePay();
+    }
+  }, [authenticated]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function executePay() {
     setErr('');
     try {
-      if (!authenticated) {
-        setStep('connecting');
-        await login();
-        return;
-      }
       setStep('sending');
       const txHash = chain === 'sol' ? await paySol() : await payEth();
       setStep('confirming');
@@ -195,6 +199,17 @@ function PrivyPayInner({ orderId, chain, ethWallet, solWallet, usePrivy, useSend
       setStep('idle');
       onError(err.message);
     }
+  }
+
+  async function handlePay() {
+    setErr('');
+    if (!authenticated) {
+      setStep('connecting');
+      pendingPay.current = true;
+      try { await login(); } catch { pendingPay.current = false; setStep('idle'); }
+      return;
+    }
+    await executePay();
   }
 
   const labels = {
