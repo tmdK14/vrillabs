@@ -253,14 +253,6 @@ export default function OrderPage() {
                 ))}
               </div>
 
-              {/* Footer note */}
-              <div className="mt-6 px-4 py-3 rounded-r" style={{ borderLeft: '3px solid #378ADD', background: 'rgba(55,138,221,0.06)' }}>
-                <p className="text-[11.5px] font-semibold text-white/50 mb-1">Total: ~32 markers across 3 tiers</p>
-                <p className="text-[11px] text-white/25 leading-relaxed">
-                  Tier 1 = run every 3–6 months as baseline. Tier 2 longevity markers = run annually or before/after major protocol changes.
-                  Peptide-specific markers = test at 0, 4, and 8 weeks into any new compound. Always establish baselines before starting — without them you're flying blind.
-                </p>
-              </div>
 
               {/* CTA */}
               <div className="mt-10">
