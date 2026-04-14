@@ -284,19 +284,19 @@ export default function CheckoutPage() {
       setTxHash(hash);
       await handleVerify(hash);
     } catch (err) {
-      const msg = err?.code === 4001 ? 'Transaction cancelled.'
-        : (err?.message || 'Wallet error — please try again.');
+      const isPhantomBug = /unexpected error/i.test(err?.message || '');
+      const msg = err?.code === 4001
+        ? 'Transaction cancelled.'
+        : isPhantomBug
+          ? 'MetaMask connection failed — Phantom may be intercepting it. Open MetaMask directly and approve the connection, then try again.'
+          : (err?.message || 'Wallet error — please try again.');
       setWalletError(msg);
       setWalletStatus('idle');
     }
   }
 
-  // ── SOL wallet payment (Phantom / window.phantom.solana) ─────────────────
+  // ── SOL wallet payment (Phantom) ─────────────────────────────────────────
   async function payWithSol(token) {
-    // Phantom now supports both Solana and EVM. Using window.solana triggers
-    // its internal evmAsk multi-chain selection dialog which errors out.
-    // window.phantom.solana is Phantom's dedicated Solana provider — use it
-    // directly. Fall back to window.solana only if phantom namespace is absent.
     const solProvider = typeof window !== 'undefined'
       ? (window.phantom?.solana?.isPhantom ? window.phantom.solana : window.solana)
       : null;
@@ -309,11 +309,34 @@ export default function CheckoutPage() {
     setWalletError('');
     setError('');
     try {
-      const { publicKey } = await withTimeout(
-        solProvider.connect(),
-        30_000,
-        'Wallet connection timed out — make sure Phantom is unlocked and try again.',
-      );
+      // ── Connect ─────────────────────────────────────────────────────────────
+      // Phantom's Universal Account feature can cause connect() to trigger an
+      // EVM chain-selection dialog (evmAsk) that errors out. Strategy:
+      //   1. If already connected, reuse the existing publicKey silently.
+      //   2. Try onlyIfTrusted (no popup) — works if the site was connected before.
+      //   3. Fall back to full connect() with popup.
+      let publicKey = solProvider.publicKey ?? null;
+
+      if (!publicKey) {
+        try {
+          // Silent reconnect — fails fast if not pre-authorized (no dialog shown)
+          const resp = await withTimeout(
+            solProvider.connect({ onlyIfTrusted: true }),
+            5_000,
+            'not_trusted',
+          );
+          publicKey = resp.publicKey;
+        } catch {
+          // Not pre-authorized — show the full connect popup
+          const resp = await withTimeout(
+            solProvider.connect(),
+            30_000,
+            'Wallet connection timed out — make sure Phantom is unlocked and try again.',
+          );
+          publicKey = resp.publicKey;
+        }
+      }
+
       const userPubkey = publicKey.toString();
 
       // Backend builds the transaction with server-controlled recipient & amount
@@ -344,7 +367,14 @@ export default function CheckoutPage() {
       await handleVerify(signature);
     } catch (err) {
       const cancelled = err?.code === 4001 || /rejected|cancelled|cancel/i.test(err?.message || '');
-      const msg = cancelled ? 'Transaction cancelled.' : (err?.message || 'Wallet error — please try again.');
+      // Phantom throws a generic "Unexpected error" when its multi-chain
+      // Universal Account dialog (evmAsk) fails. Give the user actionable steps.
+      const isPhantomBug = /unexpected error/i.test(err?.message || '');
+      const msg = cancelled
+        ? 'Transaction cancelled.'
+        : isPhantomBug
+          ? 'Phantom connection failed. Open Phantom, make sure it\'s on Solana Mainnet, then try again — or paste your tx signature below.'
+          : (err?.message || 'Wallet error — please try again.');
       setWalletError(msg);
       setWalletStatus('idle');
     }
