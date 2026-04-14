@@ -8,11 +8,8 @@
     "start": "next start"
   },
   "dependencies": {
-    "@privy-io/react-auth": "^1.99.1",
-    "@solana/spl-token": "^0.4.14",
-    "@solana/web3.js": "^1.98.4",
     "jspdf": "^4.2.1",
-    "next": "^14.2.35",
+    "next": "15.5.15",
     "next-auth": "^4.24.13",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
