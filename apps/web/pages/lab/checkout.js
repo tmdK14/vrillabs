@@ -628,11 +628,12 @@ export default function CheckoutPage() {
                   </div>
                 </div>
 
-                {/* ── Preview carousel — flush to card edges ─────────── */}
+                {/* ── Preview carousel ─────────────────────────────────── */}
+                  <div style={{ padding: '0 16px 16px' }}>
                   <div style={{ position: 'relative' }}>
 
                     {/* Slide window */}
-                    <div style={{ width: '100%', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 6, overflow: 'hidden', background: '#0a0a0d' }}>
+                    <div style={{ border: '2px solid rgba(255,255,255,0.22)', borderRadius: 6, overflow: 'hidden', background: '#0a0a0d' }}>
                       {previewSlide === 0 && (
                         <img src="/preview1.png" alt="Dashboard preview" style={{ width: '100%', height: 'auto', display: 'block' }} />
                       )}
@@ -871,6 +872,7 @@ export default function CheckoutPage() {
                         <div style={{ width: 34, height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.16)' }} />
                       </div>
                     </div>}
+                  </div>
                   </div>
               </div>
 
