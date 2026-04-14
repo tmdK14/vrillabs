@@ -500,16 +500,28 @@ export default function CheckoutPage() {
                         className="chain-card"
                         onClick={() => { setChain(key); setError(''); setTxHash(''); }}
                         style={{
-                          display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-                          gap: 10, padding: '20px 12px',
-                          border: `1.5px solid ${active ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.1)'}`,
-                          background: active ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.015)',
-                          cursor: 'pointer', fontFamily: 'inherit',
+                          position: 'relative', overflow: 'hidden',
+                          padding: 0, height: 100,
+                          border: `1.5px solid ${active ? 'rgba(255,255,255,0.5)' : 'rgba(255,255,255,0.08)'}`,
+                          background: active ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.01)',
+                          cursor: 'pointer',
                           transition: 'all 0.15s',
                           borderRadius: 4,
-                          position: 'relative',
                         }}
                       >
+                        <img
+                          src={key === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL}
+                          alt={cfg.label}
+                          style={{
+                            width: '100%', height: '100%',
+                            objectFit: 'contain',
+                            padding: 18,
+                            boxSizing: 'border-box',
+                            opacity: active ? 1 : 0.45,
+                            transition: 'opacity 0.15s',
+                            display: 'block',
+                          }}
+                        />
                         {active && (
                           <span style={{
                             position: 'absolute', top: 8, right: 8,
@@ -517,21 +529,6 @@ export default function CheckoutPage() {
                             background: '#fff',
                           }} />
                         )}
-                        <div style={{
-                          width: 44, height: 44, borderRadius: '50%',
-                          background: 'rgba(255,255,255,0.06)',
-                          display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        }}>
-                          <ChainLogo chainKey={key} size={26} />
-                        </div>
-                        <div style={{ textAlign: 'center' }}>
-                          <p style={{ fontSize: 13, fontWeight: 700, color: active ? '#fff' : 'rgba(255,255,255,0.5)', margin: 0 }}>
-                            {cfg.label}
-                          </p>
-                          <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', margin: '2px 0 0', letterSpacing: '0.08em' }}>
-                            {cfg.sublabel}
-                          </p>
-                        </div>
                       </button>
                     );
                   })}
