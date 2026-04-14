@@ -51,51 +51,31 @@ const PREVIEW_PLACEHOLDERS = [
   },
 ];
 
-// ─── Chain logos ──────────────────────────────────────────────────────────────
+// ─── Token / chain icons (drop real files into /public/tokens/) ───────────────
+// Expected files: eth.svg  sol.svg  usdc.svg  usdt.svg
 
-function EthLogo({ size = 28 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none">
-      <path d="M14 3.5L7 14.35L14 18.2L21 14.35L14 3.5Z" fill="white" fillOpacity="0.95" />
-      <path d="M14 3.5L7 14.35L14 18.2V3.5Z" fill="white" fillOpacity="0.45" />
-      <path d="M7 16.1L14 24.5L21 16.1L14 19.95L7 16.1Z" fill="white" fillOpacity="0.95" />
-      <path d="M7 16.1L14 24.5V19.95L7 16.1Z" fill="white" fillOpacity="0.45" />
-    </svg>
-  );
-}
-
-function SolLogo({ size = 28 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 28 28" fill="none">
-      <path d="M5 20.5h15.5l2.5-3H7.5L5 20.5Z"  fill="white" fillOpacity="0.95" />
-      <path d="M5 10.5h15.5l2.5-3H7.5L5 10.5Z"  fill="white" fillOpacity="0.55" />
-      <path d="M7.5 15.5h15.5L20.5 13H5L7.5 15.5Z" fill="white" fillOpacity="0.78" />
-    </svg>
-  );
-}
-
-// ─── Token icon ───────────────────────────────────────────────────────────────
-
-const TOKEN_COLORS = {
-  USDC: '#2775CA',
-  USDT: '#26A17B',
-  ETH:  '#627EEA',
-  SOL:  '#9945FF',
+const TOKEN_ICON = {
+  ETH:  '/tokens/eth.svg',
+  SOL:  '/tokens/sol.svg',
+  USDC: '/tokens/usdc.svg',
+  USDT: '/tokens/usdt.svg',
 };
 
-function TokenIcon({ symbol, size = 26 }) {
-  const bg = TOKEN_COLORS[symbol] || '#444';
-  const label = symbol === 'USDC' || symbol === 'USDT' ? '$' : symbol[0];
+// Network logo shown inside the coloured circle on the chain selector card
+function ChainLogo({ chainKey, size = 22 }) {
+  const src = chainKey === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL;
   return (
-    <span style={{
-      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-      width: size, height: size, borderRadius: '50%',
-      background: bg, color: '#fff',
-      fontSize: size * 0.42, fontWeight: 700,
-      flexShrink: 0,
-    }}>
-      {label}
-    </span>
+    <img src={src} alt={chainKey} width={size} height={size}
+      style={{ objectFit: 'contain', display: 'block' }} />
+  );
+}
+
+// Token icon shown in the send-amount rows
+function TokenIcon({ symbol, size = 28 }) {
+  const src = TOKEN_ICON[symbol];
+  return (
+    <img src={src} alt={symbol} width={size} height={size}
+      style={{ objectFit: 'contain', flexShrink: 0, display: 'block' }} />
   );
 }
 
@@ -539,10 +519,10 @@ export default function CheckoutPage() {
                         )}
                         <div style={{
                           width: 44, height: 44, borderRadius: '50%',
-                          background: key === 'eth' ? '#627EEA' : '#9945FF',
+                          background: 'rgba(255,255,255,0.06)',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
                         }}>
-                          {key === 'eth' ? <EthLogo size={22} /> : <SolLogo size={22} />}
+                          <ChainLogo chainKey={key} size={26} />
                         </div>
                         <div style={{ textAlign: 'center' }}>
                           <p style={{ fontSize: 13, fontWeight: 700, color: active ? '#fff' : 'rgba(255,255,255,0.5)', margin: 0 }}>
