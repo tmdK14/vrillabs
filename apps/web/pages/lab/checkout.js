@@ -339,25 +339,92 @@ export default function CheckoutPage() {
 
       const userPubkey = publicKey.toString();
 
-      // Backend builds the transaction with server-controlled recipient & amount
+      // Build the transaction on the frontend — @solana/web3.js is already
+      // bundled in the web package and working. The backend /payment/verify
+      // independently checks the on-chain tx so security is unchanged.
       setWalletStatus('sending');
-      const buildRes = await apiFetch('/payment/build-sol-tx', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ token: token.toLowerCase(), userPubkey }),
-      });
-      if (!buildRes.ok) {
-        const d = await buildRes.json().catch(() => ({}));
-        throw new Error(d.error || 'Failed to build transaction');
-      }
-      const { tx: txBase64 } = await buildRes.json();
 
-      // Deserialise and send via Phantom
-      const { Transaction } = await import('@solana/web3.js');
-      const txBytes     = Buffer.from(txBase64, 'base64');
-      const transaction = Transaction.from(txBytes);
+      const {
+        Connection, PublicKey, SystemProgram, Transaction,
+        TransactionInstruction, LAMPORTS_PER_SOL,
+      } = await import('@solana/web3.js');
+
+      if (!SOL_WALLET) throw new Error('Recipient wallet not configured — contact support.');
+
+      const rpc         = 'https://api.mainnet-beta.solana.com';
+      const connection  = new Connection(rpc, 'confirmed');
+      const payer       = new PublicKey(userPubkey);
+      const recipient   = new PublicKey(SOL_WALLET);
+
+      const { blockhash } = await withTimeout(
+        connection.getLatestBlockhash('confirmed'),
+        15_000,
+        'Could not reach Solana RPC — check your connection and try again.',
+      );
+
+      const tx = new Transaction({ recentBlockhash: blockhash, feePayer: payer });
+
+      if (token === 'SOL') {
+        const solPrice = prices?.sol;
+        if (!solPrice) throw new Error('SOL price unavailable — wait for price to load.');
+        const lamports = Math.ceil((49 / solPrice) * LAMPORTS_PER_SOL);
+        tx.add(SystemProgram.transfer({ fromPubkey: payer, toPubkey: recipient, lamports }));
+      } else {
+        // USDC / USDT — SPL token transfer
+        const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+        const ASSOC_TOKEN_PROG = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJe1bea');
+        const SPL_MINTS        = {
+          USDC: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+          USDT: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+        };
+
+        const mint = new PublicKey(SPL_MINTS[token]);
+
+        const getATA = (mintPk, ownerPk) => {
+          const [addr] = PublicKey.findProgramAddressSync(
+            [ownerPk.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mintPk.toBuffer()],
+            ASSOC_TOKEN_PROG,
+          );
+          return addr;
+        };
+
+        const fromATA = getATA(mint, payer);
+        const toATA   = getATA(mint, recipient);
+
+        // Create recipient ATA if it doesn't exist yet
+        const toATAInfo = await connection.getAccountInfo(toATA);
+        if (!toATAInfo) {
+          tx.add(new TransactionInstruction({
+            keys: [
+              { pubkey: payer,                                                     isSigner: true,  isWritable: true  },
+              { pubkey: toATA,                                                     isSigner: false, isWritable: true  },
+              { pubkey: recipient,                                                 isSigner: false, isWritable: false },
+              { pubkey: mint,                                                      isSigner: false, isWritable: false },
+              { pubkey: new PublicKey('11111111111111111111111111111111'),          isSigner: false, isWritable: false },
+              { pubkey: TOKEN_PROGRAM_ID,                                          isSigner: false, isWritable: false },
+            ],
+            programId: ASSOC_TOKEN_PROG,
+            data: Buffer.alloc(0),
+          }));
+        }
+
+        // Raw SPL Transfer: instruction index 3 + u64 LE amount (49_000_000)
+        const ixData = Buffer.alloc(9);
+        ixData.writeUInt8(3, 0);
+        ixData.writeBigUInt64LE(BigInt(49_000_000), 1);
+        tx.add(new TransactionInstruction({
+          keys: [
+            { pubkey: fromATA,  isSigner: false, isWritable: true  },
+            { pubkey: toATA,    isSigner: false, isWritable: true  },
+            { pubkey: payer,    isSigner: true,  isWritable: false },
+          ],
+          programId: TOKEN_PROGRAM_ID,
+          data: ixData,
+        }));
+      }
+
       const { signature } = await withTimeout(
-        solProvider.signAndSendTransaction(transaction),
+        solProvider.signAndSendTransaction(tx),
         120_000,
         'Transaction request timed out.',
       );
