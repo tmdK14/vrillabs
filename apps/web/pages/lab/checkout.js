@@ -460,7 +460,7 @@ export default function CheckoutPage() {
                   {/* Drop your image into /public/checkout-preview.png */}
                   <div style={{ position: 'relative' }}>
                     <img
-                      src="/checkout-preview.png"
+                      src="/checkout-preview.jpg"
                       alt="Dashboard preview"
                       style={{
                         width: '100%',
