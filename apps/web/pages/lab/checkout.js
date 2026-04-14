@@ -261,9 +261,17 @@ export default function CheckoutPage() {
     }
   }
 
-  // ── SOL wallet payment (Phantom / window.solana) ──────────────────────────
+  // ── SOL wallet payment (Phantom / window.phantom.solana) ─────────────────
   async function payWithSol(token) {
-    if (typeof window === 'undefined' || !window.solana) {
+    // Phantom now supports both Solana and EVM. Using window.solana triggers
+    // its internal evmAsk multi-chain selection dialog which errors out.
+    // window.phantom.solana is Phantom's dedicated Solana provider — use it
+    // directly. Fall back to window.solana only if phantom namespace is absent.
+    const solProvider = typeof window !== 'undefined'
+      ? (window.phantom?.solana?.isPhantom ? window.phantom.solana : window.solana)
+      : null;
+
+    if (!solProvider) {
       setWalletError('Phantom not detected. Install Phantom or paste your tx signature below.');
       return;
     }
@@ -271,7 +279,7 @@ export default function CheckoutPage() {
     setWalletError('');
     setError('');
     try {
-      const { publicKey } = await window.solana.connect();
+      const { publicKey } = await solProvider.connect();
       const userPubkey    = publicKey.toString();
 
       // Backend builds the transaction with server-controlled recipient & amount
@@ -289,9 +297,9 @@ export default function CheckoutPage() {
 
       // Deserialise and send via Phantom
       const { Transaction } = await import('@solana/web3.js');
-      const txBytes    = Buffer.from(txBase64, 'base64');
+      const txBytes     = Buffer.from(txBase64, 'base64');
       const transaction = Transaction.from(txBytes);
-      const { signature } = await window.solana.signAndSendTransaction(transaction);
+      const { signature } = await solProvider.signAndSendTransaction(transaction);
 
       setWalletStatus('waiting');
       setTxHash(signature);
