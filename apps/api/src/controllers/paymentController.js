@@ -1,6 +1,22 @@
 'use strict';
 
-const db = require('../db');
+const https = require('https');
+const db    = require('../db');
+
+// ─── HTTP helper ──────────────────────────────────────────────────────────────
+
+function httpsGet(url) {
+  return new Promise((resolve, reject) => {
+    https.get(url, { headers: { 'User-Agent': 'vrillabs/1.0' } }, (res) => {
+      let raw = '';
+      res.on('data', chunk => { raw += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(raw)); }
+        catch { reject(new Error('Invalid JSON')); }
+      });
+    }).on('error', reject);
+  });
+}
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
@@ -23,38 +39,43 @@ const SOL_TOKENS = {
 
 // ─── Price cache ──────────────────────────────────────────────────────────────
 
-// Binance symbols for each asset
-const BINANCE_SYMBOL = { ethereum: 'ETHUSDT', solana: 'SOLUSDT' };
-
 const _priceCache = {};
+
 async function getUsdPrice(asset) {
   const now = Date.now();
   if (_priceCache[asset]?.ts && now - _priceCache[asset].ts < 60_000) {
     return _priceCache[asset].price;
   }
 
-  // Primary: Binance — no key required, very reliable
+  const cache = (price) => { _priceCache[asset] = { price, ts: now }; return price; };
+
+  // 1. Binance
   try {
-    const symbol = BINANCE_SYMBOL[asset];
-    const r    = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
-    const data = await r.json();
-    const price = parseFloat(data.price);
-    if (!price) throw new Error('No price');
-    _priceCache[asset] = { price, ts: now };
-    return price;
+    const sym  = asset === 'ethereum' ? 'ETHUSDT' : 'SOLUSDT';
+    const data = await httpsGet(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`);
+    const p    = parseFloat(data.price);
+    if (p > 0) return cache(p);
   } catch {}
 
-  // Fallback: CoinGecko
+  // 2. Kraken
   try {
-    const r    = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${asset}&vs_currencies=usd`);
-    const data = await r.json();
-    const price = data[asset]?.usd;
-    if (!price) throw new Error('No price');
-    _priceCache[asset] = { price, ts: now };
-    return price;
+    const pair = asset === 'ethereum' ? 'ETHUSD' : 'SOLUSD';
+    const data = await httpsGet(`https://api.kraken.com/0/public/Ticker?pair=${pair}`);
+    const result = data?.result;
+    const key  = result && Object.keys(result)[0];
+    const p    = key ? parseFloat(result[key]?.c?.[0]) : 0;
+    if (p > 0) return cache(p);
   } catch {}
 
-  // Return stale cache if all APIs fail
+  // 3. CoinPaprika
+  try {
+    const id   = asset === 'ethereum' ? 'eth-ethereum' : 'sol-solana';
+    const data = await httpsGet(`https://api.coinpaprika.com/v1/tickers/${id}?quotes=USD`);
+    const p    = data?.quotes?.USD?.price;
+    if (p > 0) return cache(p);
+  } catch {}
+
+  // Return stale cache if all sources fail
   if (_priceCache[asset]?.price) return _priceCache[asset].price;
   throw new Error(`Could not fetch ${asset} price`);
 }

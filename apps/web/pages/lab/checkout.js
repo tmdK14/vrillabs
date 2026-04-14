@@ -238,25 +238,30 @@ export default function CheckoutPage() {
                       </div>
 
                       <div style={s.divider} />
-                      <p style={s.label}>Accepted tokens</p>
+                      <p style={s.label}>Send exactly this amount</p>
                       <div style={s.tokenGrid}>
                         {chainCfg.tokens.map(t => {
-                          const isNative = t === chainCfg.native;
+                          const isNative  = t === chainCfg.native;
+                          const sendAmt   = isNative
+                            ? (nativeAmt ? nativeAmt : null)
+                            : '49.00';
+                          const sendLabel = sendAmt ? `${sendAmt} ${t}` : '…';
                           return (
                             <div key={t} style={s.tokenCard}>
-                              <span style={s.tokenName}>{t}</span>
-                              {isNative ? (
-                                <span style={s.tokenAmt}>
-                                  {nativeAmt ? `≈ ${nativeAmt} ${t}` : '…'}
-                                  {chainPrice && (
-                                    <span style={s.tokenSub}>
-                                      {' '}(1 {t} = ${chainPrice.toLocaleString()})
-                                    </span>
-                                  )}
-                                </span>
-                              ) : (
-                                <span style={s.tokenAmt}>49.00 {t}</span>
-                              )}
+                              <div>
+                                <span style={s.tokenName}>{t}</span>
+                                {isNative && chainPrice && (
+                                  <span style={{ ...s.tokenSub, marginLeft: 6 }}>
+                                    1 {t} = ${chainPrice.toLocaleString()}
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <span style={s.tokenAmt}>{sendLabel}</span>
+                                {sendAmt && (
+                                  <CopyButton text={sendAmt} />
+                                )}
+                              </div>
                             </div>
                           );
                         })}
@@ -264,9 +269,8 @@ export default function CheckoutPage() {
 
                       <div style={s.divider} />
                       <p style={{ ...s.hint, color: 'rgba(255,255,255,0.25)' }}>
-                        Send <strong style={{ color: 'rgba(255,255,255,0.5)' }}>exactly $49</strong> worth
-                        of any accepted token to the wallet above, then paste your transaction
-                        hash below. Payments under $96 will be rejected.
+                        Copy the exact amount, send to the wallet above, then paste
+                        your transaction hash below. Payments under $46 will be rejected.
                       </p>
                     </>
                   ) : (
