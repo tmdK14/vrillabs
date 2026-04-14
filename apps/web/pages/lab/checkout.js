@@ -61,6 +61,8 @@ export default function CheckoutPage() {
 
   const [chain, setChain]       = useState('eth');
   const [prices, setPrices]     = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [secsAgo, setSecsAgo]   = useState(0);
   const [txHash, setTxHash]     = useState('');
   const [verifying, setVerifying] = useState(false);
   const [error, setError]       = useState('');
@@ -84,13 +86,28 @@ export default function CheckoutPage() {
       .catch(() => {});
   }, [session]);
 
-  // Fetch live prices
+  // Fetch live prices with 30-second refresh
   useEffect(() => {
-    fetch(`${API}/payment/prices`)
-      .then(r => r.json())
-      .then(setPrices)
-      .catch(() => {});
+    function fetchPrices() {
+      fetch(`${API}/payment/prices`)
+        .then(r => r.json())
+        .then(data => { setPrices(data); setLastUpdated(Date.now()); })
+        .catch(() => {});
+    }
+    fetchPrices();
+    const interval = setInterval(fetchPrices, 30_000);
+    return () => clearInterval(interval);
   }, []);
+
+  // Tick "X s ago" counter every second
+  useEffect(() => {
+    if (!lastUpdated) return;
+    setSecsAgo(0);
+    const tick = setInterval(() => {
+      setSecsAgo(Math.round((Date.now() - lastUpdated) / 1000));
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [lastUpdated]);
 
   async function handleVerify() {
     const hash = txHash.trim();
@@ -140,6 +157,12 @@ export default function CheckoutPage() {
         <title>Checkout — VRIL Labs</title>
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <link rel="icon" type="image/png" href="/logo.png" />
+        <style>{`
+          @keyframes vril-pulse {
+            0%   { opacity: 1; transform: scale(1.8); background: rgba(255,255,255,0.9); }
+            100% { opacity: 0.55; transform: scale(1); background: rgba(255,255,255,0.35); }
+          }
+        `}</style>
       </Head>
 
       <div style={s.root}>
@@ -238,7 +261,18 @@ export default function CheckoutPage() {
                       </div>
 
                       <div style={s.divider} />
-                      <p style={s.label}>Send exactly this amount</p>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                        <p style={{ ...s.label, marginBottom: 0 }}>Send exactly this amount</p>
+                        {lastUpdated && (
+                          <span style={s.priceAge}>
+                            <span style={{
+                              ...s.pulseDot,
+                              animation: secsAgo < 3 ? 'vril-pulse 0.8s ease-out' : 'none',
+                            }} />
+                            {secsAgo < 5 ? 'just now' : `${secsAgo}s ago`}
+                          </span>
+                        )}
+                      </div>
                       <div style={s.tokenGrid}>
                         {chainCfg.tokens.map(t => {
                           const isNative  = t === chainCfg.native;
@@ -576,6 +610,24 @@ const s = {
     lineHeight: 1.6,
     borderLeft: '1px solid rgba(255,255,255,0.08)',
     paddingLeft: 14,
+  },
+  // ── Price freshness indicator ──
+  priceAge: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 5,
+    fontSize: 10,
+    letterSpacing: '0.1em',
+    color: 'rgba(255,255,255,0.2)',
+    fontFamily: 'monospace',
+  },
+  pulseDot: {
+    display: 'inline-block',
+    width: 5,
+    height: 5,
+    borderRadius: '50%',
+    background: 'rgba(255,255,255,0.35)',
+    flexShrink: 0,
   },
   // ── Success ──
   successWrap: { maxWidth: 480 },
