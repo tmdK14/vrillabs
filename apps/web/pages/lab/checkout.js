@@ -594,38 +594,42 @@ export default function CheckoutPage() {
 
             {/* ── Left: order summary ──────────────────────────────────── */}
             <div>
-              {/* What's included */}
-              <div style={card}>
-                <p style={eyebrow}>What's included</p>
-                <p style={{ fontSize: 20, fontWeight: 700, color: '#fff', letterSpacing: '-0.02em', marginBottom: 6 }}>
-                  ~32 precision biomarkers
-                </p>
-                <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', lineHeight: 1.7, marginBottom: 24 }}>
-                  Comprehensive health report, personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
-                </p>
+              {/* What's included + preview */}
+              <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
+                {/* Text section */}
+                <div style={{ padding: '24px 26px' }}>
+                  <p style={eyebrow}>What's included</p>
+                  <p style={{ fontSize: 20, fontWeight: 700, color: '#fff', letterSpacing: '-0.02em', marginBottom: 6 }}>
+                    ~32 precision biomarkers
+                  </p>
+                  <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.35)', lineHeight: 1.7, marginBottom: 24 }}>
+                    Comprehensive health report, personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
+                  </p>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 24 }}>
-                  {['Thyroid','Metabolic','Lipids','CBC','Hormones','Inflammation','Vitamins','Liver/Kidney'].map(c => (
-                    <span key={c} style={{
-                      fontSize: 10, padding: '4px 10px',
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      color: 'rgba(255,255,255,0.4)',
-                      background: 'rgba(255,255,255,0.02)',
-                      letterSpacing: '0.07em', borderRadius: 2,
-                    }}>{c}</span>
-                  ))}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 24 }}>
+                    {['Thyroid','Metabolic','Lipids','CBC','Hormones','Inflammation','Vitamins','Liver/Kidney'].map(c => (
+                      <span key={c} style={{
+                        fontSize: 10, padding: '4px 10px',
+                        border: '1px solid rgba(255,255,255,0.1)',
+                        color: 'rgba(255,255,255,0.4)',
+                        background: 'rgba(255,255,255,0.02)',
+                        letterSpacing: '0.07em', borderRadius: 2,
+                      }}>{c}</span>
+                    ))}
+                  </div>
+
+                  <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 22 }}>
+                    <p style={{ fontSize: 10, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.22)', marginBottom: 6 }}>
+                      Preview
+                    </p>
+                    <p style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 20 }}>
+                      What you'll unlock
+                    </p>
+                  </div>
                 </div>
 
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 22 }}>
-                  <p style={{ fontSize: 10, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.22)', marginBottom: 6 }}>
-                    Preview
-                  </p>
-                  <p style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 20 }}>
-                    What you'll unlock
-                  </p>
-
-                  {/* ── Preview carousel (3 slides) ───────────────────── */}
-                  <div style={{ position: 'relative', margin: '0 -26px -24px' }}>
+                {/* ── Preview carousel — flush to card edges ─────────── */}
+                  <div style={{ position: 'relative' }}>
 
                     {/* Slide window */}
                     <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 8, overflow: 'hidden', position: 'relative' }}>
@@ -868,7 +872,6 @@ export default function CheckoutPage() {
                       </div>
                     </div>}
                   </div>
-                </div>
               </div>
 
               {/* Price summary */}
