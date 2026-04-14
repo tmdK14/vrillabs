@@ -14,7 +14,7 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node -e \"require('fs').cpSync('src/assets', 'dist/assets', {recursive:true})\"",
     "dev": "tsc --watch",
     "clean": "rimraf dist",
     "prepare": "npm run build",
