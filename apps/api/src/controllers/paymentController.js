@@ -1,7 +1,8 @@
 'use strict';
 
-const https = require('https');
-const db    = require('../db');
+const https      = require('https');
+const db         = require('../db');
+const { pool }   = db;
 
 // ─── HTTP helper ──────────────────────────────────────────────────────────────
 
@@ -23,6 +24,7 @@ function httpsGet(url) {
 const REQUIRED_USD   = 49;
 const TOLERANCE_USD  = 3;   // allow $3 under to cover minor fee fluctuations
 const MIN_USD        = REQUIRED_USD - TOLERANCE_USD;
+const PRICE_TTL_MS   = 60_000;
 
 // ERC-20 token contracts (Ethereum mainnet, lowercase)
 const ETH_TOKENS = {
@@ -41,20 +43,23 @@ const SOL_TOKENS = {
 
 const _priceCache = {};
 
-async function getUsdPrice(asset) {
-  const now = Date.now();
-  if (_priceCache[asset]?.ts && now - _priceCache[asset].ts < 60_000) {
-    return _priceCache[asset].price;
-  }
+function cachePrice(asset, price, ts = Date.now()) {
+  _priceCache[asset] = { price, ts };
+  return _priceCache[asset];
+}
 
-  const cache = (price) => { _priceCache[asset] = { price, ts: now }; return price; };
+async function getUsdPriceData(asset, { allowStale = false } = {}) {
+  const now = Date.now();
+  if (_priceCache[asset]?.ts && now - _priceCache[asset].ts < PRICE_TTL_MS) {
+    return { ..._priceCache[asset], stale: false };
+  }
 
   // 1. Binance
   try {
     const sym  = asset === 'ethereum' ? 'ETHUSDT' : 'SOLUSDT';
     const data = await httpsGet(`https://api.binance.com/api/v3/ticker/price?symbol=${sym}`);
     const p    = parseFloat(data.price);
-    if (p > 0) return cache(p);
+    if (p > 0) return { ...cachePrice(asset, p, now), stale: false };
   } catch {}
 
   // 2. Kraken
@@ -62,9 +67,10 @@ async function getUsdPrice(asset) {
     const pair = asset === 'ethereum' ? 'ETHUSD' : 'SOLUSD';
     const data = await httpsGet(`https://api.kraken.com/0/public/Ticker?pair=${pair}`);
     const result = data?.result;
-    const key  = result && Object.keys(result)[0];
+    const keys = result ? Object.keys(result) : [];
+    const key  = keys.find((entry) => entry.toUpperCase().includes(pair)) || keys.at(0);
     const p    = key ? parseFloat(result[key]?.c?.[0]) : 0;
-    if (p > 0) return cache(p);
+    if (p > 0) return { ...cachePrice(asset, p, now), stale: false };
   } catch {}
 
   // 3. CoinPaprika
@@ -72,11 +78,13 @@ async function getUsdPrice(asset) {
     const id   = asset === 'ethereum' ? 'eth-ethereum' : 'sol-solana';
     const data = await httpsGet(`https://api.coinpaprika.com/v1/tickers/${id}?quotes=USD`);
     const p    = data?.quotes?.USD?.price;
-    if (p > 0) return cache(p);
+    if (p > 0) return { ...cachePrice(asset, p, now), stale: false };
   } catch {}
 
-  // Return stale cache if all sources fail
-  if (_priceCache[asset]?.price) return _priceCache[asset].price;
+  if (allowStale && _priceCache[asset]?.price) {
+    return { ..._priceCache[asset], stale: true };
+  }
+
   throw new Error(`Could not fetch ${asset} price`);
 }
 
@@ -87,9 +95,12 @@ async function etherscanCall(params) {
   const url = new URL('https://api.etherscan.io/api');
   Object.entries({ ...params, apikey: key || '' }).forEach(([k, v]) => url.searchParams.set(k, v));
   const r = await fetch(url.toString());
+  if (!r.ok) {
+    throw new Error('Ethereum verification is temporarily unavailable');
+  }
   const data = await r.json();
   if (data.status === '0' && data.message !== 'No transactions found') {
-    throw new Error(data.result || data.message || 'Etherscan error');
+    throw new Error('Ethereum verification is temporarily unavailable');
   }
   return data.result;
 }
@@ -113,7 +124,7 @@ async function verifyEthTx(txHash, ourWallet) {
   if (tx.to?.toLowerCase() === wallet) {
     const ethAmount = parseInt(tx.value, 16) / 1e18;
     if (ethAmount > 0) {
-      const ethPrice   = await getUsdPrice('ethereum');
+      const { price: ethPrice } = await getUsdPriceData('ethereum');
       const amountUsd  = ethAmount * ethPrice;
       if (amountUsd < MIN_USD) {
         throw new Error(`Amount too low: sent $${amountUsd.toFixed(2)} — minimum is $${REQUIRED_USD}`);
@@ -127,6 +138,7 @@ async function verifyEthTx(txHash, ourWallet) {
     if (log.topics[0]?.toLowerCase() !== ERC20_TRANSFER_TOPIC) continue;
     const tokenInfo = ETH_TOKENS[log.address?.toLowerCase()];
     if (!tokenInfo) continue;
+    if (!Array.isArray(log.topics) || typeof log.topics[2] !== 'string' || log.topics[2].length < 66) continue;
 
     // topics[2] is the `to` address left-padded to 32 bytes → extract last 40 hex chars
     const toAddr = '0x' + log.topics[2].slice(26).toLowerCase();
@@ -160,8 +172,9 @@ async function verifySolTx(signature, ourWallet) {
     }),
   });
 
+  if (!r.ok) throw new Error('Solana verification is temporarily unavailable');
   const { result, error } = await r.json();
-  if (error) throw new Error(`Solana RPC error: ${error.message}`);
+  if (error) throw new Error('Solana verification is temporarily unavailable');
   if (!result) throw new Error('Transaction not found on Solana');
   if (result.meta?.err) throw new Error('Transaction failed on Solana');
 
@@ -178,7 +191,7 @@ async function verifySolTx(signature, ourWallet) {
     const lamports  = post - pre;
     if (lamports > 0) {
       const solAmount  = lamports / 1e9;
-      const solPrice   = await getUsdPrice('solana');
+      const { price: solPrice } = await getUsdPriceData('solana');
       const amountUsd  = solAmount * solPrice;
       if (amountUsd >= MIN_USD) {
         return { chain: 'sol', token: 'sol', amount: solAmount, amountUsd };
@@ -218,12 +231,14 @@ async function verifySolTx(signature, ourWallet) {
  */
 async function getPrices(req, res) {
   const [eth, sol] = await Promise.allSettled([
-    getUsdPrice('ethereum'),
-    getUsdPrice('solana'),
+    getUsdPriceData('ethereum', { allowStale: true }),
+    getUsdPriceData('solana', { allowStale: true }),
   ]);
   res.json({
-    eth:         eth.status === 'fulfilled'  ? eth.value  : null,
-    sol:         sol.status === 'fulfilled'  ? sol.value  : null,
+    eth:         eth.status === 'fulfilled'  ? eth.value.price : null,
+    ethStale:    eth.status === 'fulfilled'  ? eth.value.stale : true,
+    sol:         sol.status === 'fulfilled'  ? sol.value.price : null,
+    solStale:    sol.status === 'fulfilled'  ? sol.value.stale : true,
     requiredUsd: REQUIRED_USD,
   });
 }
@@ -233,13 +248,15 @@ async function getPrices(req, res) {
  * Returns { hasAccess, hasInitialTest } — mirrors the old orders/access endpoint.
  */
 async function checkAccess(req, res) {
-  const { userKey } = req.params;
+  const discordId = req.auth?.discordId || null;
+  const email = req.auth?.email || null;
 
   const { rows: payRows } = await db.query(
     `SELECT id FROM crypto_payments
-     WHERE (discord_id = $1 OR email = $1) AND status = 'confirmed'
+     WHERE (($1::text IS NOT NULL AND discord_id = $1) OR ($2::text IS NOT NULL AND email = $2))
+       AND status = 'confirmed'
      LIMIT 1`,
-    [userKey]
+    [discordId, email]
   );
   const hasAccess = payRows.length > 0;
 
@@ -247,9 +264,10 @@ async function checkAccess(req, res) {
   if (hasAccess) {
     const { rows: testRows } = await db.query(
       `SELECT id FROM biohacker_analyses
-       WHERE (discord_id = $1 OR email = $1) AND prior_analysis_id IS NULL
+       WHERE (($1::text IS NOT NULL AND discord_id = $1) OR ($2::text IS NOT NULL AND email = $2))
+         AND prior_analysis_id IS NULL
        LIMIT 1`,
-      [userKey]
+      [discordId, email]
     );
     hasInitialTest = testRows.length > 0;
   }
@@ -258,12 +276,16 @@ async function checkAccess(req, res) {
 }
 
 /**
- * POST /payment/verify
- * Body: { txHash, chain: 'eth'|'sol', discord_id?, email? }
+ * POST /payment/verify  (requires authenticated user token)
+ * Body: { txHash, chain: 'eth'|'sol' }
+ * Identity is taken from the verified JWT — never from the request body.
  * Verifies the on-chain transaction and records payment.
  */
 async function verifyPayment(req, res) {
-  const { txHash, chain, discord_id, email } = req.body || {};
+  const txHash = String(req.body?.txHash || '').trim();
+  const chain = req.body?.chain;
+  const discordId = req.auth?.discordId || null;
+  const email = req.auth?.email || null;
 
   if (!txHash || !chain) {
     return res.status(400).json({ error: 'txHash and chain are required' });
@@ -271,20 +293,7 @@ async function verifyPayment(req, res) {
   if (!['eth', 'sol'].includes(chain)) {
     return res.status(400).json({ error: 'chain must be "eth" or "sol"' });
   }
-  if (!discord_id && !email) {
-    return res.status(400).json({ error: 'discord_id or email is required' });
-  }
-
   // ── Reject already-used tx hashes (prevents replay / double-spend) ──────────
-  // Pre-check: fast path for the common case
-  const { rows: existing } = await db.query(
-    'SELECT id FROM crypto_payments WHERE tx_hash = $1',
-    [txHash]
-  );
-  if (existing.length > 0) {
-    return res.status(409).json({ error: 'This transaction has already been used.' });
-  }
-
   const ourWallet = chain === 'eth'
     ? process.env.ETH_WALLET
     : process.env.SOL_WALLET;
@@ -293,26 +302,29 @@ async function verifyPayment(req, res) {
     return res.status(500).json({ error: `${chain.toUpperCase()}_WALLET not configured` });
   }
 
-  let payment;
+  const client = await pool.connect();
   try {
-    payment = chain === 'eth'
+    await client.query('SELECT pg_advisory_lock(hashtext($1))', [txHash]);
+
+    const { rows: existing } = await client.query(
+      'SELECT id FROM crypto_payments WHERE tx_hash = $1',
+      [txHash]
+    );
+    if (existing.length > 0) {
+      return res.status(409).json({ error: 'This transaction has already been used.' });
+    }
+
+    const payment = chain === 'eth'
       ? await verifyEthTx(txHash, ourWallet)
       : await verifySolTx(txHash, ourWallet);
-  } catch (err) {
-    return res.status(400).json({ error: err.message });
-  }
 
-  // Persist confirmed payment.
-  // The UNIQUE constraint on tx_hash is the final guard against race conditions
-  // (two simultaneous requests passing the pre-check above). Catch code 23505.
-  try {
-    await db.query(
+    await client.query(
       `INSERT INTO crypto_payments
          (discord_id, email, chain, token, tx_hash, amount, amount_usd, status)
        VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')`,
       [
-        discord_id  || null,
-        email       || null,
+        discordId,
+        email,
         payment.chain,
         payment.token,
         txHash,
@@ -320,21 +332,26 @@ async function verifyPayment(req, res) {
         payment.amountUsd,
       ]
     );
+
+    return res.status(200).json({
+      ok:        true,
+      chain:     payment.chain,
+      token:     payment.token,
+      amount:    payment.amount,
+      amountUsd: payment.amountUsd,
+    });
   } catch (err) {
-    // PostgreSQL unique_violation
     if (err.code === '23505') {
       return res.status(409).json({ error: 'This transaction has already been used.' });
     }
-    throw err; // re-throw unexpected DB errors
+    const message = err?.message || 'Payment verification failed';
+    return res.status(/temporarily unavailable/i.test(message) ? 503 : 400).json({ error: message });
+  } finally {
+    try {
+      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [txHash]);
+    } catch {}
+    client.release();
   }
-
-  return res.status(200).json({
-    ok:        true,
-    chain:     payment.chain,
-    token:     payment.token,
-    amount:    payment.amount,
-    amountUsd: payment.amountUsd,
-  });
 }
 
 /**
