@@ -84,7 +84,6 @@ function generateActionPlanPDF(result, opts) {
         const reportId = opts.patientId ?? makeReportId();
         const collDate = opts.collectionDate ?? opts.date ?? fmtDate(new Date());
         const rptDate = opts.date ?? fmtDate(new Date());
-        const physician = opts.orderingPhysician ?? "VRIL Labs AI";
         const dob = opts.patientDOB;
         // bufferPages enables the end-loop that stamps "Page N of M" on every page
         const doc = new pdfkit_1.default({
@@ -153,7 +152,6 @@ function generateActionPlanPDF(result, opts) {
             ["COLLECTION DATE", collDate],
             ["REPORT DATE", rptDate],
             ["REPORT ID", reportId],
-            ["ORDERING PHYSICIAN", physician],
         ];
         if (dob)
             metaItems.push(["DATE OF BIRTH", dob]);

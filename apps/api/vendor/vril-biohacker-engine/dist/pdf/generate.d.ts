@@ -4,7 +4,6 @@ export interface PDFOptions {
     patientDOB?: string;
     patientId?: string;
     collectionDate?: string;
-    orderingPhysician?: string;
     date?: string;
     outputPath: string;
 }
