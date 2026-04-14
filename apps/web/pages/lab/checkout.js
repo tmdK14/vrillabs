@@ -207,6 +207,12 @@ export default function CheckoutPage() {
     return () => clearInterval(t);
   }, [lastUpdated]);
 
+  // Auto-scroll carousel
+  useEffect(() => {
+    const t = setInterval(() => setPreviewSlide(s => (s + 1) % PREVIEW_COUNT), 4000);
+    return () => clearInterval(t);
+  }, []);
+
   // hashOverride is used by wallet pay functions so we don't rely on state timing
   async function handleVerify(hashOverride) {
     const hash = (hashOverride !== undefined ? hashOverride : txHash).trim();
@@ -523,7 +529,7 @@ export default function CheckoutPage() {
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', lineHeight: 1.7, marginBottom: 32 }}>
                 Your Biomarkers & Precision Medicine test is now active. Begin your initial test whenever you're ready.
               </p>
-              <Link href="/lab/order" style={{
+              <Link href="/lab/test" style={{
                 display: 'inline-flex', alignItems: 'center', gap: 10,
                 fontSize: 12, letterSpacing: '0.2em', textTransform: 'uppercase',
                 color: '#000', background: '#fff',
@@ -568,7 +574,7 @@ export default function CheckoutPage() {
         <main style={{ paddingTop: 108, paddingBottom: 96, paddingLeft: 32, paddingRight: 32, maxWidth: 1080, margin: '0 auto' }}>
 
           {/* Back */}
-          <Link href="/lab/order" style={{
+          <Link href="/lab" style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
             fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase',
             color: 'rgba(255,255,255,0.22)', textDecoration: 'none', marginBottom: 44,
@@ -632,14 +638,24 @@ export default function CheckoutPage() {
                   <div style={{ padding: '0 16px 16px' }}>
                   <div style={{ position: 'relative' }}>
 
-                    {/* Slide window */}
-                    <div style={{ border: '2px solid rgba(255,255,255,0.22)', borderRadius: 6, overflow: 'hidden', background: '#0a0a0d' }}>
-                      {previewSlide === 0 && (
-                        <img src="/preview1.png" alt="Dashboard preview" style={{ width: '100%', height: 'auto', display: 'block' }} />
-                      )}
-                      {previewSlide === 1 && (
-                        <img src="/preview2.png" alt="Insights preview" style={{ width: '100%', height: 'auto', display: 'block' }} />
-                      )}
+                    {/* Slide window — crossfade between slides */}
+                    <div style={{ border: '2px solid rgba(255,255,255,0.22)', borderRadius: 6, overflow: 'hidden', background: '#0a0a0d', position: 'relative' }}>
+                      {[
+                        { src: '/preview1.png', alt: 'Dashboard preview' },
+                        { src: '/preview2.png', alt: 'Insights preview'  },
+                      ].map(({ src, alt }, i) => (
+                        <img
+                          key={src}
+                          src={src}
+                          alt={alt}
+                          style={{
+                            width: '100%', height: 'auto', display: 'block',
+                            opacity: previewSlide === i ? 1 : 0,
+                            transition: 'opacity 0.6s ease',
+                            ...(i === 0 ? {} : { position: 'absolute', top: 0, left: 0 }),
+                          }}
+                        />
+                      ))}
                     </div>
 
                     {/* Prev arrow */}
