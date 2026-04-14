@@ -10,17 +10,11 @@ const card = 'border border-white/10 bg-white/[0.02] p-8 flex flex-col justify-b
 const tag  = 'text-[10px] tracking-[0.3em] uppercase text-white/25 mb-6';
 const num  = 'text-[11px] tracking-[0.25em] text-white/20 mb-4 font-mono';
 
-// Discord IDs allowed to access biomarker testing before public launch.
-// Set NEXT_PUBLIC_BIOMARKER_BETA_USERS=id1,id2 in Vercel env vars.
-const BETA_USERS = (process.env.NEXT_PUBLIC_BIOMARKER_BETA_USERS || '')
-  .split(',').map(s => s.trim()).filter(Boolean);
-
 export default function LabPage() {
   const { data: session } = useSession();
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
 
-  const [hasAccess, setHasAccess]         = useState(false);
   const [hasInitialTest, setHasInitialTest] = useState(false);
 
   useEffect(() => {
@@ -28,18 +22,12 @@ export default function LabPage() {
     const userKey = session.user?.discordId || session.user?.email;
     if (!userKey) return;
 
-    // Check env var beta list first (existing users)
-    if (BETA_USERS.includes(session.user?.discordId)) {
-      setHasAccess(true);
-      return;
-    }
-
-    // Check paid orders + whether initial test is done
-    fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
+    fetch(`${API}/history/biohacker/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
-      .then(data => {
-        if (data.hasAccess)      setHasAccess(true);
-        if (data.hasInitialTest) setHasInitialTest(true);
+      .then(rows => {
+        if (Array.isArray(rows) && rows.some(r => !r.prior_analysis_id)) {
+          setHasInitialTest(true);
+        }
       })
       .catch(() => {});
   }, [session]);
@@ -69,7 +57,7 @@ export default function LabPage() {
           </div>
 
           {/* ── Feature cards ───────────────────────────────────────────── */}
-          <div className={`anim-fade-up-2 grid grid-cols-1 ${hasAccess ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-px bg-white/[0.06]`}>
+          <div className="anim-fade-up-2 grid grid-cols-1 md:grid-cols-3 gap-px bg-white/[0.06]">
 
             {/* 01 — Upload + Analysis */}
             <div className={card} style={{ background: '#050505' }}>
@@ -106,14 +94,13 @@ export default function LabPage() {
             </div>
 
             {/* 02 — Biomarker Test */}
-            {hasAccess && !hasInitialTest ? (
-              // Paid, no test yet — let them begin
+            {!hasInitialTest ? (
               <Link href="/lab/order" className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
                   <p className={tag}>Biomarker Testing</p>
                   <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                    Biohacker<br />Biomarker Test
+                    Biomarkers &<br />Precision Medicine
                   </h2>
                   <p className="text-[13px] text-white/40 leading-relaxed">
                     ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
@@ -126,8 +113,7 @@ export default function LabPage() {
                   </svg>
                 </div>
               </Link>
-            ) : hasAccess && hasInitialTest ? (
-              // Paid + initial test done — follow-ups only via dashboard
+            ) : (
               <div className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
@@ -150,46 +136,28 @@ export default function LabPage() {
                   </svg>
                 </Link>
               </div>
-            ) : (
-              <div className="border border-white/[0.06] bg-white/[0.01] p-8 flex flex-col justify-between min-h-[320px]" style={{ background: '#050505' }}>
-                <div>
-                  <p className={num}>02</p>
-                  <p className={tag}>Biomarker Testing</p>
-                  <h2 className="text-2xl font-bold tracking-tight text-white/40 mb-4 leading-snug">
-                    Buy a<br />Biomarker Test
-                  </h2>
-                  <p className="text-[13px] text-white/25 leading-relaxed">
-                    ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
-                  </p>
-                </div>
-                <p className="mt-8 text-[12px] tracking-[0.22em] uppercase text-white/20">
-                  Coming Soon
-                </p>
-              </div>
             )}
 
-            {/* 03 — Biohacker Dashboard (access users only) */}
-            {hasAccess && (
-              <Link href="/lab/dashboard" className={card} style={{ background: '#050505' }}>
-                <div>
-                  <p className={num}>03</p>
-                  <p className={tag}>Tracking</p>
-                  <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                    Biohacker<br />Dashboard
-                  </h2>
-                  <p className="text-[13px] text-white/40 leading-relaxed">
-                    Track your biomarker health over time. Run follow-up tests,
-                    compare scores, and see the impact of your interventions.
-                  </p>
-                </div>
-                <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
-                  View Dashboard
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                  </svg>
-                </div>
-              </Link>
-            )}
+            {/* 03 — Biohacker Dashboard */}
+            <Link href="/lab/dashboard" className={card} style={{ background: '#050505' }}>
+              <div>
+                <p className={num}>03</p>
+                <p className={tag}>Tracking</p>
+                <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
+                  Biohacker<br />Dashboard
+                </h2>
+                <p className="text-[13px] text-white/40 leading-relaxed">
+                  Track your biomarker health over time. Run follow-up tests,
+                  compare scores, and see the impact of your interventions.
+                </p>
+              </div>
+              <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
+                View Dashboard
+                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </div>
+            </Link>
 
           </div>
 

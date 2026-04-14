@@ -71,7 +71,6 @@ app.use(require('./routes/auth'));
 app.use(require('./routes/upload'));
 app.use(require('./routes/submission'));
 app.use(require('./routes/analysis'));
-app.use(require('./routes/orders'));
 app.use(require('./routes/admin'));
 
 // ── Global error handler ──────────────────────────────────────────────────────

@@ -17,19 +17,17 @@ const nextConfig = {
             value: 'SAMEORIGIN',
           },
 
-          // ── Content Security Policy ───────────────────────────────────────
-          // Heli.io (MoonPay Commerce) widget loads scripts from cdn.hel.io
-          // and opens a payment iframe from app.hel.io / moonpay.com.
+          // ── Content Security Policy ─────────────────────────────────────
           {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://cdn.hel.io https://app.hel.io",
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.hel.io https://app.hel.io",
+              "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https://fonts.gstatic.com",
               "connect-src 'self' https: wss:",
-              "frame-src 'self' https://*.hel.io https://*.moonpay.com",
+              "frame-src 'self'",
               "worker-src blob:",
             ].join('; '),
           },
