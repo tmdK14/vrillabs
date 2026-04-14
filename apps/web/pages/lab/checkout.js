@@ -597,7 +597,7 @@ export default function CheckoutPage() {
               {/* What's included + preview */}
               <div style={{ ...card, padding: 0, overflow: 'hidden' }}>
                 {/* Text section */}
-                <div style={{ padding: '24px 26px' }}>
+                <div style={{ padding: '24px 26px 0' }}>
                   <p style={eyebrow}>What's included</p>
                   <p style={{ fontSize: 20, fontWeight: 700, color: '#fff', letterSpacing: '-0.02em', marginBottom: 6 }}>
                     ~32 precision biomarkers
