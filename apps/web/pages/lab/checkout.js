@@ -456,20 +456,20 @@ export default function CheckoutPage() {
                     What you'll unlock
                   </p>
 
-                  {/* ── Tablet mockup ──────────────────────────────────── */}
+                  {/* ── Preview image ──────────────────────────────────── */}
+                  {/* Drop your image into /public/checkout-preview.png */}
                   <div style={{ position: 'relative' }}>
-                    {/* Ambient glow beneath tablet */}
-                    <div style={{
-                      position: 'absolute', bottom: -16, left: '50%',
-                      transform: 'translateX(-50%)',
-                      width: '80%', height: 48,
-                      background: 'radial-gradient(ellipse, rgba(52,199,89,0.18), transparent 70%)',
-                      filter: 'blur(14px)',
-                      pointerEvents: 'none', zIndex: 0,
-                    }} />
-
-                    {/* Tablet frame */}
-                    <div style={{
+                    <img
+                      src="/checkout-preview.png"
+                      alt="Dashboard preview"
+                      style={{
+                        width: '100%',
+                        display: 'block',
+                        borderRadius: 8,
+                      }}
+                    />
+                    {/* DEAD CODE BELOW — tablet mockup replaced by image above */}
+                    {false && <div style={{
                       position: 'relative', zIndex: 1,
                       background: 'linear-gradient(155deg, #2e2e30 0%, #18181a 100%)',
                       borderRadius: 20,
@@ -655,7 +655,7 @@ export default function CheckoutPage() {
                       <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 7 }}>
                         <div style={{ width: 34, height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.16)' }} />
                       </div>
-                    </div>
+                    </div>}
                   </div>
                 </div>
               </div>
@@ -672,19 +672,6 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Trust strip */}
-              <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {[
-                  { icon: '🔗', text: 'Every payment verified on-chain — no intermediaries' },
-                  { icon: '🔒', text: 'Your transaction hash is checked for authenticity before access is granted' },
-                  { icon: '🛡️', text: 'Each transaction hash can only be used once' },
-                ].map(({ icon, text }) => (
-                  <div key={text} style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-                    <span style={{ fontSize: 14, lineHeight: 1, marginTop: 1 }}>{icon}</span>
-                    <span style={{ fontSize: 11, color: 'rgba(255,255,255,0.25)', lineHeight: 1.6 }}>{text}</span>
-                  </div>
-                ))}
-              </div>
             </div>
 
             {/* ── Right: payment flow ──────────────────────────────────── */}
