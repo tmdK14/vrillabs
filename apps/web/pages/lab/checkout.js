@@ -163,6 +163,7 @@ export default function CheckoutPage() {
   const [walletStatus, setWalletStatus] = useState('idle'); // 'idle'|'connecting'|'sending'|'waiting'
   const [walletError, setWalletError]   = useState('');
   const [previewSlide, setPreviewSlide] = useState(0);
+  const PREVIEW_COUNT = 2;
 
   const chainCfg   = CHAINS[chain];
   const chainPrice = prices ? (chain === 'eth' ? prices.eth : prices.sol) : null;
@@ -634,10 +635,6 @@ export default function CheckoutPage() {
                       {previewSlide === 1 && (
                         <img src="/preview2.png" alt="Insights preview" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                       )}
-                      {/* Slide 2 — placeholder until third image is ready */}
-                      {previewSlide === 2 && (
-                        <div style={{ width: '100%', height: '100%' }} />
-                      )}
                     </div>
 
                     {/* Prev arrow */}
@@ -654,7 +651,7 @@ export default function CheckoutPage() {
                     )}
 
                     {/* Next arrow */}
-                    {previewSlide < 2 && (
+                    {previewSlide < PREVIEW_COUNT - 1 && (
                       <button
                         onClick={() => setPreviewSlide(s => s + 1)}
                         style={{
@@ -668,7 +665,7 @@ export default function CheckoutPage() {
 
                     {/* Dot indicators */}
                     <div style={{ position: 'absolute', bottom: 10, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
-                      {[0, 1, 2].map(i => (
+                      {Array.from({ length: PREVIEW_COUNT }, (_, i) => (
                         <button
                           key={i}
                           onClick={() => setPreviewSlide(i)}
