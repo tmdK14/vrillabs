@@ -7,7 +7,7 @@ import Navbar from '../../components/Navbar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
-async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
+async function pollAccess(userKey, maxAttempts = 24, intervalMs = 5000) {
   for (let i = 0; i < maxAttempts; i++) {
     try {
       const res  = await fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`);
@@ -20,17 +20,28 @@ async function pollAccess(userKey, maxAttempts = 12, intervalMs = 5000) {
 }
 
 function PollSection({ userKey, onSuccess }) {
-  const [polling, setPolling] = useState(false);
-  const [result, setResult]   = useState(null);
+  const [polling, setPolling]   = useState(false);
+  const [elapsed, setElapsed]   = useState(0);  // seconds elapsed
+  const [result, setResult]     = useState(null);
+  const timerRef                = useRef(null);
 
   async function handlePolling() {
     setPolling(true);
     setResult(null);
-    const found = await pollAccess(userKey);
+    setElapsed(0);
+
+    // Tick every second so user sees progress
+    timerRef.current = setInterval(() => setElapsed(e => e + 1), 1000);
+
+    const found = await pollAccess(userKey, 24, 5000); // up to 2 minutes
+    clearInterval(timerRef.current);
     setPolling(false);
     setResult(found ? 'success' : 'timeout');
     if (found) onSuccess();
   }
+
+  // Cleanup timer on unmount
+  useEffect(() => () => clearInterval(timerRef.current), []);
 
   if (result === 'success') return null;
 
@@ -53,11 +64,19 @@ function PollSection({ userKey, onSuccess }) {
           fontFamily: 'inherit',
         }}
       >
-        {polling ? 'Checking…' : "I've completed my payment"}
+        {polling ? `Checking… (${elapsed}s)` : "I've completed my payment"}
       </button>
-      {polling && <p style={s.hint}>Checking every 5 s — keep this tab open.</p>}
+      {polling && (
+        <p style={s.hint}>Checking every 5 s for up to 2 minutes — keep this tab open.</p>
+      )}
       {result === 'timeout' && (
-        <p style={s.errText}>Payment not detected yet — try again shortly.</p>
+        <div style={{ marginTop: 10 }}>
+          <p style={s.errText}>Payment not detected yet.</p>
+          <p style={s.hint}>
+            Webhooks can take a few minutes. Click the button again to keep checking,
+            or contact support if this persists.
+          </p>
+        </div>
       )}
     </div>
   );
