@@ -584,18 +584,17 @@ export default function TestPage() {
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
   const isFollowUp  = !!router.query.followUp;
 
-  // Auth gate + prevent duplicate initial tests
+  // Auth + payment gate
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
     const userKey = session.user?.discordId || session.user?.email;
-    if (!userKey || isFollowUp) return;
-    // If this is an initial test, redirect to dashboard if one already exists
-    fetch(`${API}/history/biohacker/${encodeURIComponent(userKey)}`)
+    if (!userKey) return;
+    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
-      .then(rows => {
-        const hasInitialTest = Array.isArray(rows) && rows.some(r => !r.prior_analysis_id);
-        if (hasInitialTest) router.replace('/lab/dashboard');
+      .then(data => {
+        if (!data.hasAccess) { router.replace('/lab/checkout'); return; }
+        if (!isFollowUp && data.hasInitialTest) router.replace('/lab/dashboard');
       })
       .catch(() => {});
   }, [session, status, isFollowUp]);

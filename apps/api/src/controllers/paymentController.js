@@ -1,0 +1,290 @@
+'use strict';
+
+const db = require('../db');
+
+// ─── Constants ─────────────────────────────────────────────────────────────────
+
+const REQUIRED_USD   = 99;
+const TOLERANCE_USD  = 3;   // allow $3 under to cover minor fee fluctuations
+const MIN_USD        = REQUIRED_USD - TOLERANCE_USD;
+
+// ERC-20 token contracts (Ethereum mainnet, lowercase)
+const ETH_TOKENS = {
+  '0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48': { symbol: 'USDC', decimals: 6 },
+  '0xdac17f958d2ee523a2206206994597c13d831ec7': { symbol: 'USDT', decimals: 6 },
+};
+const ERC20_TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+
+// SPL token mints (Solana mainnet)
+const SOL_TOKENS = {
+  'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v': { symbol: 'USDC', decimals: 6 },
+  'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB': { symbol: 'USDT', decimals: 6 },
+};
+
+// ─── Price cache ──────────────────────────────────────────────────────────────
+
+const _priceCache = {};
+async function getUsdPrice(coinGeckoId) {
+  const now = Date.now();
+  if (_priceCache[coinGeckoId]?.ts && now - _priceCache[coinGeckoId].ts < 60_000) {
+    return _priceCache[coinGeckoId].price;
+  }
+  try {
+    const r = await fetch(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${coinGeckoId}&vs_currencies=usd`
+    );
+    const data = await r.json();
+    const price = data[coinGeckoId]?.usd;
+    if (!price) throw new Error('No price returned');
+    _priceCache[coinGeckoId] = { price, ts: now };
+    return price;
+  } catch {
+    // Return stale price if available
+    if (_priceCache[coinGeckoId]?.price) return _priceCache[coinGeckoId].price;
+    throw new Error(`Could not fetch ${coinGeckoId} price`);
+  }
+}
+
+// ─── Etherscan helpers ────────────────────────────────────────────────────────
+
+async function etherscanCall(params) {
+  const key = process.env.ETHERSCAN_API_KEY;
+  const url = new URL('https://api.etherscan.io/api');
+  Object.entries({ ...params, apikey: key || '' }).forEach(([k, v]) => url.searchParams.set(k, v));
+  const r = await fetch(url.toString());
+  const data = await r.json();
+  if (data.status === '0' && data.message !== 'No transactions found') {
+    throw new Error(data.result || data.message || 'Etherscan error');
+  }
+  return data.result;
+}
+
+// ─── ETH chain verification ────────────────────────────────────────────────────
+
+async function verifyEthTx(txHash, ourWallet) {
+  const wallet = ourWallet.toLowerCase();
+
+  // Fetch tx and receipt in parallel
+  const [tx, receipt] = await Promise.all([
+    etherscanCall({ module: 'proxy', action: 'eth_getTransactionByHash', txhash: txHash }),
+    etherscanCall({ module: 'proxy', action: 'eth_getTransactionReceipt', txhash: txHash }),
+  ]);
+
+  if (!tx || !tx.hash) throw new Error('Transaction not found on Ethereum');
+  if (!receipt) throw new Error('Transaction not yet confirmed — please wait for it to be mined');
+  if (receipt.status !== '0x1') throw new Error('Transaction failed or was reverted');
+
+  // ── Native ETH transfer ──────────────────────────────────────────────────────
+  if (tx.to?.toLowerCase() === wallet) {
+    const ethAmount = parseInt(tx.value, 16) / 1e18;
+    if (ethAmount > 0) {
+      const ethPrice   = await getUsdPrice('ethereum');
+      const amountUsd  = ethAmount * ethPrice;
+      if (amountUsd < MIN_USD) {
+        throw new Error(`Amount too low: sent $${amountUsd.toFixed(2)} — minimum is $${REQUIRED_USD}`);
+      }
+      return { chain: 'eth', token: 'eth', amount: ethAmount, amountUsd };
+    }
+  }
+
+  // ── ERC-20 token transfer ─────────────────────────────────────────────────────
+  for (const log of (receipt.logs || [])) {
+    if (log.topics[0]?.toLowerCase() !== ERC20_TRANSFER_TOPIC) continue;
+    const tokenInfo = ETH_TOKENS[log.address?.toLowerCase()];
+    if (!tokenInfo) continue;
+
+    // topics[2] is the `to` address left-padded to 32 bytes → extract last 40 hex chars
+    const toAddr = '0x' + log.topics[2].slice(26).toLowerCase();
+    if (toAddr !== wallet) continue;
+
+    const amount    = parseInt(log.data, 16) / Math.pow(10, tokenInfo.decimals);
+    const amountUsd = amount; // USDC/USDT are $1 pegged
+
+    if (amountUsd < MIN_USD) {
+      throw new Error(`Amount too low: sent ${amount.toFixed(2)} ${tokenInfo.symbol} — minimum is $${REQUIRED_USD}`);
+    }
+    return { chain: 'eth', token: tokenInfo.symbol.toLowerCase(), amount, amountUsd };
+  }
+
+  throw new Error(`No valid payment found in this transaction. Make sure you sent USDC, USDT, or ETH to the VRIL wallet.`);
+}
+
+// ─── SOL chain verification ───────────────────────────────────────────────────
+
+async function verifySolTx(signature, ourWallet) {
+  const rpc = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+
+  const r = await fetch(rpc, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'getTransaction',
+      params: [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }],
+    }),
+  });
+
+  const { result, error } = await r.json();
+  if (error) throw new Error(`Solana RPC error: ${error.message}`);
+  if (!result) throw new Error('Transaction not found on Solana');
+  if (result.meta?.err) throw new Error('Transaction failed on Solana');
+
+  const meta     = result.meta;
+  const message  = result.transaction?.message;
+  // Account keys can be strings (legacy) or objects with .pubkey (versioned)
+  const accounts = (message?.accountKeys || []).map(k => (typeof k === 'string' ? k : k.pubkey));
+
+  // ── Native SOL transfer ───────────────────────────────────────────────────────
+  const ourIdx = accounts.indexOf(ourWallet);
+  if (ourIdx !== -1) {
+    const pre       = meta.preBalances[ourIdx]  ?? 0;
+    const post      = meta.postBalances[ourIdx] ?? 0;
+    const lamports  = post - pre;
+    if (lamports > 0) {
+      const solAmount  = lamports / 1e9;
+      const solPrice   = await getUsdPrice('solana');
+      const amountUsd  = solAmount * solPrice;
+      if (amountUsd >= MIN_USD) {
+        return { chain: 'sol', token: 'sol', amount: solAmount, amountUsd };
+      }
+      // Don't throw yet — maybe there's also a token transfer; fall through
+    }
+  }
+
+  // ── SPL token transfer ────────────────────────────────────────────────────────
+  for (const post of (meta.postTokenBalances || [])) {
+    const tokenInfo = SOL_TOKENS[post.mint];
+    if (!tokenInfo) continue;
+    if (post.owner !== ourWallet) continue;
+
+    const pre      = meta.preTokenBalances?.find(p => p.accountIndex === post.accountIndex);
+    const preAmt   = pre?.uiTokenAmount?.uiAmount ?? 0;
+    const postAmt  = post.uiTokenAmount?.uiAmount ?? 0;
+    const received = postAmt - preAmt;
+
+    if (received <= 0) continue;
+
+    const amountUsd = received; // USDC/USDT $1 peg
+    if (amountUsd < MIN_USD) {
+      throw new Error(`Amount too low: sent ${received.toFixed(2)} ${tokenInfo.symbol} — minimum is $${REQUIRED_USD}`);
+    }
+    return { chain: 'sol', token: tokenInfo.symbol.toLowerCase(), amount: received, amountUsd };
+  }
+
+  throw new Error(`No valid payment found in this transaction. Make sure you sent USDC, USDT, or SOL to the VRIL wallet.`);
+}
+
+// ─── Route handlers ───────────────────────────────────────────────────────────
+
+/**
+ * GET /payment/prices
+ * Returns current ETH and SOL prices for frontend amount display.
+ */
+async function getPrices(req, res) {
+  const [eth, sol] = await Promise.all([
+    getUsdPrice('ethereum'),
+    getUsdPrice('solana'),
+  ]);
+  res.json({ eth, sol, requiredUsd: REQUIRED_USD });
+}
+
+/**
+ * GET /payment/access/:userKey
+ * Returns { hasAccess, hasInitialTest } — mirrors the old orders/access endpoint.
+ */
+async function checkAccess(req, res) {
+  const { userKey } = req.params;
+
+  const { rows: payRows } = await db.query(
+    `SELECT id FROM crypto_payments
+     WHERE (discord_id = $1 OR email = $1) AND status = 'confirmed'
+     LIMIT 1`,
+    [userKey]
+  );
+  const hasAccess = payRows.length > 0;
+
+  let hasInitialTest = false;
+  if (hasAccess) {
+    const { rows: testRows } = await db.query(
+      `SELECT id FROM biohacker_analyses
+       WHERE (discord_id = $1 OR email = $1) AND prior_analysis_id IS NULL
+       LIMIT 1`,
+      [userKey]
+    );
+    hasInitialTest = testRows.length > 0;
+  }
+
+  res.json({ hasAccess, hasInitialTest });
+}
+
+/**
+ * POST /payment/verify
+ * Body: { txHash, chain: 'eth'|'sol', discord_id?, email? }
+ * Verifies the on-chain transaction and records payment.
+ */
+async function verifyPayment(req, res) {
+  const { txHash, chain, discord_id, email } = req.body || {};
+
+  if (!txHash || !chain) {
+    return res.status(400).json({ error: 'txHash and chain are required' });
+  }
+  if (!['eth', 'sol'].includes(chain)) {
+    return res.status(400).json({ error: 'chain must be "eth" or "sol"' });
+  }
+  if (!discord_id && !email) {
+    return res.status(400).json({ error: 'discord_id or email is required' });
+  }
+
+  // Reject already-used tx hashes (prevents double-spend)
+  const { rows: existing } = await db.query(
+    'SELECT id FROM crypto_payments WHERE tx_hash = $1',
+    [txHash]
+  );
+  if (existing.length > 0) {
+    return res.status(409).json({ error: 'This transaction has already been used.' });
+  }
+
+  const ourWallet = chain === 'eth'
+    ? process.env.ETH_WALLET
+    : process.env.SOL_WALLET;
+
+  if (!ourWallet) {
+    return res.status(500).json({ error: `${chain.toUpperCase()}_WALLET not configured` });
+  }
+
+  let payment;
+  try {
+    payment = chain === 'eth'
+      ? await verifyEthTx(txHash, ourWallet)
+      : await verifySolTx(txHash, ourWallet);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  // Persist confirmed payment
+  await db.query(
+    `INSERT INTO crypto_payments
+       (discord_id, email, chain, token, tx_hash, amount, amount_usd, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')`,
+    [
+      discord_id  || null,
+      email       || null,
+      payment.chain,
+      payment.token,
+      txHash,
+      payment.amount,
+      payment.amountUsd,
+    ]
+  );
+
+  return res.status(200).json({
+    ok:        true,
+    chain:     payment.chain,
+    token:     payment.token,
+    amount:    payment.amount,
+    amountUsd: payment.amountUsd,
+  });
+}
+
+module.exports = { getPrices, checkAccess, verifyPayment };

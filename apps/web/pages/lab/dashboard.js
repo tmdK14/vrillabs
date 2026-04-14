@@ -434,6 +434,12 @@ export default function DashboardPage() {
     }
     if (!userKey) return;
 
+    // Payment gate
+    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
+      .then(r => r.json())
+      .then(data => { if (!data.hasAccess) router.replace('/lab/checkout'); })
+      .catch(() => {});
+
     fetch(`${API}/history/biohacker/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
       .then(async data => {

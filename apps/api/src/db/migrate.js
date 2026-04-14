@@ -113,6 +113,26 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_orders_status  ON orders(status);
     `,
   },
+  {
+    name: '006_crypto_payments',
+    sql: `
+      CREATE TABLE IF NOT EXISTS crypto_payments (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        discord_id    TEXT,
+        email         TEXT,
+        chain         VARCHAR(10)  NOT NULL,          -- 'eth' | 'sol'
+        token         VARCHAR(10)  NOT NULL,          -- 'usdc' | 'usdt' | 'eth' | 'sol'
+        tx_hash       TEXT         NOT NULL UNIQUE,   -- prevents double-spend
+        amount        NUMERIC      NOT NULL,          -- token units
+        amount_usd    NUMERIC      NOT NULL,          -- USD equivalent at time of payment
+        status        VARCHAR(20)  NOT NULL DEFAULT 'confirmed',
+        created_at    TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_crypto_payments_discord ON crypto_payments(discord_id);
+      CREATE INDEX IF NOT EXISTS idx_crypto_payments_email   ON crypto_payments(email);
+      CREATE INDEX IF NOT EXISTS idx_crypto_payments_tx      ON crypto_payments(tx_hash);
+    `,
+  },
 ];
 
 async function runMigrations() {
