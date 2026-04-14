@@ -33,24 +33,6 @@ const CHAINS = {
   },
 };
 
-const PREVIEW_PLACEHOLDERS = [
-  {
-    title: 'Dashboard preview',
-    copy: 'Replace this block with a screenshot of the dashboard or report overview.',
-    image: '/checkout-preview-dashboard.svg',
-  },
-  {
-    title: 'Insights preview',
-    copy: 'Use this slot for biomarker trends, flagged markers, or recommendation cards.',
-    image: '/checkout-preview-insights.svg',
-  },
-  {
-    title: 'Protocol preview',
-    copy: 'Drop in a screenshot of the optimisation plan, follow-up flow, or action steps.',
-    image: '/checkout-preview-protocol.svg',
-  },
-];
-
 // ─── Token / chain icons (drop real files into /public/tokens/) ───────────────
 // Expected files: eth.svg  sol.svg  usdc.svg  usdt.svg
 
@@ -466,97 +448,213 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
-                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 20 }}>
-                  <div style={{
-                    border: '1px solid rgba(255,255,255,0.09)',
-                    background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015))',
-                    padding: 16,
-                    borderRadius: 4,
-                  }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
-                      <div>
-                        <p style={{ fontSize: 10, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.24)', marginBottom: 6 }}>
-                          Preview
-                        </p>
-                        <p style={{ fontSize: 14, fontWeight: 600, color: '#fff', margin: 0 }}>
-                          What buyers will unlock
-                        </p>
-                      </div>
-                      <span style={{
-                        fontSize: 10,
-                        letterSpacing: '0.14em',
-                        textTransform: 'uppercase',
-                        color: 'rgba(255,255,255,0.28)',
-                        padding: '4px 8px',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        borderRadius: 999,
-                      }}>
-                        Screenshot placeholders
-                      </span>
-                    </div>
+                <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 22 }}>
+                  <p style={{ fontSize: 10, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.22)', marginBottom: 6 }}>
+                    Preview
+                  </p>
+                  <p style={{ fontSize: 14, fontWeight: 600, color: '#fff', marginBottom: 20 }}>
+                    What you'll unlock
+                  </p>
 
-                    <div style={{ display: 'grid', gap: 12 }}>
-                      {PREVIEW_PLACEHOLDERS.map((item, index) => (
-                        <div key={item.title} style={{
-                          border: '1px dashed rgba(255,255,255,0.16)',
-                          background: 'rgba(255,255,255,0.02)',
-                          borderRadius: 4,
-                          padding: 12,
+                  {/* ── Tablet mockup ──────────────────────────────────── */}
+                  <div style={{ position: 'relative' }}>
+                    {/* Ambient glow beneath tablet */}
+                    <div style={{
+                      position: 'absolute', bottom: -16, left: '50%',
+                      transform: 'translateX(-50%)',
+                      width: '80%', height: 48,
+                      background: 'radial-gradient(ellipse, rgba(52,199,89,0.18), transparent 70%)',
+                      filter: 'blur(14px)',
+                      pointerEvents: 'none', zIndex: 0,
+                    }} />
+
+                    {/* Tablet frame */}
+                    <div style={{
+                      position: 'relative', zIndex: 1,
+                      background: 'linear-gradient(155deg, #2e2e30 0%, #18181a 100%)',
+                      borderRadius: 20,
+                      padding: '9px 9px 13px',
+                      boxShadow: '0 28px 64px rgba(0,0,0,0.72), 0 0 0 1px rgba(255,255,255,0.045), inset 0 1px 0 rgba(255,255,255,0.08)',
+                      transform: 'perspective(1000px) rotateX(2deg)',
+                    }}>
+                      {/* Camera dot */}
+                      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 7 }}>
+                        <div style={{ width: 5, height: 5, borderRadius: '50%', background: '#0a0a0c', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.06)' }} />
+                      </div>
+
+                      {/* Screen */}
+                      <div style={{
+                        borderRadius: 11,
+                        overflow: 'hidden',
+                        aspectRatio: '16/9.6',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        background: '#f2f2f0',
+                        userSelect: 'none',
+                      }}>
+                        {/* Top bar */}
+                        <div style={{
+                          background: '#0d0d14',
+                          padding: '5px 10px',
+                          display: 'flex', alignItems: 'center', gap: 6,
+                          flexShrink: 0,
                         }}>
+                          <span style={{ fontSize: 6.5, fontWeight: 800, color: '#fff', letterSpacing: '0.12em' }}>VRIL</span>
+                          <span style={{ fontSize: 5, color: 'rgba(255,255,255,0.28)', marginLeft: 1 }}>Labs</span>
+                          <div style={{ flex: 1 }} />
+                          {['Overview', 'Bloodwork', 'Protocol', 'Reports'].map((t, i) => (
+                            <span key={t} style={{
+                              fontSize: 5, color: i === 0 ? 'rgba(255,255,255,0.75)' : 'rgba(255,255,255,0.28)',
+                              padding: '2px 5px',
+                              background: i === 0 ? 'rgba(255,255,255,0.07)' : 'transparent',
+                              borderRadius: 3,
+                            }}>{t}</span>
+                          ))}
+                          <div style={{ marginLeft: 6, display: 'flex', alignItems: 'center', gap: 2, padding: '2px 6px', borderRadius: 8, background: 'rgba(52,199,89,0.15)' }}>
+                            <div style={{ width: 4, height: 4, borderRadius: '50%', background: '#34c759' }} />
+                            <span style={{ fontSize: 4.5, color: '#34c759', fontWeight: 600 }}>Active</span>
+                          </div>
+                        </div>
+
+                        {/* Body */}
+                        <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
+
+                          {/* Sidebar */}
                           <div style={{
-                            aspectRatio: '16 / 10',
-                            borderRadius: 3,
-                            border: '1px solid rgba(255,255,255,0.08)',
-                            background: 'radial-gradient(circle at top left, rgba(255,255,255,0.08), rgba(255,255,255,0.02) 48%, rgba(255,255,255,0.01) 100%)',
-                            marginBottom: 10,
-                            position: 'relative',
-                            overflow: 'hidden',
+                            width: 48, background: '#0d0d14', flexShrink: 0,
+                            display: 'flex', flexDirection: 'column', paddingTop: 5,
                           }}>
-                            <img
-                              src={item.image}
-                              alt={item.title}
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                display: 'block',
-                              }}
-                            />
+                            {[
+                              ['Dashboard', false],
+                              ['Heart',     true ],
+                              ['Hormones',  false],
+                              ['Metabolic', false],
+                              ['Thyroid',   false],
+                              ['Vitamins',  false],
+                              ['Liver',     false],
+                            ].map(([label, active]) => (
+                              <div key={label} style={{
+                                padding: '5px 6px 5px 8px',
+                                display: 'flex', alignItems: 'center', gap: 4,
+                                background: active ? 'rgba(52,199,89,0.09)' : 'transparent',
+                                borderLeft: `2px solid ${active ? '#34c759' : 'transparent'}`,
+                              }}>
+                                <div style={{
+                                  width: 4, height: 4, borderRadius: 1, flexShrink: 0,
+                                  background: active ? '#34c759' : 'rgba(255,255,255,0.1)',
+                                }} />
+                                <span style={{
+                                  fontSize: 4.5, whiteSpace: 'nowrap',
+                                  color: active ? 'rgba(255,255,255,0.82)' : 'rgba(255,255,255,0.22)',
+                                }}>{label}</span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Center — body silhouette */}
+                          <div style={{ flex: 1, background: '#f7f7f5', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                            {/* Panel header */}
                             <div style={{
-                              position: 'absolute',
-                              inset: 0,
-                              background: 'linear-gradient(180deg, rgba(0,0,0,0.06), rgba(0,0,0,0.42))',
-                            }} />
-                            <div style={{
-                              position: 'absolute',
-                              inset: 10,
-                              border: '1px dashed rgba(255,255,255,0.12)',
-                              borderRadius: 2,
-                              pointerEvents: 'none',
-                            }} />
-                            <div style={{
-                              position: 'absolute',
-                              left: 12,
-                              bottom: 12,
-                              right: 12,
+                              padding: '6px 10px 5px', flexShrink: 0,
+                              borderBottom: '1px solid rgba(0,0,0,0.07)',
+                              background: '#fff',
+                              display: 'flex', alignItems: 'center',
                             }}>
-                              <p style={{ fontSize: 10, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.72)', marginBottom: 6 }}>
-                                Screenshot {index + 1}
-                              </p>
-                              <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', margin: 0 }}>
-                                Replace this file with your real preview image
-                              </p>
+                              <div>
+                                <p style={{ fontSize: 4.5, color: '#bbb', margin: 0, textTransform: 'uppercase', letterSpacing: '0.12em' }}>Heart Health</p>
+                                <p style={{ fontSize: 8, fontWeight: 700, color: '#111', margin: 0, letterSpacing: '-0.02em' }}>Cardiovascular</p>
+                              </div>
+                              <div style={{ marginLeft: 'auto', padding: '2px 7px', borderRadius: 8, background: 'rgba(52,199,89,0.1)', border: '1px solid rgba(52,199,89,0.22)' }}>
+                                <span style={{ fontSize: 6, fontWeight: 800, color: '#34c759' }}>A</span>
+                                <span style={{ fontSize: 4.5, color: '#34c759', marginLeft: 2 }}>Optimal</span>
+                              </div>
+                            </div>
+
+                            {/* Silhouette */}
+                            <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', position: 'relative' }}>
+                              <svg viewBox="0 0 80 150" width={52} height={104}>
+                                {/* Head */}
+                                <ellipse cx="40" cy="13" rx="10" ry="11" fill="none" stroke="rgba(0,0,0,0.11)" strokeWidth="1.6"/>
+                                {/* Neck */}
+                                <rect x="36.5" y="23" width="7" height="5" rx="1" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1.3"/>
+                                {/* Torso */}
+                                <path d="M26 28 C23 31 19 40 18 56 C18 67 20 76 21 80 L59 80 C60 76 62 67 62 56 C61 40 57 31 54 28 Z" fill="none" stroke="rgba(0,0,0,0.11)" strokeWidth="1.5"/>
+                                {/* Left arm */}
+                                <path d="M26 28 L15 36 L13 58 L18 58 L20 44" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1.3"/>
+                                {/* Right arm */}
+                                <path d="M54 28 L65 36 L67 58 L62 58 L60 44" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1.3"/>
+                                {/* Left leg */}
+                                <path d="M21 80 L19 112 L23 112 L29 93 L35 80" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1.3"/>
+                                {/* Right leg */}
+                                <path d="M59 80 L61 112 L57 112 L51 93 L45 80" fill="none" stroke="rgba(0,0,0,0.1)" strokeWidth="1.3"/>
+                                {/* Feet */}
+                                <path d="M19 112 L16 118 L27 118 L23 112" fill="none" stroke="rgba(0,0,0,0.08)" strokeWidth="1.2"/>
+                                <path d="M61 112 L64 118 L53 118 L57 112" fill="none" stroke="rgba(0,0,0,0.08)" strokeWidth="1.2"/>
+                              </svg>
+
+                              {/* Heart glow */}
+                              <div style={{
+                                position: 'absolute',
+                                top: '34%', left: '50%',
+                                transform: 'translate(-50%,-50%)',
+                              }}>
+                                <div style={{
+                                  width: 9, height: 9, borderRadius: '50%',
+                                  background: '#34c759',
+                                  boxShadow: '0 0 0 4px rgba(52,199,89,0.18), 0 0 14px 5px rgba(52,199,89,0.32)',
+                                }} />
+                              </div>
+                              {/* Secondary markers */}
+                              <div style={{ position: 'absolute', top: '50%', left: '46%', width: 5, height: 5, borderRadius: '50%', background: 'rgba(52,199,89,0.35)' }} />
+                              <div style={{ position: 'absolute', top: '56%', left: '54%', width: 3, height: 3, borderRadius: '50%', background: 'rgba(52,199,89,0.25)' }} />
                             </div>
                           </div>
 
-                          <p style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.78)', marginBottom: 4 }}>
-                            {item.title}
-                          </p>
-                          <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.32)', lineHeight: 1.65, margin: 0 }}>
-                            {item.copy}
-                          </p>
+                          {/* Right panel — biomarker cards */}
+                          <div style={{
+                            width: 92, flexShrink: 0,
+                            background: '#fff', borderLeft: '1px solid rgba(0,0,0,0.07)',
+                            display: 'flex', flexDirection: 'column',
+                          }}>
+                            <div style={{ padding: '6px 7px 4px', borderBottom: '1px solid rgba(0,0,0,0.06)', flexShrink: 0 }}>
+                              <p style={{ fontSize: 4.5, textTransform: 'uppercase', letterSpacing: '0.15em', color: '#bbb', margin: 0 }}>Biomarkers</p>
+                            </div>
+                            {[
+                              { label: 'Biological Age',    val: '28',  unit: 'yrs',   delta: '−4 yrs', trend: [9,7,7,5,5,4,3] },
+                              { label: 'Heart Rate',        val: '62',  unit: 'bpm',   delta: 'Optimal', trend: [6,7,5,6,5,5,5] },
+                              { label: 'Heart Rate Var.',   val: '71',  unit: 'ms',    delta: '+8 ms',  trend: [3,4,4,5,6,6,8] },
+                              { label: 'Testosterone',      val: '742', unit: 'ng/dL', delta: '+62',    trend: [4,4,5,5,6,7,8] },
+                              { label: 'Cholesterol Total', val: '168', unit: 'mg/dL', delta: '−12',   trend: [9,8,7,7,6,5,5] },
+                            ].map((m, i) => {
+                              const pts = m.trend.map((v, x) => `${(x / 6) * 46},${9 - v}`).join(' ');
+                              return (
+                                <div key={m.label} style={{
+                                  padding: '5px 7px',
+                                  borderBottom: '1px solid rgba(0,0,0,0.05)',
+                                  background: i % 2 === 0 ? '#fff' : '#fbfbfb',
+                                }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 1 }}>
+                                    <span style={{ fontSize: 4.5, color: '#aaa', letterSpacing: '0.04em' }}>{m.label}</span>
+                                    <span style={{ fontSize: 4.5, color: '#34c759', fontWeight: 600 }}>{m.delta}</span>
+                                  </div>
+                                  <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+                                    <span style={{ fontSize: 9.5, fontWeight: 700, color: '#111', letterSpacing: '-0.02em' }}>{m.val}</span>
+                                    <span style={{ fontSize: 4, color: '#ccc', marginLeft: 2, marginBottom: 1 }}>{m.unit}</span>
+                                    <svg viewBox={`0 0 46 9`} width={46} height={9} style={{ marginLeft: 'auto', flexShrink: 0 }}>
+                                      <polyline points={pts} fill="none" stroke="#34c759" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"/>
+                                    </svg>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                      ))}
+                      </div>
+
+                      {/* Home bar */}
+                      <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 7 }}>
+                        <div style={{ width: 34, height: 3, borderRadius: 2, background: 'rgba(255,255,255,0.16)' }} />
+                      </div>
                     </div>
                   </div>
                 </div>
