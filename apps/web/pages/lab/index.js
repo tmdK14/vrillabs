@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+import { apiFetch } from '../../lib/apiClient';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -11,7 +12,7 @@ const tag  = 'text-[10px] tracking-[0.3em] uppercase text-white/25 mb-6';
 const num  = 'text-[11px] tracking-[0.25em] text-white/20 mb-4 font-mono';
 
 export default function LabPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
 
@@ -19,18 +20,23 @@ export default function LabPage() {
   const [hasInitialTest, setHasInitialTest] = useState(false);
 
   useEffect(() => {
+    if (status === 'unauthenticated') {
+      window.location.replace('/lab/login');
+      return;
+    }
     if (!session) return;
-    const userKey = session.user?.discordId || session.user?.email;
-    if (!userKey) return;
-
-    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
+    apiFetch('/payment/access/me')
+      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
       .then(data => {
         if (data.hasAccess)      setHasAccess(true);
         if (data.hasInitialTest) setHasInitialTest(true);
       })
       .catch(() => {});
-  }, [session]);
+  }, [session, status]);
+
+  if (status === 'loading' || status === 'unauthenticated') {
+    return null;
+  }
 
   return (
     <>

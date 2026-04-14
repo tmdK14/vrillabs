@@ -2,6 +2,8 @@ const express                                                           = requir
 const multer                                                            = require('multer');
 const { getAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis } = require('../controllers/analysisController');
 const { asyncHandler }                                                  = require('../middleware/errorHandler');
+const { analysisLimiter, pdfLimiter }                                   = require('../middleware/rateLimiter');
+const { requireAuthenticatedUser }                                      = require('../middleware/userAuth');
 
 const router = express.Router();
 
@@ -14,12 +16,12 @@ const upload = multer({
   },
 });
 
-router.get('/history/biohacker/:userKey',    asyncHandler(getBiohackerHistory));
-router.get('/history/:userKey',              asyncHandler(getHistory));
-router.get('/analysis/:submissionId',        asyncHandler(getAnalysis));
-router.get('/biohacker/:id',                 asyncHandler(getBiohackerAnalysis));
-router.post('/analysis/engine',              asyncHandler(runEngineAnalysis));
-router.post('/analysis/extract-and-run',     upload.single('file'), asyncHandler(extractAndRun));
-router.post('/analysis/action-plan-pdf',     asyncHandler(generatePDF));
+router.get('/history/biohacker/:userKey',    requireAuthenticatedUser, analysisLimiter, asyncHandler(getBiohackerHistory));
+router.get('/history/:userKey',              requireAuthenticatedUser, analysisLimiter, asyncHandler(getHistory));
+router.get('/analysis/:submissionId',        requireAuthenticatedUser, analysisLimiter, asyncHandler(getAnalysis));
+router.get('/biohacker/:id',                 requireAuthenticatedUser, analysisLimiter, asyncHandler(getBiohackerAnalysis));
+router.post('/analysis/engine',              requireAuthenticatedUser, analysisLimiter, asyncHandler(runEngineAnalysis));
+router.post('/analysis/extract-and-run',     requireAuthenticatedUser, analysisLimiter, upload.single('file'), asyncHandler(extractAndRun));
+router.post('/analysis/action-plan-pdf',     requireAuthenticatedUser, pdfLimiter, asyncHandler(generatePDF));
 
 module.exports = router;

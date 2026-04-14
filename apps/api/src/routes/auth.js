@@ -7,11 +7,12 @@ const express      = require('express');
 const db           = require('../db');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { otpSendLimiter, otpVerifyLimiter } = require('../middleware/rateLimiter');
+const { requireInternalApi } = require('../middleware/userAuth');
 
 const router = express.Router();
 
 // Store OTP (called by Next.js send-otp route, internal)
-router.post('/auth/otp', otpSendLimiter, asyncHandler(async (req, res) => {
+router.post('/auth/otp', requireInternalApi, otpSendLimiter, asyncHandler(async (req, res) => {
   const { email, otp } = req.body;
   if (!email || !otp) return res.status(400).json({ error: 'email and otp required' });
 

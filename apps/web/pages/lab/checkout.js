@@ -33,15 +33,22 @@ const CHAINS = {
   },
 };
 
-const INCLUDES = [
-  { label: 'Thyroid panel',         sub: 'TSH, T3, T4' },
-  { label: 'Metabolic panel',       sub: 'Glucose, BUN, creatinine' },
-  { label: 'Lipid panel',           sub: 'LDL, HDL, triglycerides' },
-  { label: 'CBC with differential', sub: 'RBC, WBC, platelets' },
-  { label: 'Hormone markers',       sub: 'Testosterone, DHEA-S, cortisol' },
-  { label: 'Inflammation markers',  sub: 'CRP, homocysteine' },
-  { label: 'Vitamin & mineral',     sub: 'D, B12, magnesium, iron' },
-  { label: 'Liver & kidney',        sub: 'ALT, AST, GFR' },
+const PREVIEW_PLACEHOLDERS = [
+  {
+    title: 'Dashboard preview',
+    copy: 'Replace this block with a screenshot of the dashboard or report overview.',
+    image: '/checkout-preview-dashboard.svg',
+  },
+  {
+    title: 'Insights preview',
+    copy: 'Use this slot for biomarker trends, flagged markers, or recommendation cards.',
+    image: '/checkout-preview-insights.svg',
+  },
+  {
+    title: 'Protocol preview',
+    copy: 'Drop in a screenshot of the optimisation plan, follow-up flow, or action steps.',
+    image: '/checkout-preview-protocol.svg',
+  },
 ];
 
 // ─── Chain logos ──────────────────────────────────────────────────────────────
@@ -369,16 +376,98 @@ export default function CheckoutPage() {
                 </div>
 
                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.07)', paddingTop: 20 }}>
-                  {INCLUDES.map((item, i) => (
-                    <div key={item.label} style={{
-                      display: 'flex', alignItems: 'baseline', gap: 10,
-                      paddingBottom: i < INCLUDES.length - 1 ? 10 : 0,
-                    }}>
-                      <span style={{ width: 4, height: 4, borderRadius: '50%', background: 'rgba(255,255,255,0.18)', flexShrink: 0, marginTop: 7, display: 'inline-block' }} />
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.65)', fontWeight: 500 }}>{item.label}</span>
-                      <span style={{ fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>— {item.sub}</span>
+                  <div style={{
+                    border: '1px solid rgba(255,255,255,0.09)',
+                    background: 'linear-gradient(180deg, rgba(255,255,255,0.035), rgba(255,255,255,0.015))',
+                    padding: 16,
+                    borderRadius: 4,
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, marginBottom: 14 }}>
+                      <div>
+                        <p style={{ fontSize: 10, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.24)', marginBottom: 6 }}>
+                          Preview
+                        </p>
+                        <p style={{ fontSize: 14, fontWeight: 600, color: '#fff', margin: 0 }}>
+                          What buyers will unlock
+                        </p>
+                      </div>
+                      <span style={{
+                        fontSize: 10,
+                        letterSpacing: '0.14em',
+                        textTransform: 'uppercase',
+                        color: 'rgba(255,255,255,0.28)',
+                        padding: '4px 8px',
+                        border: '1px solid rgba(255,255,255,0.08)',
+                        borderRadius: 999,
+                      }}>
+                        Screenshot placeholders
+                      </span>
                     </div>
-                  ))}
+
+                    <div style={{ display: 'grid', gap: 12 }}>
+                      {PREVIEW_PLACEHOLDERS.map((item, index) => (
+                        <div key={item.title} style={{
+                          border: '1px dashed rgba(255,255,255,0.16)',
+                          background: 'rgba(255,255,255,0.02)',
+                          borderRadius: 4,
+                          padding: 12,
+                        }}>
+                          <div style={{
+                            aspectRatio: '16 / 10',
+                            borderRadius: 3,
+                            border: '1px solid rgba(255,255,255,0.08)',
+                            background: 'radial-gradient(circle at top left, rgba(255,255,255,0.08), rgba(255,255,255,0.02) 48%, rgba(255,255,255,0.01) 100%)',
+                            marginBottom: 10,
+                            position: 'relative',
+                            overflow: 'hidden',
+                          }}>
+                            <img
+                              src={item.image}
+                              alt={item.title}
+                              style={{
+                                width: '100%',
+                                height: '100%',
+                                objectFit: 'cover',
+                                display: 'block',
+                              }}
+                            />
+                            <div style={{
+                              position: 'absolute',
+                              inset: 0,
+                              background: 'linear-gradient(180deg, rgba(0,0,0,0.06), rgba(0,0,0,0.42))',
+                            }} />
+                            <div style={{
+                              position: 'absolute',
+                              inset: 10,
+                              border: '1px dashed rgba(255,255,255,0.12)',
+                              borderRadius: 2,
+                              pointerEvents: 'none',
+                            }} />
+                            <div style={{
+                              position: 'absolute',
+                              left: 12,
+                              bottom: 12,
+                              right: 12,
+                            }}>
+                              <p style={{ fontSize: 10, letterSpacing: '0.24em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.72)', marginBottom: 6 }}>
+                                Screenshot {index + 1}
+                              </p>
+                              <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.88)', margin: 0 }}>
+                                Replace this file with your real preview image
+                              </p>
+                            </div>
+                          </div>
+
+                          <p style={{ fontSize: 12, fontWeight: 600, color: 'rgba(255,255,255,0.78)', marginBottom: 4 }}>
+                            {item.title}
+                          </p>
+                          <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.32)', lineHeight: 1.65, margin: 0 }}>
+                            {item.copy}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               </div>
 

@@ -1,12 +1,27 @@
 require('dotenv').config();
 
 const express = require('express');
-const cors    = require('cors');
-const helmet  = require('helmet');
+const cors = require('cors');
+const helmet = require('helmet');
 
-// ── Startup validation ────────────────────────────────────────────────────────
+const { runMigrations } = require('./db/migrate');
+const { initDiscord } = require('./services/discordService');
 
-const REQUIRED_ENV = ['DATABASE_URL', 'ADMIN_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY'];
+const REQUIRED_ENV = [
+  'DATABASE_URL',
+  'ADMIN_SECRET',
+  'SUPABASE_URL',
+  'SUPABASE_SERVICE_ROLE_KEY',
+  'USER_API_TOKEN_SECRET',
+  'INTERNAL_API_SECRET',
+  'ANTHROPIC_API_KEY',
+  'BIOHACKER_API_KEY',
+  'ETH_WALLET',
+  'SOL_WALLET',
+  'ETHERSCAN_API_KEY',
+  'RESEND_API_KEY',
+];
+
 for (const key of REQUIRED_ENV) {
   if (!process.env[key]) {
     console.error(`[startup] Missing required environment variable: ${key}`);
@@ -19,33 +34,14 @@ if (!process.env.CORS_ORIGIN && process.env.NODE_ENV === 'production') {
   process.exit(1);
 }
 
-console.log('Starting server...');
-console.log('PORT:', process.env.PORT);
-console.log('NODE_ENV:', process.env.NODE_ENV);
-console.log('ANTHROPIC_API_KEY set:', !!process.env.ANTHROPIC_API_KEY);
-console.log('ANTHROPIC_API_KEY length:', process.env.ANTHROPIC_API_KEY?.length ?? 0);
-
-// Run DB migrations before starting the server
-const { runMigrations } = require('./db/migrate');
-runMigrations().catch((err) => {
-  console.error('[startup] Migration failed:', err.message);
-  process.exit(1);
-});
-
 const app = express();
+let server = null;
 
-// Trust the first proxy hop (Railway / any reverse proxy).
-// Required for express-rate-limit to correctly read X-Forwarded-For.
 app.set('trust proxy', 1);
-
-// ── Security headers ──────────────────────────────────────────────────────────
-
 app.use(helmet());
 
-// ── CORS ──────────────────────────────────────────────────────────────────────
-
 const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
+  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
   : [];
 
 app.use(cors({
@@ -55,17 +51,11 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization'],
 }));
 
-// ── Body parsers ──────────────────────────────────────────────────────────────
-
 app.use(express.json({ limit: '4mb' }));
 app.use(express.urlencoded({ extended: true, limit: '4mb' }));
 
-// ── Health checks ─────────────────────────────────────────────────────────────
-
-app.get('/',       (_req, res) => res.status(200).send('OK'));
+app.get('/', (_req, res) => res.status(200).send('OK'));
 app.get('/health', (_req, res) => res.status(200).json({ status: 'ok' }));
-
-// ── Routes ────────────────────────────────────────────────────────────────────
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/upload'));
@@ -74,56 +64,69 @@ app.use(require('./routes/analysis'));
 app.use(require('./routes/payment'));
 app.use(require('./routes/admin'));
 
-// ── Global error handler ──────────────────────────────────────────────────────
-
-// eslint-disable-next-line no-unused-vars
-app.use((err, req, res, _next) => {
-  console.error('[unhandled error]', err.message, err.stack);
-
-  const message = process.env.NODE_ENV === 'production'
+app.use((err, _req, res, _next) => {
+  const statusCode = err.statusCode || err.status || 500;
+  const publicMessage = process.env.NODE_ENV === 'production'
     ? 'Internal server error'
     : (err.message || 'Internal server error');
 
-  res.status(err.statusCode || err.status || 500).json({ error: message });
+  console.error('[unhandled error]', err.message);
+  if (process.env.NODE_ENV !== 'production' && err.stack) {
+    console.error(err.stack);
+  }
+
+  res.status(statusCode).json({ error: publicMessage });
 });
-
-// ── Bind port ─────────────────────────────────────────────────────────────────
-
-const PORT   = process.env.PORT || 4000;
-const server = app.listen(PORT, () => {
-  console.log(`[server] Listening on port ${PORT}`);
-});
-
-// ── Graceful shutdown ─────────────────────────────────────────────────────────
 
 function shutdown(signal) {
-  console.log(`[server] ${signal} received — shutting down gracefully`);
+  console.log(`[server] ${signal} received - shutting down gracefully`);
+
+  if (!server) {
+    process.exit(0);
+  }
+
   server.close(() => {
     console.log('[server] HTTP server closed');
     process.exit(0);
   });
+
   setTimeout(() => process.exit(1), 10_000).unref();
 }
 
 process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT',  () => shutdown('SIGINT'));
-
-// ── Safety nets ───────────────────────────────────────────────────────────────
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 process.on('uncaughtException', (err) => {
-  console.error('[CRITICAL] uncaughtException:', err.message, err.stack);
+  console.error('[CRITICAL] uncaughtException:', err.message);
+  if (err.stack) {
+    console.error(err.stack);
+  }
   shutdown('uncaughtException');
 });
 
 process.on('unhandledRejection', (reason) => {
-  console.error('[CRITICAL] unhandledRejection:', reason);
-  shutdown('unhandledRejection');
+  const message = reason instanceof Error ? reason.message : String(reason);
+  console.error('[warn] unhandledRejection:', message);
 });
 
-// ── Discord bot — fire-and-forget ─────────────────────────────────────────────
+async function start() {
+  console.log('Starting server...');
+  console.log('PORT:', process.env.PORT);
+  console.log('NODE_ENV:', process.env.NODE_ENV);
 
-const { initDiscord } = require('./services/discordService');
+  await runMigrations();
 
-initDiscord()
-  .then(() => console.log('[discord] Bot ready'))
-  .catch((err) => console.warn('[discord] Init failed (non-fatal):', err.message));
+  const port = process.env.PORT || 4000;
+  server = app.listen(port, () => {
+    console.log(`[server] Listening on port ${port}`);
+  });
+
+  initDiscord()
+    .then(() => console.log('[discord] Bot ready'))
+    .catch((err) => console.warn('[discord] Init failed (non-fatal):', err.message));
+}
+
+start().catch((err) => {
+  console.error('[startup] Fatal error:', err.message);
+  process.exit(1);
+});

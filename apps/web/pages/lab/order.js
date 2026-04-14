@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+import { apiFetch } from '../../lib/apiClient';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -177,10 +178,8 @@ export default function OrderPage() {
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
-    const userKey = session.user?.discordId || session.user?.email;
-    if (!userKey) return;
-    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
+    apiFetch('/payment/access/me')
+      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
       .then(data => { if (data.hasAccess) setHasAccess(true); })
       .catch(() => {});
   }, [session, status, router]);

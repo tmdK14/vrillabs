@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+import { apiFetch } from '../../lib/apiClient';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -197,23 +198,22 @@ export default function HistoryPage() {
 
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
-    if (!userKey) return;
-
-    const encoded = encodeURIComponent(userKey);
+    if (!session) return;
     Promise.all([
-      fetch(`${API}/history/${encoded}`).then(r => r.json()).catch(() => []),
-      fetch(`${API}/history/biohacker/${encoded}`).then(r => r.json()).catch(() => []),
+      apiFetch('/history/me').then(r => (r.ok ? r.json() : [])).catch(() => []),
+      apiFetch('/history/biohacker/me').then(r => (r.ok ? r.json() : [])).catch(() => []),
     ]).then(([bw, bh]) => {
       setBloodworkRows(Array.isArray(bw) ? bw : []);
       setBiohackerRows(Array.isArray(bh) ? bh : []);
       setLoading(false);
     }).catch(() => setLoading(false));
-  }, [userKey]);
+  }, [session, status, userKey, router]);
 
   async function handleBloodworkDownload(row) {
     setDownloading(row.id);
     try {
-      const res  = await fetch(`${API}/analysis/${row.submission_id}`);
+      const res  = await apiFetch(`/analysis/${row.submission_id}`);
+      if (!res.ok) throw new Error('Could not load analysis');
       const data = await res.json();
       const { generateBloodworkPDF } = await import('../../components/BloodworkPDFV2');
       await generateBloodworkPDF({ data, username });
@@ -228,13 +228,14 @@ export default function HistoryPage() {
     setDownloading(row.id);
     try {
       // Fetch full analysis result from DB
-      const res  = await fetch(`${API}/biohacker/${row.id}`);
+      const res  = await apiFetch(`/biohacker/${row.id}`);
+      if (!res.ok) throw new Error('Could not load analysis');
       const data = await res.json();
 
       if (!data.result) throw new Error('No analysis data found');
 
       // Re-generate PDF via the API
-      const pdfRes = await fetch(`${API}/analysis/action-plan-pdf`, {
+      const pdfRes = await apiFetch('/analysis/action-plan-pdf', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({

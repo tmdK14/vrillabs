@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+import { apiFetch } from '../../lib/apiClient';
 
 const API      = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png';
@@ -57,12 +58,10 @@ export default function LabUploadPage() {
     setLoading(true);
     try {
       const body = new FormData();
-      if (discordId) body.append('discord_id', discordId);
-      if (userEmail) body.append('email', userEmail);
       body.append('file', file);
       body.append('peptide_stack_interest', String(peptideInterest));
 
-      const res  = await fetch(`${API}/upload-bloodwork`, { method: 'POST', body });
+      const res  = await apiFetch('/upload-bloodwork', { method: 'POST', body });
       const text = await res.text();
       let data;
       try { data = JSON.parse(text); }

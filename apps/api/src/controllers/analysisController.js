@@ -30,6 +30,109 @@ function getFollowUpMonths(priorRow) {
   return 12;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function getAuthIdentity(req) {
+  return {
+    discordId: req.auth?.discordId || null,
+    email: req.auth?.email || null,
+    userKey: req.auth?.discordId || req.auth?.email || null,
+  };
+}
+
+function assertUuid(value, fieldName) {
+  if (!value || !UUID_RE.test(value)) {
+    const err = new Error(`Invalid ${fieldName}`);
+    err.statusCode = 400;
+    throw err;
+  }
+}
+
+async function getOwnedBiohackerAnalysis(analysisId, auth, columns) {
+  const { rows } = await db.query(
+    `SELECT ${columns}
+     FROM biohacker_analyses
+     WHERE id = $1
+       AND (($2::text IS NOT NULL AND discord_id = $2) OR ($3::text IS NOT NULL AND email = $3))
+     LIMIT 1`,
+    [analysisId, auth.discordId, auth.email]
+  );
+
+  return rows[0] || null;
+}
+
+async function getInitialBiohackerAnalysis(auth) {
+  const { rows } = await db.query(
+    `SELECT id
+     FROM biohacker_analyses
+     WHERE (($1::text IS NOT NULL AND discord_id = $1) OR ($2::text IS NOT NULL AND email = $2))
+       AND prior_analysis_id IS NULL
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [auth.discordId, auth.email]
+  );
+
+  return rows[0] || null;
+}
+
+async function buildBiohackerContext({ auth, patientContext, priorAnalysisId }) {
+  if (!priorAnalysisId) {
+    const initialAnalysis = await getInitialBiohackerAnalysis(auth);
+    if (initialAnalysis) {
+      const err = new Error('Initial biohacker test already completed. Start follow-up testing from your dashboard.');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    return { patientContext, priorAnalysisId: null };
+  }
+
+  assertUuid(priorAnalysisId, 'priorAnalysisId');
+
+  const prior = await getOwnedBiohackerAnalysis(
+    priorAnalysisId,
+    auth,
+    'id, result, health_score, biological_age_estimate, created_at, completed_at'
+  );
+
+  if (!prior) {
+    const err = new Error('Prior analysis not found.');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  const followUpMonths = getFollowUpMonths(prior);
+  const base = new Date(prior.completed_at || prior.created_at);
+  const due = new Date(base);
+  due.setMonth(due.getMonth() + followUpMonths);
+
+  if (new Date() < due) {
+    const daysLeft = Math.ceil((due - new Date()) / (1000 * 60 * 60 * 24));
+    const err = new Error(
+      `Follow-up not yet due. Available in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} (${followUpMonths}-month interval).`
+    );
+    err.statusCode = 403;
+    throw err;
+  }
+
+  const priorData = prior.result || {};
+
+  return {
+    priorAnalysisId,
+    patientContext: {
+      ...patientContext,
+      followUp: {
+        priorTestDate: prior.created_at,
+        priorHealthScore: prior.health_score,
+        priorBiologicalAge: prior.biological_age_estimate,
+        priorIssues: (priorData.monitoredIssues || []).slice(0, 5).map((i) => i.issue || i.name || String(i)),
+        priorProtocol: priorData.protocol || {},
+        ...patientContext.followUp,
+      },
+    },
+  };
+}
+
 // ─── Biohacker persistence helper ─────────────────────────────────────────────
 
 /**
@@ -88,7 +191,7 @@ async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientCon
       date:        new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       outputPath:  tmpFile,
     });
-    const pdfBuffer = fs.readFileSync(tmpFile);
+    const pdfBuffer = await fs.promises.readFile(tmpFile);
     pdfFilePath = await storage.uploadRaw(
       `biohacker_uploads/${analysisId}/action-plan.pdf`,
       pdfBuffer,
@@ -124,14 +227,17 @@ async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientCon
  */
 async function getAnalysis(req, res) {
   const { submissionId } = req.params;
+  assertUuid(submissionId, 'submissionId');
+  const auth = getAuthIdentity(req);
 
   const { rows } = await db.query(
     `SELECT id, submission_id, status, biomarkers, insights, peptide_stack,
             overall_score, biological_age, error_message, created_at, completed_at
      FROM bloodwork_analyses
      WHERE submission_id = $1
+       AND (($2::text IS NOT NULL AND discord_id = $2) OR ($3::text IS NOT NULL AND email = $3))
      LIMIT 1`,
-    [submissionId]
+    [submissionId, auth.discordId, auth.email]
   );
 
   if (rows.length === 0) {
@@ -223,7 +329,7 @@ async function runAnalysis(submissionId) {
  * Returns all completed analyses for a user, newest first.
  */
 async function getHistory(req, res) {
-  const { userKey } = req.params; // discord_id OR email
+  const auth = getAuthIdentity(req);
 
   const { rows } = await db.query(
     `SELECT a.id, a.submission_id, a.status, a.overall_score, a.biological_age,
@@ -231,10 +337,10 @@ async function getHistory(req, res) {
             s.file_name
      FROM bloodwork_analyses a
      LEFT JOIN bloodwork_submissions s ON s.id = a.submission_id
-     WHERE a.discord_id = $1 OR a.email = $1
+     WHERE (($1::text IS NOT NULL AND a.discord_id = $1) OR ($2::text IS NOT NULL AND a.email = $2))
      ORDER BY a.created_at DESC
      LIMIT 50`,
-    [userKey]
+    [auth.discordId, auth.email]
   );
 
   return res.status(200).json(rows);
@@ -251,51 +357,15 @@ async function extractAndRun(req, res) {
     return res.status(400).json({ error: 'A bloodwork file is required' });
   }
 
+  const auth = getAuthIdentity(req);
   let patientContext = {};
   if (req.body.patientContext) {
     try { patientContext = JSON.parse(req.body.patientContext); } catch {}
   }
 
-  const discord_id      = req.body.discord_id      || null;
-  const email           = req.body.email           || null;
   const priorAnalysisId = req.body.priorAnalysisId || null;
-
-  // Enrich patientContext with prior analysis data for follow-up tests
-  if (priorAnalysisId) {
-    try {
-      const { rows: priorRows } = await db.query(
-        `SELECT result, health_score, biological_age_estimate, created_at, completed_at FROM biohacker_analyses WHERE id = $1`,
-        [priorAnalysisId]
-      );
-      if (priorRows.length > 0) {
-        const prior     = priorRows[0];
-        const priorData = prior.result || {};
-
-        // Server-side interval enforcement
-        const followUpMonths = getFollowUpMonths(prior);
-        const base = new Date(prior.completed_at || prior.created_at);
-        const due  = new Date(base);
-        due.setMonth(due.getMonth() + followUpMonths);
-        if (new Date() < due) {
-          const daysLeft = Math.ceil((due - new Date()) / (1000 * 60 * 60 * 24));
-          return res.status(403).json({
-            error: `Follow-up not yet due. Available in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} (${followUpMonths}-month interval).`,
-          });
-        }
-
-        patientContext.followUp = {
-          priorTestDate:      prior.created_at,
-          priorHealthScore:   prior.health_score,
-          priorBiologicalAge: prior.biological_age_estimate,
-          priorIssues:        (priorData.monitoredIssues || []).slice(0, 5).map(i => i.issue || i.name || String(i)),
-          priorProtocol:      priorData.protocol || {},
-          ...patientContext.followUp, // preserves questionnaire answers already set by frontend
-        };
-      }
-    } catch (err) {
-      console.warn('[biohacker] Could not load prior analysis:', err.message);
-    }
-  }
+  const prepared = await buildBiohackerContext({ auth, patientContext, priorAnalysisId });
+  patientContext = prepared.patientContext;
 
   // Step 1: extract biomarkers from the uploaded file
   const extracted = await extractBiomarkersFromBuffer({
@@ -327,18 +397,17 @@ async function extractAndRun(req, res) {
   const normalizedData = normalizeBiohackerResult(result.data);
 
   // Step 4: persist to DB + Supabase (non-blocking — don't fail the response)
-  storeBiohackerAnalysis({
+  const analysisId = await storeBiohackerAnalysis({
     engineData:     normalizedData,
     buffer:         req.file.buffer,
     mimetype:       req.file.mimetype,
     patientContext,
-    discord_id,
-    email,
-    priorAnalysisId,
-  }).then(id => console.log('[biohacker] Persisted analysis:', id))
-    .catch(err => console.error('[biohacker] Persist failed:', err.message));
+    discord_id:      auth.discordId,
+    email:           auth.email,
+    priorAnalysisId: prepared.priorAnalysisId,
+  });
 
-  return res.status(200).json({ ...result, data: normalizedData });
+  return res.status(200).json({ ...result, data: normalizedData, analysisId });
 }
 
 /**
@@ -348,53 +417,16 @@ async function extractAndRun(req, res) {
  * patientContext: { age, sex, goals }
  */
 async function runEngineAnalysis(req, res) {
-  const { labData, patientContext: rawContext, discord_id, email, priorAnalysisId } = req.body;
+  const { labData, patientContext: rawContext, priorAnalysisId } = req.body;
+  const auth = getAuthIdentity(req);
 
   if (!labData || typeof labData !== 'object' || Array.isArray(labData)) {
     return res.status(400).json({ error: 'labData must be a key-value object of biomarker results' });
   }
 
   let patientContext = rawContext || {};
-
-  // Enrich with prior analysis for follow-up tests
-  if (priorAnalysisId) {
-    try {
-      const { rows: priorRows } = await db.query(
-        `SELECT result, health_score, biological_age_estimate, created_at, completed_at FROM biohacker_analyses WHERE id = $1`,
-        [priorAnalysisId]
-      );
-      if (priorRows.length > 0) {
-        const prior     = priorRows[0];
-        const priorData = prior.result || {};
-
-        // Server-side interval enforcement
-        const followUpMonths = getFollowUpMonths(prior);
-        const base = new Date(prior.completed_at || prior.created_at);
-        const due  = new Date(base);
-        due.setMonth(due.getMonth() + followUpMonths);
-        if (new Date() < due) {
-          const daysLeft = Math.ceil((due - new Date()) / (1000 * 60 * 60 * 24));
-          return res.status(403).json({
-            error: `Follow-up not yet due. Available in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} (${followUpMonths}-month interval).`,
-          });
-        }
-
-        patientContext = {
-          ...patientContext,
-          followUp: {
-            priorTestDate:      prior.created_at,
-            priorHealthScore:   prior.health_score,
-            priorBiologicalAge: prior.biological_age_estimate,
-            priorIssues:        (priorData.monitoredIssues || []).slice(0, 5).map(i => i.issue || i.name || String(i)),
-            priorProtocol:      priorData.protocol || {},
-            ...patientContext.followUp,
-          },
-        };
-      }
-    } catch (err) {
-      console.warn('[biohacker] Could not load prior analysis:', err.message);
-    }
-  }
+  const prepared = await buildBiohackerContext({ auth, patientContext, priorAnalysisId });
+  patientContext = prepared.patientContext;
 
   const result = await analyzeBiohackerLab({
     labData,
@@ -408,19 +440,17 @@ async function runEngineAnalysis(req, res) {
 
   const normalizedData = normalizeBiohackerResult(result.data);
 
-  // Persist to DB + Supabase (non-blocking)
-  storeBiohackerAnalysis({
+  const analysisId = await storeBiohackerAnalysis({
     engineData:     normalizedData,
     buffer:         null,
     mimetype:       null,
     patientContext,
-    discord_id:     discord_id      || null,
-    email:          email           || null,
-    priorAnalysisId: priorAnalysisId || null,
-  }).then(id => console.log('[biohacker] Persisted analysis:', id))
-    .catch(err => console.error('[biohacker] Persist failed:', err.message));
+    discord_id:     auth.discordId,
+    email:          auth.email,
+    priorAnalysisId: prepared.priorAnalysisId,
+  });
 
-  return res.status(200).json({ ...result, data: normalizedData });
+  return res.status(200).json({ ...result, data: normalizedData, analysisId });
 }
 
 /**
@@ -433,6 +463,12 @@ async function generatePDF(req, res) {
 
   if (!data) {
     return res.status(400).json({ error: 'data is required' });
+  }
+  if (typeof data !== 'object' || Array.isArray(data)) {
+    return res.status(400).json({ error: 'data must be an object' });
+  }
+  if (Buffer.byteLength(JSON.stringify(data), 'utf8') > 512 * 1024) {
+    return res.status(413).json({ error: 'Analysis payload is too large to render as a PDF.' });
   }
 
   const tmpFile = path.join(os.tmpdir(), `vril-action-plan-${Date.now()}.pdf`);
@@ -463,7 +499,7 @@ async function generatePDF(req, res) {
  * Returns all biohacker analyses for a user, newest first.
  */
 async function getBiohackerHistory(req, res) {
-  const { userKey } = req.params;
+  const auth = getAuthIdentity(req);
 
   const { rows } = await db.query(
     `SELECT id, discord_id, email, status, health_score, biological_age_estimate,
@@ -471,10 +507,10 @@ async function getBiohackerHistory(req, res) {
             (input_file_path IS NOT NULL) AS has_input_file,
             (pdf_file_path   IS NOT NULL) AS has_pdf
      FROM biohacker_analyses
-     WHERE discord_id = $1 OR email = $1
+     WHERE (($1::text IS NOT NULL AND discord_id = $1) OR ($2::text IS NOT NULL AND email = $2))
      ORDER BY created_at DESC
      LIMIT 50`,
-    [userKey]
+    [auth.discordId, auth.email]
   );
 
   return res.status(200).json(rows);
@@ -486,12 +522,17 @@ async function getBiohackerHistory(req, res) {
  */
 async function getBiohackerAnalysis(req, res) {
   const { id } = req.params;
+  assertUuid(id, 'analysis id');
+  const auth = getAuthIdentity(req);
 
   const { rows } = await db.query(
     `SELECT id, discord_id, email, status, result, patient_context,
             health_score, biological_age_estimate, created_at, completed_at
-     FROM biohacker_analyses WHERE id = $1 LIMIT 1`,
-    [id]
+     FROM biohacker_analyses
+     WHERE id = $1
+       AND (($2::text IS NOT NULL AND discord_id = $2) OR ($3::text IS NOT NULL AND email = $3))
+     LIMIT 1`,
+    [id, auth.discordId, auth.email]
   );
 
   if (rows.length === 0) {

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+import { apiFetch } from '../../lib/apiClient';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -364,11 +365,11 @@ function DownloadPdfButton({ analysisId, date }) {
   async function handleClick() {
     setLoading(true);
     try {
-      const res  = await fetch(`${API}/biohacker/${analysisId}`);
+      const res  = await apiFetch(`/biohacker/${analysisId}`);
       const data = await res.json();
-      if (!data.result) return;
+      if (!res.ok || !data.result) return;
 
-      const pdfRes = await fetch(`${API}/analysis/action-plan-pdf`, {
+      const pdfRes = await apiFetch('/analysis/action-plan-pdf', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({
@@ -432,31 +433,52 @@ export default function DashboardPage() {
       router.replace('/lab/login');
       return;
     }
-    if (!userKey) return;
+    if (!session) return;
 
-    // Payment gate
-    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
-      .then(data => { if (!data.hasAccess) router.replace('/lab/checkout'); })
-      .catch(() => {});
+    let cancelled = false;
 
-    fetch(`${API}/history/biohacker/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
-      .then(async data => {
+    (async () => {
+      try {
+        const accessRes = await apiFetch('/payment/access/me');
+        if (!accessRes.ok) throw new Error('Access check failed');
+
+        const access = await accessRes.json();
+        if (!access.hasAccess) {
+          router.replace('/lab/checkout');
+          return;
+        }
+
+        const historyRes = await apiFetch('/history/biohacker/me');
+        if (!historyRes.ok) throw new Error('History fetch failed');
+
+        const data = await historyRes.json();
         const list = Array.isArray(data) ? data : [];
+        if (cancelled) return;
+
         setAnalyses(list);
         setLoading(false);
 
-        // Fetch full result for latest analysis (needed for follow-up schedule)
         if (list[0]) {
           try {
-            const full = await fetch(`${API}/biohacker/${list[0].id}`).then(r => r.json());
-            setLatestFull({ ...list[0], result: full.result });
+            const fullRes = await apiFetch(`/biohacker/${list[0].id}`);
+            if (!fullRes.ok) return;
+            const full = await fullRes.json();
+            if (!cancelled) {
+              setLatestFull({ ...list[0], result: full.result });
+            }
           } catch {}
         }
-      })
-      .catch(() => setLoading(false));
-  }, [userKey, status, router]);
+      } catch {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session, userKey, status, router]);
 
   // Compute score diffs (vs prior test in history)
   const analysesWithDiff = analyses.map((a, i) => {

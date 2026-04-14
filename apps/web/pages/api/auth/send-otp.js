@@ -6,17 +6,21 @@
  * and sends it to the user's email via Resend.
  */
 
+import crypto from 'crypto';
 import { Resend } from 'resend';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 const API    = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 function generateOTP() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
+  if (!process.env.INTERNAL_API_SECRET || !process.env.RESEND_API_KEY) {
+    return res.status(500).json({ error: 'OTP service is not configured.' });
+  }
 
   const email = (req.body?.email || '').trim().toLowerCase();
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -29,7 +33,10 @@ export default async function handler(req, res) {
   try {
     const r = await fetch(`${API}/auth/otp`, {
       method:  'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'x-internal-api-secret': process.env.INTERNAL_API_SECRET || '',
+      },
       body:    JSON.stringify({ email, otp }),
     });
     if (!r.ok) throw new Error('DB store failed');

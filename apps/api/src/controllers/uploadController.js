@@ -12,8 +12,8 @@ const DISCORD_ID_RE = /^\d{17,19}$/;
  * Body: multipart/form-data { file, discord_id }
  */
 async function uploadBloodwork(req, res) {
-  const rawDiscordId         = (req.body.discord_id || '').trim();
-  const rawEmail             = (req.body.email       || '').trim().toLowerCase();
+  const rawDiscordId         = (req.auth?.discordId || '').trim();
+  const rawEmail             = (req.auth?.email     || '').trim().toLowerCase();
   const peptideStackInterest = req.body.peptide_stack_interest === 'true';
 
   // Must have either a valid Discord ID or an email

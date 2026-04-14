@@ -54,6 +54,7 @@ function sendEmail({ to, subject, html }) {
  * Send an analysis-ready notification email.
  */
 function sendAnalysisReady({ to }) {
+  const appUrl = process.env.APP_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000';
   return sendEmail({
     to,
     subject: 'Your analysis is ready — VRIL Labs',
@@ -69,7 +70,7 @@ function sendAnalysisReady({ to }) {
           Your biomarker analysis has been completed. View your health report and personalised
           optimisation protocol in the lab.
         </p>
-        <a href="https://vrillabs.com/lab/dashboard"
+        <a href="${appUrl}/lab/dashboard"
            style="display:inline-block;padding:12px 24px;background:#fff;color:#000;font-size:12px;letter-spacing:0.2em;text-transform:uppercase;text-decoration:none;font-weight:bold">
           View Results
         </a>

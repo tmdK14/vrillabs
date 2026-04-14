@@ -1,0 +1,31 @@
+<svg width="1280" height="800" viewBox="0 0 1280 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1280" height="800" fill="#060606"/>
+  <rect x="32" y="32" width="1216" height="736" rx="24" fill="url(#bg)"/>
+  <rect x="80" y="88" width="188" height="22" rx="11" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="80" y="130" width="220" height="10" rx="5" fill="#6A6F74"/>
+  <rect x="80" y="190" width="1120" height="132" rx="24" fill="#101214" stroke="#262A2E"/>
+  <rect x="120" y="230" width="140" height="14" rx="7" fill="#6A6F74"/>
+  <rect x="120" y="260" width="232" height="20" rx="10" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="80" y="354" width="1120" height="334" rx="24" fill="#101214" stroke="#262A2E"/>
+  <rect x="120" y="402" width="300" height="240" rx="20" fill="#171B1E"/>
+  <rect x="490" y="402" width="300" height="240" rx="20" fill="#171B1E"/>
+  <rect x="860" y="402" width="300" height="240" rx="20" fill="#171B1E"/>
+  <circle cx="180" cy="462" r="26" fill="#F2F2F2"/>
+  <circle cx="550" cy="462" r="26" fill="#F2F2F2"/>
+  <circle cx="920" cy="462" r="26" fill="#F2F2F2"/>
+  <rect x="150" y="518" width="150" height="16" rx="8" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="520" y="518" width="164" height="16" rx="8" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="890" y="518" width="150" height="16" rx="8" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="150" y="552" width="206" height="10" rx="5" fill="#646A6F"/>
+  <rect x="520" y="552" width="206" height="10" rx="5" fill="#646A6F"/>
+  <rect x="890" y="552" width="206" height="10" rx="5" fill="#646A6F"/>
+  <path d="M420 462H490" stroke="#7C8388" stroke-width="4" stroke-dasharray="10 12"/>
+  <path d="M790 462H860" stroke="#7C8388" stroke-width="4" stroke-dasharray="10 12"/>
+  <text x="640" y="736" text-anchor="middle" fill="#BBBBBB" font-family="Arial, sans-serif" font-size="26" letter-spacing="6">PROTOCOL PLACEHOLDER</text>
+  <defs>
+    <linearGradient id="bg" x1="640" y1="32" x2="640" y2="768" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111214"/>
+      <stop offset="1" stop-color="#09090A"/>
+    </linearGradient>
+  </defs>
+</svg>

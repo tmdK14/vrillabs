@@ -3,6 +3,7 @@ const multer   = require('multer');
 const { uploadBloodwork } = require('../controllers/uploadController');
 const { asyncHandler }    = require('../middleware/errorHandler');
 const { uploadLimiter }   = require('../middleware/rateLimiter');
+const { requireAuthenticatedUser } = require('../middleware/userAuth');
 
 const router = express.Router();
 
@@ -31,6 +32,7 @@ function multerErrorHandler(err, _req, res, next) {
 
 router.post(
   '/upload-bloodwork',
+  requireAuthenticatedUser,
   uploadLimiter,
   upload.single('file'),
   multerErrorHandler,

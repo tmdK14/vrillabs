@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../../components/Navbar';
+import { apiFetch } from '../../../lib/apiClient';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -346,9 +347,10 @@ function ResultsState({ data, username }) {
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AnalysisPage() {
-  const { query }    = useRouter();
+  const router = useRouter();
+  const { query }    = router;
   const { id }       = query;
-  const { data: session } = useSession();
+  const { data: session, status: sessionStatus } = useSession();
 
   const [data,    setData]    = useState(null);
   const [loading, setLoading] = useState(true);
@@ -356,13 +358,17 @@ export default function AnalysisPage() {
   const username = session?.user?.username || session?.user?.name || '';
 
   useEffect(() => {
+    if (sessionStatus === 'unauthenticated') {
+      router.replace('/lab/login');
+      return;
+    }
     if (!id) return;
 
     let interval;
 
     async function fetchAnalysis() {
       try {
-        const res = await fetch(`${API}/analysis/${id}`);
+        const res = await apiFetch(`/analysis/${id}`);
         if (res.status === 404) return; // still creating the record
 
         const json = await res.json();
@@ -381,7 +387,7 @@ export default function AnalysisPage() {
     fetchAnalysis();
     interval = setInterval(fetchAnalysis, 5000); // poll every 5s
     return () => clearInterval(interval);
-  }, [id]);
+  }, [id, router, sessionStatus]);
 
   const status = data?.status;
 

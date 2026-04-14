@@ -4,6 +4,20 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
+const REQUIRED_AUTH_ENV = [
+  'NEXTAUTH_SECRET',
+  'DISCORD_CLIENT_ID',
+  'DISCORD_CLIENT_SECRET',
+  'USER_API_TOKEN_SECRET',
+  'INTERNAL_API_SECRET',
+];
+
+for (const key of REQUIRED_AUTH_ENV) {
+  if (!process.env[key]) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+}
+
 export const authOptions = {
   providers: [
     DiscordProvider({

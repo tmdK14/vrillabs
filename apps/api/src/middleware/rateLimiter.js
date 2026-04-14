@@ -62,4 +62,49 @@ const otpVerifyLimiter = rateLimit({
   message: { error: 'Too many failed attempts. Please request a new code.' },
 });
 
-module.exports = { uploadLimiter, statusLimiter, adminLimiter, otpSendLimiter, otpVerifyLimiter };
+/**
+ * Analysis endpoints: 20 requests per 15 minutes per IP.
+ * Protects expensive Anthropic/Biohacker workloads.
+ */
+const analysisLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many analysis requests. Please try again later.' },
+});
+
+/**
+ * PDF generation: 10 requests per 15 minutes per IP.
+ * Prevents CPU and storage exhaustion.
+ */
+const pdfLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many PDF requests. Please try again later.' },
+});
+
+/**
+ * Payment verification: 15 requests per 15 minutes per IP.
+ * Protects price APIs and chain explorers from abuse.
+ */
+const paymentVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many payment verification attempts. Please try again later.' },
+});
+
+module.exports = {
+  uploadLimiter,
+  statusLimiter,
+  adminLimiter,
+  otpSendLimiter,
+  otpVerifyLimiter,
+  analysisLimiter,
+  pdfLimiter,
+  paymentVerifyLimiter,
+};

@@ -5,6 +5,7 @@ import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 import { getProtocolSections, normalizeBiohackerResult } from '../../lib/biohackerResult';
+import { apiFetch } from '../../lib/apiClient';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -143,7 +144,7 @@ function ResultsState({ result, onReset, patientName }) {
   async function handleDownloadPDF() {
     setPdfLoading(true);
     try {
-      const res = await fetch(`${API}/analysis/action-plan-pdf`, {
+      const res = await apiFetch('/analysis/action-plan-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -363,8 +364,6 @@ function FormState({ onSubmit, priorAnalysis }) {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('patientContext', JSON.stringify(buildPatientContext()));
-    if (session?.user?.discordId) formData.append('discord_id',       session.user.discordId);
-    if (session?.user?.email)     formData.append('email',            session.user.email);
     if (isFollowUp)               formData.append('priorAnalysisId',  priorAnalysis.id);
 
     onSubmit({ formData, mode: 'file' });
@@ -588,10 +587,8 @@ export default function TestPage() {
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
-    const userKey = session.user?.discordId || session.user?.email;
-    if (!userKey) return;
-    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
-      .then(r => r.json())
+    apiFetch('/payment/access/me')
+      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
       .then(data => {
         if (!data.hasAccess) { router.replace('/lab/checkout'); return; }
         if (!isFollowUp && data.hasInitialTest) router.replace('/lab/dashboard');
@@ -603,28 +600,28 @@ export default function TestPage() {
   useEffect(() => {
     const id = router.query.followUp;
     if (!id) return;
-    fetch(`${API}/biohacker/${id}`)
-      .then(r => r.json())
+    apiFetch(`/biohacker/${id}`)
+      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Could not load follow-up'))))
       .then(data => {
         if (data?.id) setPriorAnalysis(data);
       })
       .catch(() => {});
   }, [router.query.followUp]);
 
-  async function handleSubmit({ labData, patientContext, formData, mode, discord_id, email, priorAnalysisId }) {
+  async function handleSubmit({ labData, patientContext, formData, mode, priorAnalysisId }) {
     setState('loading');
     try {
       let res;
       if (mode === 'file') {
-        res = await fetch(`${API}/analysis/extract-and-run`, {
+        res = await apiFetch('/analysis/extract-and-run', {
           method: 'POST',
           body: formData,
         });
       } else {
-        res = await fetch(`${API}/analysis/engine`, {
+        res = await apiFetch('/analysis/engine', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ labData, patientContext, discord_id, email }),
+          body: JSON.stringify({ labData, patientContext, priorAnalysisId }),
         });
       }
       let json;
@@ -633,7 +630,6 @@ export default function TestPage() {
       } catch {
         throw new Error(`Server returned non-JSON response (status ${res.status})`);
       }
-      console.log('[biohacker] raw response:', JSON.stringify(json).slice(0, 500));
       if (!res.ok || !json.success) {
         throw new Error(json.error || `Analysis failed (${res.status})`);
       }

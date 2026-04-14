@@ -1,0 +1,43 @@
+<svg width="1280" height="800" viewBox="0 0 1280 800" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1280" height="800" fill="#060606"/>
+  <rect x="32" y="32" width="1216" height="736" rx="24" fill="url(#bg)"/>
+  <rect x="80" y="88" width="210" height="22" rx="11" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="80" y="130" width="160" height="10" rx="5" fill="#6A6F74"/>
+  <rect x="80" y="188" width="540" height="500" rx="24" fill="#101214" stroke="#262A2E"/>
+  <rect x="660" y="188" width="540" height="240" rx="24" fill="#101214" stroke="#262A2E"/>
+  <rect x="660" y="448" width="540" height="240" rx="24" fill="#101214" stroke="#262A2E"/>
+  <path d="M132 586C180 550 224 506 276 470C326 434 380 440 428 404C478 367 528 292 580 258" stroke="#F5F5F5" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="132" cy="586" r="10" fill="#F5F5F5"/>
+  <circle cx="276" cy="470" r="10" fill="#F5F5F5"/>
+  <circle cx="428" cy="404" r="10" fill="#F5F5F5"/>
+  <circle cx="580" cy="258" r="10" fill="#F5F5F5"/>
+  <rect x="708" y="240" width="110" height="10" rx="5" fill="#6A6F74"/>
+  <rect x="708" y="272" width="212" height="18" rx="9" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="708" y="318" width="444" height="18" rx="9" fill="url(#bar1)"/>
+  <rect x="708" y="350" width="388" height="18" rx="9" fill="url(#bar2)"/>
+  <rect x="708" y="382" width="272" height="18" rx="9" fill="url(#bar3)"/>
+  <rect x="708" y="500" width="110" height="10" rx="5" fill="#6A6F74"/>
+  <rect x="708" y="532" width="188" height="18" rx="9" fill="#F2F2F2" fill-opacity="0.92"/>
+  <rect x="708" y="578" width="140" height="68" rx="18" fill="#181C1F"/>
+  <rect x="868" y="578" width="140" height="68" rx="18" fill="#181C1F"/>
+  <rect x="1028" y="578" width="140" height="68" rx="18" fill="#181C1F"/>
+  <text x="640" y="736" text-anchor="middle" fill="#BBBBBB" font-family="Arial, sans-serif" font-size="26" letter-spacing="6">INSIGHTS PLACEHOLDER</text>
+  <defs>
+    <linearGradient id="bg" x1="640" y1="32" x2="640" y2="768" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#111214"/>
+      <stop offset="1" stop-color="#09090A"/>
+    </linearGradient>
+    <linearGradient id="bar1" x1="708" y1="327" x2="1152" y2="327" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5F5F5"/>
+      <stop offset="1" stop-color="#7E8489"/>
+    </linearGradient>
+    <linearGradient id="bar2" x1="708" y1="359" x2="1096" y2="359" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E0E0E0"/>
+      <stop offset="1" stop-color="#656B70"/>
+    </linearGradient>
+    <linearGradient id="bar3" x1="708" y1="391" x2="980" y2="391" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#CBCFD2"/>
+      <stop offset="1" stop-color="#52585D"/>
+    </linearGradient>
+  </defs>
+</svg>
