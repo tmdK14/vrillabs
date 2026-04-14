@@ -4,7 +4,7 @@ const db = require('../db');
 
 // ─── Constants ─────────────────────────────────────────────────────────────────
 
-const REQUIRED_USD   = 99;
+const REQUIRED_USD   = 49;
 const TOLERANCE_USD  = 3;   // allow $3 under to cover minor fee fluctuations
 const MIN_USD        = REQUIRED_USD - TOLERANCE_USD;
 

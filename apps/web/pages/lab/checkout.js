@@ -132,7 +132,7 @@ export default function CheckoutPage() {
 
   // Native token amount at current price
   const nativeAmt = prices
-    ? (99 / (chain === 'eth' ? prices.eth : prices.sol)).toFixed(4)
+    ? (49 / (chain === 'eth' ? prices.eth : prices.sol)).toFixed(4)
     : null;
 
   return (
@@ -185,12 +185,12 @@ export default function CheckoutPage() {
 
                 <div style={s.lineItem}>
                   <span style={s.lineLabel}>Biomarkers & Precision Medicine</span>
-                  <span style={s.linePrice}>$99</span>
+                  <span style={s.linePrice}>$49</span>
                 </div>
                 <div style={s.divider} />
                 <div style={{ ...s.lineItem, marginBottom: 0 }}>
                   <span style={{ ...s.lineLabel, fontWeight: 700, color: '#fff' }}>Total</span>
-                  <span style={{ ...s.linePrice, fontSize: 22, fontWeight: 700 }}>$99</span>
+                  <span style={{ ...s.linePrice, fontSize: 22, fontWeight: 700 }}>$49</span>
                 </div>
 
                 <div style={s.divider} />
@@ -256,7 +256,7 @@ export default function CheckoutPage() {
                                   )}
                                 </span>
                               ) : (
-                                <span style={s.tokenAmt}>99.00 {t}</span>
+                                <span style={s.tokenAmt}>49.00 {t}</span>
                               )}
                             </div>
                           );
@@ -265,7 +265,7 @@ export default function CheckoutPage() {
 
                       <div style={s.divider} />
                       <p style={{ ...s.hint, color: 'rgba(255,255,255,0.25)' }}>
-                        Send <strong style={{ color: 'rgba(255,255,255,0.5)' }}>exactly $99</strong> worth
+                        Send <strong style={{ color: 'rgba(255,255,255,0.5)' }}>exactly $49</strong> worth
                         of any accepted token to the wallet above, then paste your transaction
                         hash below. Payments under $96 will be rejected.
                       </p>
