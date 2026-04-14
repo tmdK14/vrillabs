@@ -387,7 +387,7 @@ async function extractAndRun(req, res) {
   const result = await analyzeBiohackerLab({
     labData,
     patientContext,
-    apiKey: process.env.BIOHACKER_API_KEY,
+    apiKey: process.env.ANTHROPIC_API_KEY,
   });
 
   if (!result.success) {
@@ -431,7 +431,7 @@ async function runEngineAnalysis(req, res) {
   const result = await analyzeBiohackerLab({
     labData,
     patientContext,
-    apiKey: process.env.BIOHACKER_API_KEY,
+    apiKey: process.env.ANTHROPIC_API_KEY,
   });
 
   if (!result.success) {
