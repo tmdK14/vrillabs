@@ -101,7 +101,7 @@ export default function LabPage() {
 
             {/* 02 — Biomarker Test */}
             {hasAccess && !hasInitialTest ? (
-              <Link href="/lab/order" className={card} style={{ background: '#050505' }}>
+              <Link href="/lab/test" className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
                   <p className={tag}>Biomarker Testing</p>
