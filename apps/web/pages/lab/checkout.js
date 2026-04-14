@@ -523,7 +523,7 @@ export default function CheckoutPage() {
               <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', lineHeight: 1.7, marginBottom: 32 }}>
                 Your Biomarkers & Precision Medicine test is now active. Begin your initial test whenever you're ready.
               </p>
-              <Link href="/lab/test" style={{
+              <Link href="/lab/order" style={{
                 display: 'inline-flex', alignItems: 'center', gap: 10,
                 fontSize: 12, letterSpacing: '0.2em', textTransform: 'uppercase',
                 color: '#000', background: '#fff',
@@ -568,7 +568,7 @@ export default function CheckoutPage() {
         <main style={{ paddingTop: 108, paddingBottom: 96, paddingLeft: 32, paddingRight: 32, maxWidth: 1080, margin: '0 auto' }}>
 
           {/* Back */}
-          <Link href="/lab" style={{
+          <Link href="/lab/order" style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
             fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase',
             color: 'rgba(255,255,255,0.22)', textDecoration: 'none', marginBottom: 44,
