@@ -124,10 +124,10 @@ async function getUsdPriceData(asset, { allowStale = false } = {}) {
 }
 
 // ─── Ethereum JSON-RPC helpers ────────────────────────────────────────────────
-// Use public JSON-RPC nodes directly — no Etherscan API key needed, no rate limits.
-// The receipt logs contain the ERC-20 Transfer events we need to verify payment.
+// Primary: Etherscan proxy (API key set on Railway).
+// Fallbacks: three public JSON-RPC nodes in case Etherscan is unreachable.
 
-const ETH_RPC_ENDPOINTS = [
+const ETH_RPC_FALLBACKS = [
   'https://eth.llamarpc.com',
   'https://cloudflare-eth.com',
   'https://rpc.ankr.com/eth',
@@ -146,8 +146,29 @@ async function ethJsonRpc(endpoint, method, params) {
 }
 
 async function ethRpcCall(method, params) {
-  // Try each endpoint in order; move on if one errors
-  for (const endpoint of ETH_RPC_ENDPOINTS) {
+  // 1. Try Etherscan proxy first (authenticated, higher limits)
+  const key = process.env.ETHERSCAN_API_KEY;
+  if (key) {
+    try {
+      const etherscanMethod = method === 'eth_getTransactionByHash'
+        ? 'eth_getTransactionByHash'
+        : 'eth_getTransactionReceipt';
+      const url = new URL('https://api.etherscan.io/api');
+      url.searchParams.set('module',  'proxy');
+      url.searchParams.set('action',  etherscanMethod);
+      url.searchParams.set('txhash',  params[0]);
+      url.searchParams.set('apikey',  key);
+      const r = await fetch(url.toString());
+      if (r.ok) {
+        const data = await r.json();
+        // Proxy responses are JSON-RPC style (result field), not status/message
+        if (data.result !== undefined) return data.result ?? null;
+      }
+    } catch {}
+  }
+
+  // 2. Fall back to public JSON-RPC nodes
+  for (const endpoint of ETH_RPC_FALLBACKS) {
     try {
       return await ethJsonRpc(endpoint, method, params);
     } catch {}
