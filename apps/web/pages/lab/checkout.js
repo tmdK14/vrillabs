@@ -142,6 +142,7 @@ export default function CheckoutPage() {
   const [success, setSuccess]           = useState(false);
   const [walletStatus, setWalletStatus] = useState('idle'); // 'idle'|'connecting'|'sending'|'waiting'
   const [walletError, setWalletError]   = useState('');
+  const [previewSlide, setPreviewSlide] = useState(0);
 
   const chainCfg   = CHAINS[chain];
   const chainPrice = prices ? (chain === 'eth' ? prices.eth : prices.sol) : null;
@@ -599,22 +600,68 @@ export default function CheckoutPage() {
                     What you'll unlock
                   </p>
 
-                  {/* ── Preview image ──────────────────────────────────── */}
-                  {/* Drop your image into /public/checkout-preview.png */}
+                  {/* ── Preview carousel (3 slides) ───────────────────── */}
                   <div style={{ position: 'relative' }}>
-                    <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 8, overflow: 'hidden' }}>
-                      <img
-                        src="/checkout-preview.svg"
-                        alt="Dashboard preview"
-                        style={{
-                          width: '100%',
-                          height: '100%',
-                          objectFit: 'cover',
-                          display: 'block',
-                        }}
-                      />
+
+                    {/* Slide window */}
+                    <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 8, overflow: 'hidden', background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.07)' }}>
+                      {/* Slide 0 */}
+                      {previewSlide === 0 && (
+                        <div style={{ width: '100%', height: '100%' }} />
+                      )}
+                      {/* Slide 1 */}
+                      {previewSlide === 1 && (
+                        <div style={{ width: '100%', height: '100%' }} />
+                      )}
+                      {/* Slide 2 */}
+                      {previewSlide === 2 && (
+                        <div style={{ width: '100%', height: '100%' }} />
+                      )}
                     </div>
-                    {/* DEAD CODE BELOW — tablet mockup replaced by image above */}
+
+                    {/* Prev arrow */}
+                    {previewSlide > 0 && (
+                      <button
+                        onClick={() => setPreviewSlide(s => s - 1)}
+                        style={{
+                          position: 'absolute', left: 8, top: '50%', transform: 'translateY(-50%)',
+                          background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: '50%', width: 30, height: 30, cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 14,
+                        }}
+                      >‹</button>
+                    )}
+
+                    {/* Next arrow */}
+                    {previewSlide < 2 && (
+                      <button
+                        onClick={() => setPreviewSlide(s => s + 1)}
+                        style={{
+                          position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)',
+                          background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.12)',
+                          borderRadius: '50%', width: 30, height: 30, cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 14,
+                        }}
+                      >›</button>
+                    )}
+
+                    {/* Dot indicators */}
+                    <div style={{ position: 'absolute', bottom: 10, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
+                      {[0, 1, 2].map(i => (
+                        <button
+                          key={i}
+                          onClick={() => setPreviewSlide(i)}
+                          style={{
+                            width: previewSlide === i ? 18 : 6, height: 6,
+                            borderRadius: 3, border: 'none', cursor: 'pointer', padding: 0,
+                            background: previewSlide === i ? '#34c759' : 'rgba(255,255,255,0.25)',
+                            transition: 'width 0.2s, background 0.2s',
+                          }}
+                        />
+                      ))}
+                    </div>
+
+                    {/* DEAD CODE BELOW — tablet mockup kept for reference */}
                     {false && <div style={{
                       position: 'relative', zIndex: 1,
                       background: 'linear-gradient(155deg, #2e2e30 0%, #18181a 100%)',
