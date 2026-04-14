@@ -287,4 +287,15 @@ async function verifyPayment(req, res) {
   });
 }
 
-module.exports = { getPrices, checkAccess, verifyPayment };
+/**
+ * GET /admin/payments
+ * Lists all confirmed crypto payments (admin only).
+ */
+async function listPayments(req, res) {
+  const { rows } = await db.query(
+    `SELECT * FROM crypto_payments ORDER BY created_at DESC LIMIT 200`
+  );
+  res.json(rows);
+}
+
+module.exports = { getPrices, checkAccess, verifyPayment, listPayments };
