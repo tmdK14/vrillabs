@@ -123,26 +123,36 @@ async function getUsdPriceData(asset, { allowStale = false } = {}) {
   throw new Error(`Could not fetch ${asset} price`);
 }
 
-// ─── Etherscan helpers ────────────────────────────────────────────────────────
+// ─── Ethereum JSON-RPC helpers ────────────────────────────────────────────────
+// Use public JSON-RPC nodes directly — no Etherscan API key needed, no rate limits.
+// The receipt logs contain the ERC-20 Transfer events we need to verify payment.
 
-async function etherscanCall(params, { allowNull = false } = {}) {
-  const key = process.env.ETHERSCAN_API_KEY;
-  const url = new URL('https://api.etherscan.io/api');
-  Object.entries({ ...params, apikey: key || '' }).forEach(([k, v]) => url.searchParams.set(k, v));
+const ETH_RPC_ENDPOINTS = [
+  'https://eth.llamarpc.com',
+  'https://cloudflare-eth.com',
+  'https://rpc.ankr.com/eth',
+];
 
-  const r = await fetch(url.toString());
-  if (!r.ok) throw new Error('UNAVAILABLE');
+async function ethJsonRpc(endpoint, method, params) {
+  const r = await fetch(endpoint, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  if (!r.ok) throw new Error('RPC_ERROR');
+  const { result, error } = await r.json();
+  if (error) throw new Error('RPC_ERROR');
+  return result ?? null;
+}
 
-  const data = await r.json();
-
-  // Rate-limit or other NOTOK responses — signal caller to retry
-  if (data.status === '0' && !['No transactions found', 'No records found'].includes(data.message)) {
-    throw new Error('RATE_LIMITED');
+async function ethRpcCall(method, params) {
+  // Try each endpoint in order; move on if one errors
+  for (const endpoint of ETH_RPC_ENDPOINTS) {
+    try {
+      return await ethJsonRpc(endpoint, method, params);
+    } catch {}
   }
-
-  // Proxy methods (eth_getTransaction*) return { result } without status field
-  if (allowNull) return data.result ?? null;
-  return data.result;
+  throw new Error('Ethereum verification is temporarily unavailable');
 }
 
 // ─── ETH chain verification ────────────────────────────────────────────────────
@@ -150,8 +160,9 @@ async function etherscanCall(params, { allowNull = false } = {}) {
 async function verifyEthTx(txHash, ourWallet) {
   const wallet = ourWallet.toLowerCase();
 
-  // ETH transactions can take minutes to mine and Etherscan rate-limits
-  // aggressively on the free tier. Retry up to 10 times with 6 s gaps (60 s).
+  // ETH transactions can take minutes to mine.
+  // Poll via direct JSON-RPC (no API key / no Etherscan rate limits).
+  // Retry up to 10 times with 6 s gaps (60 s total).
   const MAX_ATTEMPTS = 10;
   const DELAY_MS     = 6_000;
 
@@ -160,15 +171,14 @@ async function verifyEthTx(txHash, ourWallet) {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
       [tx, receipt] = await Promise.all([
-        etherscanCall({ module: 'proxy', action: 'eth_getTransactionByHash', txhash: txHash }, { allowNull: true }),
-        etherscanCall({ module: 'proxy', action: 'eth_getTransactionReceipt', txhash: txHash }, { allowNull: true }),
+        ethRpcCall('eth_getTransactionByHash',  [txHash]),
+        ethRpcCall('eth_getTransactionReceipt', [txHash]),
       ]);
     } catch (err) {
-      if (err.message === 'UNAVAILABLE') throw new Error('Ethereum verification is temporarily unavailable');
-      // RATE_LIMITED — fall through to retry
+      // All RPC endpoints failed — surface immediately, no point retrying
+      throw new Error('Ethereum verification is temporarily unavailable');
     }
 
-    // tx found and mined — proceed to validation
     if (tx?.hash && receipt) break;
 
     if (attempt < MAX_ATTEMPTS) await new Promise(res => setTimeout(res, DELAY_MS));
