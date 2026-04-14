@@ -3,6 +3,33 @@
 const https      = require('https');
 const db         = require('../db');
 const { pool }   = db;
+const {
+  Connection,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  LAMPORTS_PER_SOL,
+} = require('@solana/web3.js');
+
+// ─── Solana program IDs ───────────────────────────────────────────────────────
+const TOKEN_PROGRAM_ID  = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
+const ASSOC_TOKEN_PROG  = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJe1bea');
+
+// Reverse-lookup by symbol → mint address
+const SPL_MINTS = {
+  usdc: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
+  usdt: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
+};
+
+// Derive associated token address without @solana/spl-token
+function getATA(mint, owner) {
+  const [address] = PublicKey.findProgramAddressSync(
+    [owner.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mint.toBuffer()],
+    ASSOC_TOKEN_PROG,
+  );
+  return address;
+}
 
 // ─── HTTP helper ──────────────────────────────────────────────────────────────
 
@@ -355,6 +382,104 @@ async function verifyPayment(req, res) {
 }
 
 /**
+ * POST /payment/build-sol-tx  (requires authenticated user token)
+ * Body: { token: 'sol'|'usdc'|'usdt', userPubkey: string }
+ *
+ * Builds a Solana transaction on the server (recipient & amount are server-
+ * controlled) and returns the base64-serialised, unsigned transaction so the
+ * frontend wallet (Phantom) can sign & send it without any user-supplied
+ * amount or address.  Security: backend still independently verifies the
+ * resulting on-chain transaction via /payment/verify before granting access.
+ */
+async function buildSolTx(req, res) {
+  const { token, userPubkey } = req.body;
+  const tokenLower = (token || '').toLowerCase();
+
+  if (!['sol', 'usdc', 'usdt'].includes(tokenLower)) {
+    return res.status(400).json({ error: 'token must be sol, usdc, or usdt' });
+  }
+  if (!userPubkey || typeof userPubkey !== 'string') {
+    return res.status(400).json({ error: 'userPubkey is required' });
+  }
+
+  const ourWallet = process.env.SOL_WALLET;
+  if (!ourWallet) {
+    return res.status(500).json({ error: 'SOL_WALLET not configured' });
+  }
+
+  let payer, recipient;
+  try {
+    payer     = new PublicKey(userPubkey);
+    recipient = new PublicKey(ourWallet);
+  } catch {
+    return res.status(400).json({ error: 'Invalid userPubkey' });
+  }
+
+  const rpc        = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+  const connection = new Connection(rpc, 'confirmed');
+
+  const { blockhash, lastValidBlockHeight } =
+    await connection.getLatestBlockhash('confirmed');
+
+  const tx = new Transaction({ recentBlockhash: blockhash, feePayer: payer });
+
+  if (tokenLower === 'sol') {
+    // Native SOL: amount derived server-side from live price
+    const { price: solPrice } = await getUsdPriceData('solana', { allowStale: true });
+    const lamports = Math.ceil((REQUIRED_USD / solPrice) * LAMPORTS_PER_SOL);
+    tx.add(
+      SystemProgram.transfer({ fromPubkey: payer, toPubkey: recipient, lamports }),
+    );
+  } else {
+    // SPL token (USDC / USDT): exactly $49 in atomic units (6 decimals)
+    const mint   = new PublicKey(SPL_MINTS[tokenLower]);
+    const amount = BigInt(REQUIRED_USD * 1_000_000); // 49_000_000
+
+    const fromATA = getATA(mint, payer);
+    const toATA   = getATA(mint, recipient);
+
+    // If recipient ATA doesn't exist yet, include a create instruction so
+    // the user's wallet funds the rent (~0.002 SOL, standard practice).
+    const toATAInfo = await connection.getAccountInfo(toATA);
+    if (!toATAInfo) {
+      tx.add(new TransactionInstruction({
+        keys: [
+          { pubkey: payer,                                                          isSigner: true,  isWritable: true  },
+          { pubkey: toATA,                                                          isSigner: false, isWritable: true  },
+          { pubkey: recipient,                                                      isSigner: false, isWritable: false },
+          { pubkey: mint,                                                           isSigner: false, isWritable: false },
+          { pubkey: new PublicKey('11111111111111111111111111111111'),               isSigner: false, isWritable: false },
+          { pubkey: TOKEN_PROGRAM_ID,                                               isSigner: false, isWritable: false },
+        ],
+        programId: ASSOC_TOKEN_PROG,
+        data: Buffer.alloc(0),
+      }));
+    }
+
+    // Raw SPL Transfer (instruction index 3 + u64 LE amount)
+    const ixData = Buffer.alloc(9);
+    ixData.writeUInt8(3, 0);
+    ixData.writeBigUInt64LE(amount, 1);
+
+    tx.add(new TransactionInstruction({
+      keys: [
+        { pubkey: fromATA, isSigner: false, isWritable: true  },
+        { pubkey: toATA,   isSigner: false, isWritable: true  },
+        { pubkey: payer,   isSigner: true,  isWritable: false },
+      ],
+      programId: TOKEN_PROGRAM_ID,
+      data: ixData,
+    }));
+  }
+
+  const serialized = tx.serialize({ requireAllSignatures: false });
+  return res.json({
+    tx:                   serialized.toString('base64'),
+    lastValidBlockHeight,
+  });
+}
+
+/**
  * GET /admin/payments
  * Lists all confirmed crypto payments (admin only).
  */
@@ -365,4 +490,4 @@ async function listPayments(req, res) {
   res.json(rows);
 }
 
-module.exports = { getPrices, checkAccess, verifyPayment, listPayments };
+module.exports = { getPrices, checkAccess, verifyPayment, buildSolTx, listPayments };

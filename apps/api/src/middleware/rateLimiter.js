@@ -98,6 +98,18 @@ const paymentVerifyLimiter = rateLimit({
   message: { error: 'Too many payment verification attempts. Please try again later.' },
 });
 
+/**
+ * Build Solana transaction: 10 requests per 15 minutes per IP.
+ * Each call hits the Solana RPC to fetch blockhash and ATA state.
+ */
+const buildTxLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many transaction build requests. Please try again later.' },
+});
+
 module.exports = {
   uploadLimiter,
   statusLimiter,
@@ -107,4 +119,5 @@ module.exports = {
   analysisLimiter,
   pdfLimiter,
   paymentVerifyLimiter,
+  buildTxLimiter,
 };

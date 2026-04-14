@@ -149,18 +149,24 @@ export default function CheckoutPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const [chain, setChain]             = useState('eth');
-  const [prices, setPrices]           = useState(null);
-  const [lastUpdated, setLastUpdated] = useState(null);
-  const [secsAgo, setSecsAgo]         = useState(0);
-  const [txHash, setTxHash]           = useState('');
-  const [verifying, setVerifying]     = useState(false);
-  const [error, setError]             = useState('');
-  const [success, setSuccess]         = useState(false);
+  const [chain, setChain]               = useState('eth');
+  const [selectedToken, setSelectedToken] = useState('USDC');
+  const [prices, setPrices]             = useState(null);
+  const [lastUpdated, setLastUpdated]   = useState(null);
+  const [secsAgo, setSecsAgo]           = useState(0);
+  const [txHash, setTxHash]             = useState('');
+  const [verifying, setVerifying]       = useState(false);
+  const [error, setError]               = useState('');
+  const [success, setSuccess]           = useState(false);
+  const [walletStatus, setWalletStatus] = useState('idle'); // 'idle'|'connecting'|'sending'|'waiting'
+  const [walletError, setWalletError]   = useState('');
 
   const chainCfg   = CHAINS[chain];
   const chainPrice = prices ? (chain === 'eth' ? prices.eth : prices.sol) : null;
   const nativeAmt  = chainPrice ? (49 / chainPrice).toFixed(4) : null;
+
+  // Reset selected token when chain changes (both support USDC)
+  useEffect(() => { setSelectedToken('USDC'); setWalletError(''); }, [chain]);
 
   // Auth gate
   useEffect(() => {
@@ -197,8 +203,9 @@ export default function CheckoutPage() {
     return () => clearInterval(t);
   }, [lastUpdated]);
 
-  async function handleVerify() {
-    const hash = txHash.trim();
+  // hashOverride is used by wallet pay functions so we don't rely on state timing
+  async function handleVerify(hashOverride) {
+    const hash = (hashOverride !== undefined ? hashOverride : txHash).trim();
     if (!hash) { setError('Paste your transaction hash or signature first.'); return; }
     setVerifying(true);
     setError('');
@@ -215,7 +222,109 @@ export default function CheckoutPage() {
       setError('Network error. Please try again.');
     } finally {
       setVerifying(false);
+      setWalletStatus('idle');
     }
+  }
+
+  // ── ETH wallet payment (MetaMask / window.ethereum) ─────────────────────────
+  async function payWithEth(token) {
+    if (typeof window === 'undefined' || !window.ethereum) {
+      setWalletError('MetaMask not detected. Install MetaMask or paste your tx hash below.');
+      return;
+    }
+    setWalletStatus('connecting');
+    setWalletError('');
+    setError('');
+    try {
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const from = accounts[0];
+      const to   = ETH_WALLET;
+      if (!to) throw new Error('Recipient wallet not configured — contact support.');
+
+      setWalletStatus('sending');
+      let hash;
+
+      if (token === 'ETH') {
+        // Native ETH — amount derived from live price
+        const ethPrice  = prices?.eth;
+        if (!ethPrice) throw new Error('Price unavailable — please wait for price to load.');
+        const weiAmount = Math.ceil((49 / ethPrice) * 1e18);
+        const valueHex  = '0x' + weiAmount.toString(16);
+        hash = await window.ethereum.request({
+          method: 'eth_sendTransaction',
+          params: [{ from, to, value: valueHex }],
+        });
+      } else {
+        // ERC-20 (USDC or USDT) — exactly $49.00 = 49_000_000 atomic units
+        const CONTRACT = token === 'USDC'
+          ? '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48'
+          : '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+        // ABI-encode transfer(address,uint256)
+        const paddedTo  = to.replace('0x', '').toLowerCase().padStart(64, '0');
+        const paddedAmt = (49_000_000).toString(16).padStart(64, '0');
+        const data      = '0xa9059cbb' + paddedTo + paddedAmt;
+        hash = await window.ethereum.request({
+          method: 'eth_sendTransaction',
+          params: [{ from, to: CONTRACT, data }],
+        });
+      }
+
+      setWalletStatus('waiting');
+      setTxHash(hash);
+      await handleVerify(hash);
+    } catch (err) {
+      const msg = err?.code === 4001 ? 'Transaction cancelled.' : (err?.message || 'Wallet error — please try again.');
+      setWalletError(msg);
+      setWalletStatus('idle');
+    }
+  }
+
+  // ── SOL wallet payment (Phantom / window.solana) ──────────────────────────
+  async function payWithSol(token) {
+    if (typeof window === 'undefined' || !window.solana) {
+      setWalletError('Phantom not detected. Install Phantom or paste your tx signature below.');
+      return;
+    }
+    setWalletStatus('connecting');
+    setWalletError('');
+    setError('');
+    try {
+      const { publicKey } = await window.solana.connect();
+      const userPubkey    = publicKey.toString();
+
+      // Backend builds the transaction with server-controlled recipient & amount
+      setWalletStatus('sending');
+      const buildRes = await apiFetch('/payment/build-sol-tx', {
+        method:  'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ token: token.toLowerCase(), userPubkey }),
+      });
+      if (!buildRes.ok) {
+        const d = await buildRes.json().catch(() => ({}));
+        throw new Error(d.error || 'Failed to build transaction');
+      }
+      const { tx: txBase64 } = await buildRes.json();
+
+      // Deserialise and send via Phantom
+      const { Transaction } = await import('@solana/web3.js');
+      const txBytes    = Buffer.from(txBase64, 'base64');
+      const transaction = Transaction.from(txBytes);
+      const { signature } = await window.solana.signAndSendTransaction(transaction);
+
+      setWalletStatus('waiting');
+      setTxHash(signature);
+      await handleVerify(signature);
+    } catch (err) {
+      const cancelled = err?.code === 4001 || /rejected|cancelled|cancel/i.test(err?.message || '');
+      const msg = cancelled ? 'Transaction cancelled.' : (err?.message || 'Wallet error — please try again.');
+      setWalletError(msg);
+      setWalletStatus('idle');
+    }
+  }
+
+  function handleWalletPay() {
+    if (chain === 'eth') payWithEth(selectedToken);
+    else                  payWithSol(selectedToken);
   }
 
   if (status === 'loading' || status === 'unauthenticated') {
@@ -295,9 +404,11 @@ export default function CheckoutPage() {
             0%   { opacity:1; transform:scale(1.9); background:rgba(255,255,255,0.85); }
             100% { opacity:.5; transform:scale(1);   background:rgba(255,255,255,0.3); }
           }
-          .chain-card:hover { border-color: rgba(255,255,255,0.22) !important; background: rgba(255,255,255,0.04) !important; }
-          .token-row:hover  { background: rgba(255,255,255,0.04) !important; }
-          .verify-btn:hover:not(:disabled) { opacity: 0.88 !important; }
+          .chain-card:hover   { border-color: rgba(255,255,255,0.22) !important; background: rgba(255,255,255,0.04) !important; }
+          .token-row:hover    { background: rgba(255,255,255,0.04) !important; }
+          .token-row-sel:hover { background: rgba(255,255,255,0.06) !important; }
+          .verify-btn:hover:not(:disabled)  { opacity: 0.88 !important; }
+          .wallet-btn:hover:not(:disabled)  { opacity: 0.88 !important; }
         `}</style>
       </Head>
 
@@ -573,17 +684,27 @@ export default function CheckoutPage() {
 
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {chainCfg.tokens.map(t => {
-                        const isNative = t === chainCfg.native;
-                        const sendAmt  = isNative ? nativeAmt : '49.00';
+                        const isNative  = t === chainCfg.native;
+                        const sendAmt   = isNative ? nativeAmt : '49.00';
+                        const isSel     = selectedToken === t;
                         return (
-                          <div key={t} className="token-row" style={{
-                            display: 'flex', alignItems: 'center', gap: 12,
-                            padding: '11px 14px',
-                            border: '1px solid rgba(255,255,255,0.08)',
-                            background: 'rgba(255,255,255,0.02)',
-                            borderRadius: 4,
-                            transition: 'background 0.12s',
-                          }}>
+                          <button
+                            key={t}
+                            className={isSel ? 'token-row-sel' : 'token-row'}
+                            onClick={() => { setSelectedToken(t); setWalletError(''); }}
+                            style={{
+                              display: 'flex', alignItems: 'center', gap: 12,
+                              padding: '11px 14px',
+                              border: `1px solid ${isSel ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.08)'}`,
+                              background: isSel ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)',
+                              borderRadius: 4,
+                              transition: 'all 0.12s',
+                              cursor: 'pointer',
+                              textAlign: 'left',
+                              width: '100%',
+                              fontFamily: 'inherit',
+                            }}
+                          >
                             <TokenIcon symbol={t} size={28} />
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <p style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.85)', margin: 0 }}>{t}</p>
@@ -596,11 +717,17 @@ export default function CheckoutPage() {
                             <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: sendAmt ? '#fff' : 'rgba(255,255,255,0.3)', marginRight: 8 }}>
                               {sendAmt ? `${sendAmt} ${t}` : '…'}
                             </span>
-                            {sendAmt && <CopyButton text={sendAmt} compact />}
-                          </div>
+                            {isSel && (
+                              <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff', flexShrink: 0 }} />
+                            )}
+                            {!isSel && sendAmt && <CopyButton text={sendAmt} compact />}
+                          </button>
                         );
                       })}
                     </div>
+                    <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.22)', marginTop: 10 }}>
+                      Tap a token to select it, then click <strong style={{ color: 'rgba(255,255,255,0.4)' }}>Pay with Wallet</strong> below.
+                    </p>
 
                     <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', lineHeight: 1.65, marginTop: 14, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                       Send the exact amount shown. Payments below $46 will be rejected. USDC and USDT amounts are fixed; native token amounts update with market price.
@@ -614,8 +741,118 @@ export default function CheckoutPage() {
               {/* Step 3 — Confirm */}
               <div style={card}>
                 <p style={eyebrow}>Step 3 — Confirm payment</p>
-                <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 12 }}>
-                  After sending, paste your transaction {chain === 'eth' ? 'hash' : 'signature'} below:
+
+                {/* ── Wallet pay (primary) ─────────────────────────────── */}
+                <div style={{ marginBottom: 20 }}>
+                  <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 12 }}>
+                    Pay {selectedToken} via your connected wallet — no copy-paste required.
+                  </p>
+
+                  {/* Wallet pay button */}
+                  <button
+                    className="wallet-btn"
+                    onClick={handleWalletPay}
+                    disabled={walletStatus !== 'idle' || verifying}
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                      width: '100%', padding: '15px 0',
+                      fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase',
+                      color: '#000', background: '#fff',
+                      border: 'none',
+                      cursor: walletStatus !== 'idle' || verifying ? 'not-allowed' : 'pointer',
+                      fontFamily: 'inherit', fontWeight: 700,
+                      opacity: walletStatus !== 'idle' || verifying ? 0.4 : 1,
+                      transition: 'opacity 0.15s',
+                      borderRadius: 3,
+                    }}
+                  >
+                    {walletStatus === 'connecting' ? (
+                      <>
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                          <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
+                          <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                        </svg>
+                        Connecting wallet…
+                      </>
+                    ) : walletStatus === 'sending' ? (
+                      <>
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                          <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
+                          <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                        </svg>
+                        Confirm in wallet…
+                      </>
+                    ) : walletStatus === 'waiting' || verifying ? (
+                      <>
+                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                          <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
+                          <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                        </svg>
+                        Verifying on-chain…
+                      </>
+                    ) : (
+                      <>
+                        <img
+                          src={chain === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL}
+                          alt={chain} width={16} height={16}
+                          style={{ objectFit: 'contain', display: 'block' }}
+                        />
+                        Pay {selectedToken} with {chain === 'eth' ? 'MetaMask' : 'Phantom'}
+                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                          <path d="M2 6h8M6 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                      </>
+                    )}
+                  </button>
+
+                  {/* Wallet-specific error */}
+                  {walletError && (
+                    <div style={{
+                      display: 'flex', alignItems: 'flex-start', gap: 8,
+                      padding: '9px 12px', marginTop: 10,
+                      background: 'rgba(220,60,60,0.07)', border: '1px solid rgba(220,60,60,0.18)',
+                      borderRadius: 3,
+                    }}>
+                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
+                        <circle cx="7" cy="7" r="6" stroke="rgba(220,80,80,0.7)" strokeWidth="1.3"/>
+                        <path d="M7 4v3.5M7 9.5v.5" stroke="rgba(220,80,80,0.8)" strokeWidth="1.3" strokeLinecap="round"/>
+                      </svg>
+                      <p style={{ fontSize: 11, color: 'rgba(220,100,100,0.9)', lineHeight: 1.55, margin: 0 }}>{walletError}</p>
+                    </div>
+                  )}
+
+                  {/* Explorer link when tx is in-flight */}
+                  {txHash.trim() && (walletStatus === 'waiting' || verifying) && (
+                    <a
+                      href={chainCfg.explorer(txHash.trim())}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-flex', alignItems: 'center', gap: 5,
+                        marginTop: 10, fontSize: 11, color: 'rgba(255,255,255,0.28)',
+                        textDecoration: 'none', letterSpacing: '0.08em',
+                      }}
+                    >
+                      <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                        <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M8 1h3m0 0v3m0-3L5 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                      Tracking on {chainCfg.explorerName}…
+                    </a>
+                  )}
+                </div>
+
+                {/* ── Divider ───────────────────────────────────────────── */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
+                  <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.07)' }} />
+                  <span style={{ fontSize: 10, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.2)', textTransform: 'uppercase' }}>
+                    or paste manually
+                  </span>
+                  <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.07)' }} />
+                </div>
+
+                {/* ── Manual hash input (fallback) ─────────────────────── */}
+                <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.28)', marginBottom: 10 }}>
+                  Already sent? Paste your transaction {chain === 'eth' ? 'hash' : 'signature'} below:
                 </p>
 
                 <input
@@ -650,25 +887,26 @@ export default function CheckoutPage() {
 
                 <button
                   className="verify-btn"
-                  onClick={handleVerify}
-                  disabled={verifying || !txHash.trim()}
+                  onClick={() => handleVerify()}
+                  disabled={verifying || walletStatus !== 'idle' || !txHash.trim()}
                   style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    width: '100%', padding: '14px 0',
+                    width: '100%', padding: '13px 0',
                     fontSize: 12, letterSpacing: '0.2em', textTransform: 'uppercase',
-                    color: '#000', background: '#fff',
-                    border: 'none', cursor: verifying || !txHash.trim() ? 'not-allowed' : 'pointer',
-                    fontFamily: 'inherit', fontWeight: 700,
-                    opacity: verifying || !txHash.trim() ? 0.35 : 1,
+                    color: '#fff', background: 'transparent',
+                    border: '1px solid rgba(255,255,255,0.2)',
+                    cursor: verifying || walletStatus !== 'idle' || !txHash.trim() ? 'not-allowed' : 'pointer',
+                    fontFamily: 'inherit', fontWeight: 600,
+                    opacity: verifying || walletStatus !== 'idle' || !txHash.trim() ? 0.3 : 1,
                     transition: 'opacity 0.15s',
                     borderRadius: 3,
                   }}
                 >
-                  {verifying ? (
+                  {verifying && walletStatus === 'idle' ? (
                     <>
                       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
-                        <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
-                        <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                        <circle cx="7" cy="7" r="5.5" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5"/>
+                        <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#fff" strokeWidth="1.5" strokeLinecap="round"/>
                       </svg>
                       Verifying on-chain…
                     </>
@@ -682,7 +920,7 @@ export default function CheckoutPage() {
                   )}
                 </button>
 
-                {txHash.trim() && (
+                {txHash.trim() && walletStatus === 'idle' && (
                   <a
                     href={chainCfg.explorer(txHash.trim())}
                     target="_blank"
