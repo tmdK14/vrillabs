@@ -8,6 +8,7 @@
     "start": "next start"
   },
   "dependencies": {
+    "@solana/web3.js": "^1.98.4",
     "jspdf": "^4.2.1",
     "next": "15.5.15",
     "next-auth": "^4.24.13",
