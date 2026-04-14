@@ -2,30 +2,6 @@
 const nextConfig = {
   reactStrictMode: true,
 
-  webpack(config, { isServer }) {
-    if (!isServer) {
-      // @solana/web3.js references Node.js built-ins that webpack 5 no longer
-      // polyfills by default. Setting these to false tells webpack to provide
-      // an empty shim so the browser bundle builds without errors.
-      config.resolve.fallback = {
-        ...config.resolve.fallback,
-        fs:      false,
-        net:     false,
-        tls:     false,
-        crypto:  false,
-        stream:  false,
-        url:     false,
-        zlib:    false,
-        http:    false,
-        https:   false,
-        assert:  false,
-        os:      false,
-        path:    false,
-        process: false,
-      };
-    }
-    return config;
-  },
   env: {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   },
