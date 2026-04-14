@@ -208,9 +208,34 @@ export default function CheckoutPage() {
     }
   }
 
-  // ── ETH wallet payment (MetaMask / window.ethereum) ─────────────────────────
+  // ── Wallet helpers ────────────────────────────────────────────────────────
+  // Race any wallet promise against a timeout so the spinner never gets stuck
+  function withTimeout(promise, ms, msg) {
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => setTimeout(() => reject(new Error(msg)), ms)),
+    ]);
+  }
+
+  // When multiple wallets are installed (e.g. MetaMask + Phantom), the browser
+  // exposes window.ethereum.providers[]. Phantom overrides window.ethereum with
+  // its own EVM provider which triggers evmAsk and errors out. Pick MetaMask
+  // (isMetaMask && !isPhantom) explicitly; fall back gracefully if not found.
+  function getEthProvider() {
+    if (typeof window === 'undefined') return null;
+    const providers = window.ethereum?.providers;
+    if (Array.isArray(providers) && providers.length) {
+      return providers.find(p => p.isMetaMask && !p.isPhantom)
+          ?? providers.find(p => p.isMetaMask)
+          ?? providers[0];
+    }
+    return window.ethereum ?? null;
+  }
+
+  // ── ETH wallet payment (MetaMask) ─────────────────────────────────────────
   async function payWithEth(token) {
-    if (typeof window === 'undefined' || !window.ethereum) {
+    const provider = getEthProvider();
+    if (!provider) {
       setWalletError('MetaMask not detected. Install MetaMask or paste your tx hash below.');
       return;
     }
@@ -218,7 +243,11 @@ export default function CheckoutPage() {
     setWalletError('');
     setError('');
     try {
-      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      const accounts = await withTimeout(
+        provider.request({ method: 'eth_requestAccounts' }),
+        30_000,
+        'Wallet connection timed out — make sure MetaMask is unlocked and try again.',
+      );
       const from = accounts[0];
       const to   = ETH_WALLET;
       if (!to) throw new Error('Recipient wallet not configured — contact support.');
@@ -232,10 +261,10 @@ export default function CheckoutPage() {
         if (!ethPrice) throw new Error('Price unavailable — please wait for price to load.');
         const weiAmount = Math.ceil((49 / ethPrice) * 1e18);
         const valueHex  = '0x' + weiAmount.toString(16);
-        hash = await window.ethereum.request({
-          method: 'eth_sendTransaction',
-          params: [{ from, to, value: valueHex }],
-        });
+        hash = await withTimeout(
+          provider.request({ method: 'eth_sendTransaction', params: [{ from, to, value: valueHex }] }),
+          120_000, 'Transaction request timed out.',
+        );
       } else {
         // ERC-20 (USDC or USDT) — exactly $49.00 = 49_000_000 atomic units
         const CONTRACT = token === 'USDC'
@@ -245,17 +274,18 @@ export default function CheckoutPage() {
         const paddedTo  = to.replace('0x', '').toLowerCase().padStart(64, '0');
         const paddedAmt = (49_000_000).toString(16).padStart(64, '0');
         const data      = '0xa9059cbb' + paddedTo + paddedAmt;
-        hash = await window.ethereum.request({
-          method: 'eth_sendTransaction',
-          params: [{ from, to: CONTRACT, data }],
-        });
+        hash = await withTimeout(
+          provider.request({ method: 'eth_sendTransaction', params: [{ from, to: CONTRACT, data }] }),
+          120_000, 'Transaction request timed out.',
+        );
       }
 
       setWalletStatus('waiting');
       setTxHash(hash);
       await handleVerify(hash);
     } catch (err) {
-      const msg = err?.code === 4001 ? 'Transaction cancelled.' : (err?.message || 'Wallet error — please try again.');
+      const msg = err?.code === 4001 ? 'Transaction cancelled.'
+        : (err?.message || 'Wallet error — please try again.');
       setWalletError(msg);
       setWalletStatus('idle');
     }
@@ -279,8 +309,12 @@ export default function CheckoutPage() {
     setWalletError('');
     setError('');
     try {
-      const { publicKey } = await solProvider.connect();
-      const userPubkey    = publicKey.toString();
+      const { publicKey } = await withTimeout(
+        solProvider.connect(),
+        30_000,
+        'Wallet connection timed out — make sure Phantom is unlocked and try again.',
+      );
+      const userPubkey = publicKey.toString();
 
       // Backend builds the transaction with server-controlled recipient & amount
       setWalletStatus('sending');
@@ -299,7 +333,11 @@ export default function CheckoutPage() {
       const { Transaction } = await import('@solana/web3.js');
       const txBytes     = Buffer.from(txBase64, 'base64');
       const transaction = Transaction.from(txBytes);
-      const { signature } = await solProvider.signAndSendTransaction(transaction);
+      const { signature } = await withTimeout(
+        solProvider.signAndSendTransaction(transaction),
+        120_000,
+        'Transaction request timed out.',
+      );
 
       setWalletStatus('waiting');
       setTxHash(signature);
