@@ -196,21 +196,45 @@ async function verifyEthTx(txHash, ourWallet) {
 async function verifySolTx(signature, ourWallet) {
   const rpc = process.env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
 
-  const r = await fetch(rpc, {
-    method:  'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: 1,
-      method: 'getTransaction',
-      params: [signature, { encoding: 'jsonParsed', maxSupportedTransactionVersion: 0 }],
-    }),
-  });
+  // The wallet resolves the signature as soon as the tx hits `confirmed`.
+  // Without an explicit commitment Solana defaults to `finalized` (32 more
+  // slots, 30-60 s) and returns null in the interim — hence "not found".
+  // We retry up to 8 times with 4 s gaps (32 s total) so transient indexing
+  // lag is also covered.
+  let result = null;
+  const MAX_ATTEMPTS = 8;
+  const DELAY_MS     = 4_000;
 
-  if (!r.ok) throw new Error('Solana verification is temporarily unavailable');
-  const { result, error } = await r.json();
-  if (error) throw new Error('Solana verification is temporarily unavailable');
-  if (!result) throw new Error('Transaction not found on Solana');
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    const r = await fetch(rpc, {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'getTransaction',
+        params: [
+          signature,
+          {
+            encoding:                       'jsonParsed',
+            commitment:                     'confirmed',
+            maxSupportedTransactionVersion: 0,
+          },
+        ],
+      }),
+    });
+
+    if (!r.ok) throw new Error('Solana verification is temporarily unavailable');
+    const body = await r.json();
+    if (body.error) throw new Error('Solana verification is temporarily unavailable');
+
+    if (body.result) { result = body.result; break; }
+
+    // Not indexed yet — wait before retrying (skip wait on last attempt)
+    if (attempt < MAX_ATTEMPTS) await new Promise(res => setTimeout(res, DELAY_MS));
+  }
+
+  if (!result) throw new Error('Transaction not found on Solana — please wait a moment and try again');
   if (result.meta?.err) throw new Error('Transaction failed on Solana');
 
   const meta     = result.meta;
