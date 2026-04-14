@@ -37,4 +37,29 @@ const adminLimiter = rateLimit({
   message: { error: 'Too many failed requests. Please try again later.' },
 });
 
-module.exports = { uploadLimiter, statusLimiter, adminLimiter };
+/**
+ * OTP send: 5 requests per 15 minutes per IP.
+ * Prevents email spam/abuse.
+ */
+const otpSendLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many OTP requests. Please wait 15 minutes before trying again.' },
+});
+
+/**
+ * OTP verify: 10 attempts per 15 minutes per IP.
+ * Prevents brute-force of 6-digit codes.
+ */
+const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  skipSuccessfulRequests: true, // only count failures
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many failed attempts. Please request a new code.' },
+});
+
+module.exports = { uploadLimiter, statusLimiter, adminLimiter, otpSendLimiter, otpVerifyLimiter };

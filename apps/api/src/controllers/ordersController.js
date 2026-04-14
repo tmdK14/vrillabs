@@ -2,6 +2,7 @@
 
 const crypto = require('crypto');
 const db     = require('../db');
+const { sendPaymentConfirmation } = require('../services/emailService');
 
 // ── createOrder ───────────────────────────────────────────────────────────────
 // POST /orders/create
@@ -136,63 +137,26 @@ async function moonpayWebhook(req, res) {
   }
 
   if (type === 'transaction_completed') {
-    await db.query(
+    const { rows: updated } = await db.query(
       `UPDATE orders
        SET gateway      = 'moonpay',
            gateway_ref  = $2,
            status       = 'complete',
            completed_at = NOW()
-       WHERE id = $1`,
+       WHERE id = $1
+       RETURNING email, discord_id`,
       [orderId, moonpayTxId || null]
     );
+    // Send confirmation email (best-effort — don't fail the webhook response)
+    const recipient = updated[0]?.email;
+    if (recipient) {
+      sendPaymentConfirmation({ to: recipient })
+        .catch(err => console.warn('[webhook] Payment confirmation email failed:', err.message));
+    }
   } else if (type === 'transaction_failed') {
     await db.query(
       `UPDATE orders SET status = 'failed' WHERE id = $1`,
       [orderId]
-    );
-  }
-
-  res.status(200).json({ received: true });
-}
-
-// ── paydropWebhook ────────────────────────────────────────────────────────────
-// POST /orders/webhook/paydrop
-async function paydropWebhook(req, res) {
-  const key = process.env.PAYDROP_WEBHOOK_KEY;
-  const sig = req.headers['x-paydrop-signature'];
-
-  if (key && sig) {
-    const rawBody = req.body instanceof Buffer ? req.body : Buffer.from(JSON.stringify(req.body));
-    const expected = crypto
-      .createHmac('sha256', key)
-      .update(rawBody)
-      .digest('hex');
-
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
-      return res.status(401).json({ error: 'Invalid signature' });
-    }
-  }
-
-  let payload;
-  try {
-    payload = req.body instanceof Buffer ? JSON.parse(req.body.toString()) : req.body;
-  } catch {
-    return res.status(400).json({ error: 'Invalid JSON' });
-  }
-
-  const { status, transaction_id, id: paydropId, orderId } = payload || {};
-  const resolvedOrderId = orderId || payload?.order_id;
-  const gatewayRef = transaction_id || paydropId || null;
-
-  if (status === 'paid' && resolvedOrderId) {
-    await db.query(
-      `UPDATE orders
-       SET gateway      = 'paydrop',
-           gateway_ref  = $2,
-           status       = 'complete',
-           completed_at = NOW()
-       WHERE id = $1`,
-      [resolvedOrderId, gatewayRef]
     );
   }
 
@@ -213,6 +177,5 @@ module.exports = {
   getAccess,
   confirmPrivyTx,
   moonpayWebhook,
-  paydropWebhook,
   listOrders,
 };

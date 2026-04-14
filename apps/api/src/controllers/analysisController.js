@@ -3,11 +3,32 @@ const fs              = require('fs');
 const os              = require('os');
 const db              = require('../db');
 const storage         = require('../services/storageService');
+const { sendAnalysisReady } = require('../services/emailService');
 const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { normalizeBiohackerResult } = require('../utils/biohackerResult');
 const ENGINE_DIST = path.join(__dirname, '..', '..', 'vendor', 'vril-biohacker-engine', 'dist');
 const { analyzeBiohackerLab } = require(path.join(ENGINE_DIST, 'index.js'));
 const { generateActionPlanPDF } = require(path.join(ENGINE_DIST, 'pdf', 'generate.js'));
+
+// ─── Follow-up interval helper ────────────────────────────────────────────────
+
+/**
+ * Derive required follow-up interval (months) from a prior analysis row.
+ * Mirrors the client-side logic in dashboard.js.
+ */
+function getFollowUpMonths(priorRow) {
+  const score  = priorRow.health_score ?? 100;
+  const result = priorRow.result || {};
+  const issues = result.monitoredIssues || [];
+
+  const hasHigh   = issues.some(i => i.priority === 'high');
+  const hasMedium = issues.some(i => i.priority === 'medium');
+
+  if (hasHigh   || score < 55) return 3;
+  if (hasMedium || score < 70) return 4;
+  if (score < 82)              return 6;
+  return 12;
+}
 
 // ─── Biohacker persistence helper ─────────────────────────────────────────────
 
@@ -84,6 +105,13 @@ async function storeBiohackerAnalysis({ engineData, buffer, mimetype, patientCon
       `UPDATE biohacker_analyses SET input_file_path = $1, pdf_file_path = $2 WHERE id = $3`,
       [inputFilePath, pdfFilePath, analysisId]
     );
+  }
+
+  // Notify user that their analysis is ready (best-effort)
+  const recipient = email || null;
+  if (recipient) {
+    sendAnalysisReady({ to: recipient })
+      .catch(err => console.warn('[biohacker] Analysis-ready email failed:', err.message));
   }
 
   return analysisId;
@@ -236,12 +264,25 @@ async function extractAndRun(req, res) {
   if (priorAnalysisId) {
     try {
       const { rows: priorRows } = await db.query(
-        `SELECT result, health_score, biological_age_estimate, created_at FROM biohacker_analyses WHERE id = $1`,
+        `SELECT result, health_score, biological_age_estimate, created_at, completed_at FROM biohacker_analyses WHERE id = $1`,
         [priorAnalysisId]
       );
       if (priorRows.length > 0) {
         const prior     = priorRows[0];
         const priorData = prior.result || {};
+
+        // Server-side interval enforcement
+        const followUpMonths = getFollowUpMonths(prior);
+        const base = new Date(prior.completed_at || prior.created_at);
+        const due  = new Date(base);
+        due.setMonth(due.getMonth() + followUpMonths);
+        if (new Date() < due) {
+          const daysLeft = Math.ceil((due - new Date()) / (1000 * 60 * 60 * 24));
+          return res.status(403).json({
+            error: `Follow-up not yet due. Available in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} (${followUpMonths}-month interval).`,
+          });
+        }
+
         patientContext.followUp = {
           priorTestDate:      prior.created_at,
           priorHealthScore:   prior.health_score,
@@ -319,12 +360,25 @@ async function runEngineAnalysis(req, res) {
   if (priorAnalysisId) {
     try {
       const { rows: priorRows } = await db.query(
-        `SELECT result, health_score, biological_age_estimate, created_at FROM biohacker_analyses WHERE id = $1`,
+        `SELECT result, health_score, biological_age_estimate, created_at, completed_at FROM biohacker_analyses WHERE id = $1`,
         [priorAnalysisId]
       );
       if (priorRows.length > 0) {
         const prior     = priorRows[0];
         const priorData = prior.result || {};
+
+        // Server-side interval enforcement
+        const followUpMonths = getFollowUpMonths(prior);
+        const base = new Date(prior.completed_at || prior.created_at);
+        const due  = new Date(base);
+        due.setMonth(due.getMonth() + followUpMonths);
+        if (new Date() < due) {
+          const daysLeft = Math.ceil((due - new Date()) / (1000 * 60 * 60 * 24));
+          return res.status(403).json({
+            error: `Follow-up not yet due. Available in ${daysLeft} day${daysLeft !== 1 ? 's' : ''} (${followUpMonths}-month interval).`,
+          });
+        }
+
         patientContext = {
           ...patientContext,
           followUp: {
