@@ -275,7 +275,8 @@ async function verifyPayment(req, res) {
     return res.status(400).json({ error: 'discord_id or email is required' });
   }
 
-  // Reject already-used tx hashes (prevents double-spend)
+  // ── Reject already-used tx hashes (prevents replay / double-spend) ──────────
+  // Pre-check: fast path for the common case
   const { rows: existing } = await db.query(
     'SELECT id FROM crypto_payments WHERE tx_hash = $1',
     [txHash]
@@ -301,21 +302,31 @@ async function verifyPayment(req, res) {
     return res.status(400).json({ error: err.message });
   }
 
-  // Persist confirmed payment
-  await db.query(
-    `INSERT INTO crypto_payments
-       (discord_id, email, chain, token, tx_hash, amount, amount_usd, status)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')`,
-    [
-      discord_id  || null,
-      email       || null,
-      payment.chain,
-      payment.token,
-      txHash,
-      payment.amount,
-      payment.amountUsd,
-    ]
-  );
+  // Persist confirmed payment.
+  // The UNIQUE constraint on tx_hash is the final guard against race conditions
+  // (two simultaneous requests passing the pre-check above). Catch code 23505.
+  try {
+    await db.query(
+      `INSERT INTO crypto_payments
+         (discord_id, email, chain, token, tx_hash, amount, amount_usd, status)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 'confirmed')`,
+      [
+        discord_id  || null,
+        email       || null,
+        payment.chain,
+        payment.token,
+        txHash,
+        payment.amount,
+        payment.amountUsd,
+      ]
+    );
+  } catch (err) {
+    // PostgreSQL unique_violation
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'This transaction has already been used.' });
+    }
+    throw err; // re-throw unexpected DB errors
+  }
 
   return res.status(200).json({
     ok:        true,
