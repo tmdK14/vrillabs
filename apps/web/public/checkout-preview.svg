@@ -1,0 +1,323 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" font-family="system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <defs>
+    <radialGradient id="heartGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%"   stop-color="#34c759" stop-opacity="0.45"/>
+      <stop offset="55%"  stop-color="#34c759" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#34c759" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="gblur"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="sblur"><feGaussianBlur stdDeviation="2"/></filter>
+  </defs>
+
+  <!-- ░░ BACKGROUND ░░ -->
+  <rect width="1200" height="675" fill="#0b0b13"/>
+
+  <!-- ░░ HEADER ░░ -->
+  <rect width="1200" height="52" fill="#101019"/>
+  <rect y="52" width="1200" height="1" fill="rgba(255,255,255,0.08)"/>
+
+  <!-- Logo -->
+  <text x="20" y="33" font-size="14" font-weight="800" fill="#fff" letter-spacing="3">VRIL</text>
+  <text x="59" y="33" font-size="11" fill="rgba(255,255,255,0.25)">Labs</text>
+  <rect x="86" y="17" width="1" height="18" fill="rgba(255,255,255,0.09)"/>
+
+  <!-- Nav: Overview (active) -->
+  <rect x="100" y="0" width="80" height="52" fill="rgba(255,255,255,0.03)"/>
+  <rect x="100" y="49" width="80" height="3" fill="#fff"/>
+  <text x="140" y="31" font-size="11.5" font-weight="600" fill="#fff" text-anchor="middle">Overview</text>
+  <!-- Nav: rest -->
+  <text x="198" y="31" font-size="11.5" fill="rgba(255,255,255,0.3)">Bloodwork</text>
+  <text x="279" y="31" font-size="11.5" fill="rgba(255,255,255,0.3)">Protocol</text>
+  <text x="347" y="31" font-size="11.5" fill="rgba(255,255,255,0.3)">Reports</text>
+  <text x="408" y="31" font-size="11.5" fill="rgba(255,255,255,0.3)">Insights</text>
+
+  <!-- Header right -->
+  <circle cx="1073" cy="26" r="7" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+  <rect x="1088" y="17" width="64" height="20" rx="10" fill="rgba(52,199,89,0.13)" stroke="rgba(52,199,89,0.28)" stroke-width="1"/>
+  <circle cx="1101" cy="27" r="3.5" fill="#34c759"/>
+  <text x="1127" y="31" font-size="9.5" font-weight="600" fill="#34c759" text-anchor="middle">Active</text>
+  <circle cx="1165" cy="26" r="14" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.1)" stroke-width="1"/>
+  <text x="1165" y="31" font-size="11" font-weight="600" fill="rgba(255,255,255,0.45)" text-anchor="middle">JD</text>
+
+  <!-- ░░ SIDEBAR ░░ -->
+  <rect x="0" y="53" width="192" height="622" fill="#0d0d17"/>
+  <rect x="192" y="53" width="1" height="622" fill="rgba(255,255,255,0.06)"/>
+
+  <text x="18" y="83" font-size="9" font-weight="700" fill="rgba(255,255,255,0.18)" letter-spacing="2">PANELS</text>
+
+  <!-- Overview -->
+  <rect x="0" y="92" width="192" height="38"/>
+  <rect x="12" y="103" width="12" height="12" rx="2" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.2"/>
+  <text x="36" y="114" font-size="12" fill="rgba(255,255,255,0.28)">Overview</text>
+
+  <!-- Heart (active) -->
+  <rect x="0" y="130" width="192" height="40" fill="rgba(52,199,89,0.07)"/>
+  <rect x="0" y="130" width="3" height="40" fill="#34c759"/>
+  <path d="M18 150 C18 147.2 15.3 145 12.5 147 C9.7 149 9.7 153 12.5 155.5 L18 161 L23.5 155.5 C26.3 153 26.3 149 23.5 147 C20.7 145 18 147.2 18 150Z" fill="#34c759"/>
+  <text x="38" y="155" font-size="12" font-weight="600" fill="rgba(255,255,255,0.9)">Heart</text>
+  <rect x="155" y="141" width="28" height="18" rx="9" fill="rgba(52,199,89,0.18)"/>
+  <text x="169" y="154" font-size="10" font-weight="700" fill="#34c759" text-anchor="middle">A+</text>
+
+  <!-- Hormones -->
+  <rect x="0" y="170" width="192" height="38"/>
+  <circle cx="18" cy="189" r="5.5" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+  <circle cx="18" cy="189" r="2" fill="rgba(255,255,255,0.13)"/>
+  <text x="36" y="193" font-size="12" fill="rgba(255,255,255,0.28)">Hormones</text>
+  <rect x="155" y="180" width="28" height="18" rx="9" fill="rgba(255,255,255,0.05)"/>
+  <text x="169" y="193" font-size="10" font-weight="600" fill="rgba(255,255,255,0.3)" text-anchor="middle">B+</text>
+
+  <!-- Metabolic -->
+  <rect x="0" y="208" width="192" height="38"/>
+  <path d="M12 222 L24 222 M12 229 L24 229 M12 236 L20 236" stroke="rgba(255,255,255,0.13)" stroke-width="1.2" stroke-linecap="round"/>
+  <text x="36" y="231" font-size="12" fill="rgba(255,255,255,0.28)">Metabolic</text>
+  <rect x="155" y="219" width="28" height="18" rx="9" fill="rgba(255,255,255,0.05)"/>
+  <text x="169" y="232" font-size="10" font-weight="600" fill="rgba(255,255,255,0.3)" text-anchor="middle">A</text>
+
+  <!-- Thyroid -->
+  <rect x="0" y="246" width="192" height="38"/>
+  <path d="M12 255 Q18 252 24 255 Q24 267 18 270 Q12 267 12 255Z" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+  <text x="36" y="269" font-size="12" fill="rgba(255,255,255,0.28)">Thyroid</text>
+  <rect x="155" y="257" width="28" height="18" rx="9" fill="rgba(255,255,255,0.05)"/>
+  <text x="169" y="270" font-size="10" font-weight="600" fill="rgba(255,255,255,0.3)" text-anchor="middle">A</text>
+
+  <!-- Vitamins -->
+  <rect x="0" y="284" width="192" height="38"/>
+  <circle cx="18" cy="303" r="6" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+  <text x="18" y="307" font-size="9" fill="rgba(255,255,255,0.15)" text-anchor="middle">V</text>
+  <text x="36" y="307" font-size="12" fill="rgba(255,255,255,0.28)">Vitamins</text>
+
+  <!-- Liver/Kidney -->
+  <rect x="0" y="322" width="192" height="38"/>
+  <path d="M12 333 Q18 330 24 333 L24 346 Q18 349 12 346Z" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+  <text x="36" y="345" font-size="12" fill="rgba(255,255,255,0.28)">Liver / Kidney</text>
+
+  <!-- CBC -->
+  <rect x="0" y="360" width="192" height="38"/>
+  <circle cx="18" cy="379" r="6" fill="none" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+  <line x1="12" y1="379" x2="24" y2="379" stroke="rgba(255,255,255,0.13)" stroke-width="1.2"/>
+  <text x="36" y="383" font-size="12" fill="rgba(255,255,255,0.28)">CBC</text>
+
+  <!-- Sidebar divider -->
+  <rect x="14" y="410" width="164" height="1" fill="rgba(255,255,255,0.06)"/>
+  <text x="18" y="430" font-size="9" font-weight="700" fill="rgba(255,255,255,0.18)" letter-spacing="2">REPORTS</text>
+  <text x="36" y="458" font-size="12" fill="rgba(255,255,255,0.24)">Initial Report</text>
+  <text x="172" y="458" font-size="11" fill="rgba(255,255,255,0.18)" text-anchor="end">↗</text>
+  <text x="36" y="490" font-size="12" fill="rgba(255,255,255,0.24)">Follow-up 1</text>
+  <text x="172" y="490" font-size="11" fill="rgba(255,255,255,0.18)" text-anchor="end">↗</text>
+  <text x="36" y="522" font-size="12" fill="rgba(255,255,255,0.16)">Follow-up 2</text>
+  <text x="172" y="522" font-size="11" fill="rgba(255,255,255,0.12)" text-anchor="end">↗</text>
+
+  <!-- Sidebar user -->
+  <rect x="0" y="623" width="192" height="52" fill="rgba(255,255,255,0.02)"/>
+  <rect x="0" y="623" width="192" height="1" fill="rgba(255,255,255,0.07)"/>
+  <circle cx="24" cy="649" r="13" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+  <text x="24" y="654" font-size="10" font-weight="700" fill="rgba(255,255,255,0.38)" text-anchor="middle">JD</text>
+  <text x="46" y="644" font-size="12" font-weight="600" fill="rgba(255,255,255,0.6)">John D.</text>
+  <text x="46" y="660" font-size="10" fill="rgba(255,255,255,0.25)">Premium Member</text>
+
+  <!-- ░░ MAIN CONTENT ░░  x:193–939  y:53–675 -->
+
+  <!-- Sub-header bar -->
+  <rect x="193" y="53" width="747" height="60" fill="rgba(255,255,255,0.015)"/>
+  <rect x="193" y="113" width="747" height="1" fill="rgba(255,255,255,0.06)"/>
+  <text x="214" y="80"  font-size="10" fill="rgba(255,255,255,0.22)" letter-spacing="1.2">OVERVIEW</text>
+  <text x="214" y="100" font-size="19" font-weight="700" fill="#fff" letter-spacing="-0.5">Cardiovascular Health</text>
+  <!-- Score + date -->
+  <rect x="818" y="67" width="98" height="32" rx="6" fill="rgba(52,199,89,0.12)" stroke="rgba(52,199,89,0.28)" stroke-width="1"/>
+  <text x="867" y="89" font-size="18" font-weight="800" fill="#34c759" text-anchor="middle">A+</text>
+  <text x="820" y="64" font-size="9.5" fill="rgba(255,255,255,0.2)">Last updated: Today</text>
+
+  <!-- ─── BODY SILHOUETTE (centred in left half of main) ─── -->
+
+  <!-- Ambient glow behind body -->
+  <ellipse cx="390" cy="340" rx="90" ry="170" fill="rgba(52,199,89,0.04)" filter="url(#gblur)"/>
+
+  <!-- Head -->
+  <ellipse cx="390" cy="170" rx="29" ry="32" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+  <!-- Neck -->
+  <rect x="381" y="201" width="18" height="14" rx="3" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.2"/>
+  <!-- Torso -->
+  <path d="M352 215 C344 224 334 248 332 278 C330 305 334 335 336 352 L444 352 C446 335 450 305 448 278 C446 248 436 224 428 215 Z" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1.5"/>
+  <!-- Left arm -->
+  <path d="M352 218 L320 240 L308 305 L322 307 L332 262" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4"/>
+  <!-- Right arm -->
+  <path d="M428 218 L460 240 L472 305 L458 307 L448 262" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4"/>
+  <!-- Left leg -->
+  <path d="M336 352 L326 430 L322 510 L344 510 L356 424 L370 352" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4"/>
+  <!-- Right leg -->
+  <path d="M444 352 L454 430 L458 510 L436 510 L424 424 L410 352" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="1.4"/>
+  <!-- Feet -->
+  <path d="M322 510 L312 522 L346 522 L344 510" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1.2"/>
+  <path d="M458 510 L468 522 L434 522 L436 510" fill="none" stroke="rgba(255,255,255,0.07)" stroke-width="1.2"/>
+
+  <!-- Heart glow -->
+  <ellipse cx="378" cy="272" rx="28" ry="28" fill="url(#heartGlow)" filter="url(#gblur)"/>
+  <circle cx="378" cy="272" r="10" fill="rgba(52,199,89,0.2)" filter="url(#sblur)"/>
+  <circle cx="378" cy="272" r="6"   fill="rgba(52,199,89,0.6)"/>
+  <circle cx="378" cy="272" r="3.5" fill="#34c759"/>
+  <circle cx="378" cy="272" r="1.5" fill="#fff"/>
+  <!-- Secondary markers -->
+  <circle cx="406" cy="294" r="3"   fill="rgba(52,199,89,0.28)"/>
+  <circle cx="363" cy="314" r="2.5" fill="rgba(52,199,89,0.2)"/>
+  <circle cx="392" cy="340" r="2"   fill="rgba(52,199,89,0.14)"/>
+
+  <!-- Connector line from heart to Card 2 -->
+  <line x1="384" y1="272" x2="512" y2="272" stroke="rgba(52,199,89,0.22)" stroke-width="1" stroke-dasharray="4,4"/>
+
+  <!-- ─── METRIC CARDS (right of body) ─── -->
+
+  <!-- Card 1 · Biological Age -->
+  <rect x="512" y="140" width="198" height="78" rx="8" fill="rgba(255,255,255,0.042)" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+  <text x="528" y="163" font-size="9.5" fill="rgba(255,255,255,0.38)" letter-spacing="0.6">BIOLOGICAL AGE</text>
+  <text x="528" y="196" font-size="30" font-weight="800" fill="#fff" letter-spacing="-1.5">28</text>
+  <text x="568" y="196" font-size="13" fill="rgba(255,255,255,0.32)">yrs</text>
+  <rect x="644" y="158" width="56" height="20" rx="4" fill="rgba(52,199,89,0.15)"/>
+  <text x="672" y="172" font-size="10" font-weight="700" fill="#34c759" text-anchor="middle">−4 yrs</text>
+  <!-- Sparkline -->
+  <polyline points="528,214 541,211 554,208 567,204 580,198 593,192 606,185" fill="none" stroke="#34c759" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 2 · Heart Rate (highlighted, connected) -->
+  <rect x="512" y="236" width="198" height="78" rx="8" fill="rgba(52,199,89,0.04)" stroke="rgba(52,199,89,0.22)" stroke-width="1"/>
+  <text x="528" y="259" font-size="9.5" fill="rgba(255,255,255,0.38)" letter-spacing="0.6">HEART RATE</text>
+  <text x="528" y="292" font-size="30" font-weight="800" fill="#fff" letter-spacing="-1.5">62</text>
+  <text x="568" y="292" font-size="13" fill="rgba(255,255,255,0.32)">bpm</text>
+  <rect x="636" y="254" width="66" height="20" rx="4" fill="rgba(52,199,89,0.15)"/>
+  <text x="669" y="268" font-size="10" font-weight="700" fill="#34c759" text-anchor="middle">Optimal</text>
+  <!-- ECG-style sparkline -->
+  <polyline points="528,308 541,307 548,300 554,288 560,308 567,306 580,306 593,305 606,305" fill="none" stroke="#34c759" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 3 · HRV -->
+  <rect x="512" y="332" width="198" height="78" rx="8" fill="rgba(255,255,255,0.042)" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+  <text x="528" y="355" font-size="9.5" fill="rgba(255,255,255,0.38)" letter-spacing="0.6">HRV</text>
+  <text x="528" y="388" font-size="30" font-weight="800" fill="#fff" letter-spacing="-1.5">71</text>
+  <text x="568" y="388" font-size="13" fill="rgba(255,255,255,0.32)">ms</text>
+  <rect x="644" y="350" width="56" height="20" rx="4" fill="rgba(52,199,89,0.15)"/>
+  <text x="672" y="364" font-size="10" font-weight="700" fill="#34c759" text-anchor="middle">+8 ms</text>
+  <polyline points="528,404 541,400 554,396 567,391 580,385 593,379 606,372" fill="none" stroke="#34c759" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Card 4 · Cholesterol -->
+  <rect x="512" y="428" width="198" height="78" rx="8" fill="rgba(255,255,255,0.042)" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+  <text x="528" y="451" font-size="9.5" fill="rgba(255,255,255,0.38)" letter-spacing="0.6">CHOLESTEROL</text>
+  <text x="528" y="484" font-size="30" font-weight="800" fill="#fff" letter-spacing="-1.5">168</text>
+  <text x="580" y="484" font-size="13" fill="rgba(255,255,255,0.32)">mg/dL</text>
+  <rect x="636" y="446" width="66" height="20" rx="4" fill="rgba(52,199,89,0.15)"/>
+  <text x="669" y="460" font-size="10" font-weight="700" fill="#34c759" text-anchor="middle">Optimal</text>
+  <polyline points="528,500 541,499 554,497 567,494 580,490 593,485 606,480" fill="none" stroke="#34c759" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Bottom summary bar -->
+  <rect x="193" y="556" width="747" height="1" fill="rgba(255,255,255,0.06)"/>
+  <text x="214" y="580" font-size="9" font-weight="700" fill="rgba(255,255,255,0.18)" letter-spacing="1.8">PANEL SUMMARY</text>
+  <rect x="214" y="590" width="86" height="26" rx="5" fill="rgba(52,199,89,0.1)"   stroke="rgba(52,199,89,0.22)" stroke-width="1"/>
+  <text x="257" y="607" font-size="10" font-weight="600" fill="#34c759" text-anchor="middle">10 Optimal</text>
+  <rect x="310" y="590" width="72" height="26" rx="5" fill="rgba(255,210,0,0.08)"   stroke="rgba(255,210,0,0.15)" stroke-width="1"/>
+  <text x="346" y="607" font-size="10" font-weight="600" fill="rgba(255,210,0,0.7)" text-anchor="middle">2 Good</text>
+  <rect x="392" y="590" width="72" height="26" rx="5" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>
+  <text x="428" y="607" font-size="10" font-weight="600" fill="rgba(255,255,255,0.28)" text-anchor="middle">1 Normal</text>
+  <rect x="714" y="586" width="206" height="34" rx="6" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <text x="734" y="601" font-size="9" fill="rgba(255,255,255,0.22)">NEXT FOLLOW-UP</text>
+  <text x="734" y="613" font-size="11" font-weight="600" fill="rgba(255,255,255,0.52)">March 15, 2025</text>
+  <text x="910" y="607" font-size="10.5" fill="#34c759" text-anchor="end">Schedule →</text>
+
+  <!-- ░░ RIGHT PANEL ░░  x:940–1200 -->
+  <rect x="940" y="53" width="260" height="622" fill="#0d0d17"/>
+  <rect x="940" y="53" width="1" height="622" fill="rgba(255,255,255,0.06)"/>
+
+  <!-- Right panel header -->
+  <rect x="940" y="53" width="260" height="56" fill="rgba(255,255,255,0.02)"/>
+  <rect x="940" y="109" width="260" height="1" fill="rgba(255,255,255,0.06)"/>
+  <text x="958" y="85" font-size="9" font-weight="700" fill="rgba(255,255,255,0.22)" letter-spacing="2">BIOMARKERS</text>
+  <rect x="1132" y="70" width="52" height="20" rx="4" fill="rgba(255,255,255,0.04)" stroke="rgba(255,255,255,0.07)" stroke-width="1"/>
+  <text x="1158" y="84" font-size="9" fill="rgba(255,255,255,0.28)" text-anchor="middle">Filter ▾</text>
+
+  <!-- helper macro: each row is 53px tall -->
+
+  <!-- Row 1 · Biological Age -->
+  <rect x="940" y="110" width="260" height="53" fill="transparent"/>
+  <rect x="940" y="163" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="133" font-size="9.5" fill="rgba(255,255,255,0.32)">Biological Age</text>
+  <text x="958" y="154" font-size="17" font-weight="700" fill="#fff">28</text>
+  <text x="980" y="154" font-size="10" fill="rgba(255,255,255,0.28)"> yrs</text>
+  <text x="1042" y="154" font-size="10" font-weight="600" fill="#34c759">−4 yrs</text>
+  <polyline points="1105,156 1115,153 1125,149 1135,144 1145,139 1155,132 1165,125" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 2 · Heart Rate (active row) -->
+  <rect x="940" y="164" width="260" height="53" fill="rgba(52,199,89,0.035)"/>
+  <rect x="940" y="217" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <rect x="940" y="164" width="3" height="53" fill="#34c759"/>
+  <text x="958" y="187" font-size="9.5" fill="rgba(255,255,255,0.32)">Heart Rate</text>
+  <text x="958" y="208" font-size="17" font-weight="700" fill="#fff">62</text>
+  <text x="980" y="208" font-size="10" fill="rgba(255,255,255,0.28)"> bpm</text>
+  <rect x="1022" y="198" width="56" height="17" rx="3" fill="rgba(52,199,89,0.16)"/>
+  <text x="1050" y="210" font-size="9.5" font-weight="600" fill="#34c759" text-anchor="middle">Optimal</text>
+  <!-- ECG sparkline -->
+  <polyline points="1105,210 1115,210 1122,203 1128,215 1134,210 1145,210 1155,209 1165,209" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 3 · HRV -->
+  <rect x="940" y="218" width="260" height="53" fill="rgba(255,255,255,0.012)"/>
+  <rect x="940" y="271" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="241" font-size="9.5" fill="rgba(255,255,255,0.32)">Heart Rate Variability</text>
+  <text x="958" y="262" font-size="17" font-weight="700" fill="#fff">71</text>
+  <text x="980" y="262" font-size="10" fill="rgba(255,255,255,0.28)"> ms</text>
+  <text x="1042" y="262" font-size="10" font-weight="600" fill="#34c759">+8 ms</text>
+  <polyline points="1105,264 1115,261 1125,257 1135,252 1145,247 1155,241 1165,234" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 4 · Testosterone -->
+  <rect x="940" y="272" width="260" height="53" fill="transparent"/>
+  <rect x="940" y="325" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="295" font-size="9.5" fill="rgba(255,255,255,0.32)">Testosterone</text>
+  <text x="958" y="316" font-size="17" font-weight="700" fill="#fff">742</text>
+  <text x="996" y="316" font-size="10" fill="rgba(255,255,255,0.28)"> ng/dL</text>
+  <text x="1062" y="316" font-size="10" font-weight="600" fill="#34c759">+62</text>
+  <polyline points="1105,318 1115,314 1125,311 1135,307 1145,302 1155,296 1165,290" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 5 · Free Testosterone -->
+  <rect x="940" y="326" width="260" height="53" fill="rgba(255,255,255,0.012)"/>
+  <rect x="940" y="379" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="349" font-size="9.5" fill="rgba(255,255,255,0.32)">Free Testosterone</text>
+  <text x="958" y="370" font-size="17" font-weight="700" fill="#fff">18.2</text>
+  <text x="994" y="370" font-size="10" fill="rgba(255,255,255,0.28)"> pg/mL</text>
+  <text x="1064" y="370" font-size="10" font-weight="600" fill="#34c759">+2.1</text>
+  <polyline points="1105,372 1115,370 1125,367 1135,364 1145,361 1155,357 1165,353" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 6 · TSH -->
+  <rect x="940" y="380" width="260" height="53" fill="transparent"/>
+  <rect x="940" y="433" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="403" font-size="9.5" fill="rgba(255,255,255,0.32)">TSH</text>
+  <text x="958" y="424" font-size="17" font-weight="700" fill="#fff">1.8</text>
+  <text x="980" y="424" font-size="10" fill="rgba(255,255,255,0.28)"> mIU/L</text>
+  <rect x="1022" y="414" width="56" height="17" rx="3" fill="rgba(52,199,89,0.16)"/>
+  <text x="1050" y="426" font-size="9.5" font-weight="600" fill="#34c759" text-anchor="middle">Optimal</text>
+  <polyline points="1105,426 1115,426 1125,425 1135,426 1145,424 1155,425 1165,424" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 7 · Cholesterol -->
+  <rect x="940" y="434" width="260" height="53" fill="rgba(255,255,255,0.012)"/>
+  <rect x="940" y="487" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="457" font-size="9.5" fill="rgba(255,255,255,0.32)">Total Cholesterol</text>
+  <text x="958" y="478" font-size="17" font-weight="700" fill="#fff">168</text>
+  <text x="990" y="478" font-size="10" fill="rgba(255,255,255,0.28)"> mg/dL</text>
+  <text x="1062" y="478" font-size="10" font-weight="600" fill="#34c759">−12</text>
+  <polyline points="1105,480 1115,480 1125,477 1135,474 1145,470 1155,466 1165,461" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 8 · CRP -->
+  <rect x="940" y="488" width="260" height="53" fill="transparent"/>
+  <rect x="940" y="541" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="511" font-size="9.5" fill="rgba(255,255,255,0.32)">CRP (Inflammation)</text>
+  <text x="958" y="532" font-size="17" font-weight="700" fill="#fff">0.4</text>
+  <text x="980" y="532" font-size="10" fill="rgba(255,255,255,0.28)"> mg/L</text>
+  <rect x="1022" y="522" width="56" height="17" rx="3" fill="rgba(52,199,89,0.16)"/>
+  <text x="1050" y="534" font-size="9.5" font-weight="600" fill="#34c759" text-anchor="middle">Optimal</text>
+  <polyline points="1105,534 1115,531 1125,527 1135,522 1145,516 1155,509 1165,501" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Row 9 · Vitamin D -->
+  <rect x="940" y="542" width="260" height="53" fill="rgba(255,255,255,0.012)"/>
+  <rect x="940" y="595" width="260" height="1" fill="rgba(255,255,255,0.045)"/>
+  <text x="958" y="565" font-size="9.5" fill="rgba(255,255,255,0.32)">Vitamin D</text>
+  <text x="958" y="586" font-size="17" font-weight="700" fill="#fff">52</text>
+  <text x="980" y="586" font-size="10" fill="rgba(255,255,255,0.28)"> ng/mL</text>
+  <text x="1062" y="586" font-size="10" font-weight="600" fill="#34c759">+8</text>
+  <polyline points="1105,588 1115,586 1125,583 1135,579 1145,575 1155,571 1165,566" fill="none" stroke="#34c759" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- View all -->
+  <rect x="940" y="595" width="260" height="30" fill="rgba(255,255,255,0.02)"/>
+  <text x="1070" y="614" font-size="11" font-weight="600" fill="rgba(255,255,255,0.28)" text-anchor="middle">View all 32 markers →</text>
+</svg>
