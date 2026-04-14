@@ -98,7 +98,7 @@ function LoginScreen({ auth }) {
 // ── Main dashboard ────────────────────────────────────────────────────────────
 
 function Dashboard({ secret, onLogout }) {
-  const [activeTab, setActiveTab] = useState('bloodwork'); // 'bloodwork' | 'biohacker'
+  const [activeTab, setActiveTab] = useState('bloodwork'); // 'bloodwork' | 'biohacker' | 'access'
 
   const headers = { Authorization: `Bearer ${secret}` };
 
@@ -126,6 +126,7 @@ function Dashboard({ secret, onLogout }) {
             {[
               { key: 'bloodwork', label: 'Bloodwork Analysis' },
               { key: 'biohacker', label: 'Biomarkers & Precision Medicine' },
+              { key: 'access',    label: 'Access Control' },
             ].map(({ key, label }) => (
               <button
                 key={key}
@@ -149,6 +150,9 @@ function Dashboard({ secret, onLogout }) {
           )}
           {activeTab === 'biohacker' && (
             <BiohackerSection headers={headers} />
+          )}
+          {activeTab === 'access' && (
+            <AccessSection headers={headers} />
           )}
         </div>
       </div>
@@ -781,6 +785,176 @@ function FileModal({ submission, viewUrl, onClose, onApprove, onReject, actionLo
             Open ↗
           </a>
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Access Control section ────────────────────────────────────────────────────
+
+function AccessSection({ headers }) {
+  const [payments, setPayments]   = useState([]);
+  const [loading, setLoading]     = useState(true);
+  const [email, setEmail]         = useState('');
+  const [granting, setGranting]   = useState(false);
+  const [toast, setToast]         = useState(null);
+
+  function showToast(msg, type = 'ok') {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3500);
+  }
+
+  async function load() {
+    setLoading(true);
+    try {
+      const r = await fetch(`${API}/admin/payments`, { headers });
+      if (!r.ok) throw new Error('Failed to load');
+      setPayments(await r.json());
+    } catch { showToast('Failed to load payments', 'error'); }
+    finally { setLoading(false); }
+  }
+
+  useEffect(() => { load(); }, []);
+
+  async function handleGrant(e) {
+    e.preventDefault();
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed) return;
+    setGranting(true);
+    try {
+      const r = await fetch(`${API}/admin/grant-access`, {
+        method:  'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ email: trimmed }),
+      });
+      const data = await r.json();
+      if (!r.ok) { showToast(data.error || 'Failed', 'error'); return; }
+      showToast(`Access granted to ${trimmed}`, 'ok');
+      setEmail('');
+      await load();
+    } catch { showToast('Network error', 'error'); }
+    finally { setGranting(false); }
+  }
+
+  async function handleRevoke(id, emailLabel) {
+    if (!confirm(`Revoke access for ${emailLabel}?`)) return;
+    try {
+      const r = await fetch(`${API}/admin/revoke-access`, {
+        method:  'DELETE',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body:    JSON.stringify({ id }),
+      });
+      const data = await r.json();
+      if (!r.ok) { showToast(data.error || 'Failed', 'error'); return; }
+      showToast('Access revoked', 'ok');
+      await load();
+    } catch { showToast('Network error', 'error'); }
+  }
+
+  const manualGrants = payments.filter(p => p.chain === 'manual');
+  const cryptoPays   = payments.filter(p => p.chain !== 'manual');
+
+  return (
+    <div className="space-y-8">
+      {toast && <Toast toast={toast} />}
+
+      {/* ── Grant form ──────────────────────────────────────────────────── */}
+      <div className="card px-6 py-6">
+        <p className="section-label mb-4">Grant Access by Email</p>
+        <form onSubmit={handleGrant} className="flex gap-3 items-end">
+          <div className="flex-1">
+            <label className="block font-mono text-[9px] uppercase tracking-widest text-faint mb-1.5">
+              Email address
+            </label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="user@example.com"
+              required
+              className="w-full bg-[#0f0f12] border border-border rounded-sm px-3 py-2 text-sm text-text font-mono placeholder:text-faint focus:outline-none focus:border-accent"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={granting || !email.trim()}
+            className="btn-primary py-2 px-5 text-xs disabled:opacity-40"
+          >
+            {granting ? 'Granting…' : 'Grant Access'}
+          </button>
+        </form>
+      </div>
+
+      {/* ── Manual grants list ───────────────────────────────────────────── */}
+      <div className="card overflow-hidden">
+        <div className="px-6 py-4 border-b border-border flex items-center justify-between">
+          <p className="section-label">Manual Grants ({manualGrants.length})</p>
+          <button onClick={load} className="btn-ghost py-1 px-3 text-[9px]">Refresh</button>
+        </div>
+        {loading ? (
+          <p className="px-6 py-8 text-faint text-sm">Loading…</p>
+        ) : manualGrants.length === 0 ? (
+          <p className="px-6 py-8 text-faint text-sm">No manual grants yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                {['Email', 'Granted', ''].map(h => (
+                  <th key={h} className="px-5 py-3 text-left section-label font-bold">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {manualGrants.map(p => (
+                <tr key={p.id} className="border-b border-border last:border-0 hover:bg-white/[0.02]">
+                  <td className="px-5 py-3 font-mono text-xs">{p.email || '—'}</td>
+                  <td className="px-5 py-3 text-faint text-xs">{fmt(p.created_at)}</td>
+                  <td className="px-5 py-3 text-right">
+                    <button
+                      onClick={() => handleRevoke(p.id, p.email)}
+                      className="font-mono text-[9px] uppercase tracking-widest text-red-400 hover:text-red-300 transition-colors"
+                    >
+                      Revoke
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* ── Crypto payments list ─────────────────────────────────────────── */}
+      <div className="card overflow-hidden">
+        <div className="px-6 py-4 border-b border-border">
+          <p className="section-label">Crypto Payments ({cryptoPays.length})</p>
+        </div>
+        {loading ? (
+          <p className="px-6 py-8 text-faint text-sm">Loading…</p>
+        ) : cryptoPays.length === 0 ? (
+          <p className="px-6 py-8 text-faint text-sm">No crypto payments yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border">
+                {['Email / Discord', 'Chain', 'Token', 'Amount', 'Date'].map(h => (
+                  <th key={h} className="px-5 py-3 text-left section-label font-bold">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {cryptoPays.map(p => (
+                <tr key={p.id} className="border-b border-border last:border-0 hover:bg-white/[0.02]">
+                  <td className="px-5 py-3 font-mono text-xs max-w-[200px] truncate">{p.email || p.discord_id || '—'}</td>
+                  <td className="px-5 py-3 font-mono text-xs uppercase">{p.chain}</td>
+                  <td className="px-5 py-3 font-mono text-xs uppercase">{p.token}</td>
+                  <td className="px-5 py-3 font-mono text-xs">${Number(p.amount_usd).toFixed(2)}</td>
+                  <td className="px-5 py-3 text-faint text-xs">{fmt(p.created_at)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
       </div>
     </div>
   );

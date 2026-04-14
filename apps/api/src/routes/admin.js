@@ -12,7 +12,7 @@ const {
   getBiohackerPdfUrl,
   deleteBiohackerAnalyses,
 } = require('../controllers/adminController');
-const { listPayments } = require('../controllers/paymentController');
+const { listPayments, grantAccess, revokeAccess } = require('../controllers/paymentController');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { adminLimiter } = require('../middleware/rateLimiter');
 
@@ -54,5 +54,7 @@ router.get('/admin/biohacker/:id/pdf-url',          asyncHandler(getBiohackerPdf
 router.post('/admin/biohacker/delete',              asyncHandler(deleteBiohackerAnalyses));
 
 router.get('/admin/payments',                        asyncHandler(listPayments));
+router.post('/admin/grant-access',                   asyncHandler(grantAccess));
+router.delete('/admin/revoke-access',                asyncHandler(revokeAccess));
 
 module.exports = router;

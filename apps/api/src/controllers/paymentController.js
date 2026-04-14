@@ -1,6 +1,7 @@
 'use strict';
 
 const https      = require('https');
+const crypto     = require('crypto');
 const db         = require('../db');
 const { pool }   = db;
 let solanaWeb3 = null;
@@ -597,4 +598,54 @@ async function listPayments(req, res) {
   res.json(rows);
 }
 
-module.exports = { getPrices, checkAccess, verifyPayment, buildSolTx, listPayments };
+/**
+ * POST /admin/grant-access
+ * Body: { email }
+ * Manually grants paid access to a user by email without requiring a crypto tx.
+ */
+async function grantAccess(req, res) {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) {
+    return res.status(400).json({ error: 'Valid email is required' });
+  }
+
+  // Check if already has access
+  const { rows: existing } = await db.query(
+    `SELECT id FROM crypto_payments WHERE email = $1 AND status = 'confirmed' LIMIT 1`,
+    [email],
+  );
+  if (existing.length > 0) {
+    return res.status(409).json({ error: 'User already has access' });
+  }
+
+  const { rows } = await db.query(
+    `INSERT INTO crypto_payments
+       (email, chain, token, tx_hash, amount, amount_usd, status)
+     VALUES ($1, 'manual', 'manual', $2, 0, 0, 'confirmed')
+     RETURNING *`,
+    [email, `admin_grant_${crypto.randomUUID()}`],
+  );
+
+  return res.status(201).json({ ok: true, payment: rows[0] });
+}
+
+/**
+ * DELETE /admin/revoke-access
+ * Body: { id }
+ * Revokes a manually-granted access row (manual grants only — crypto txs are immutable).
+ */
+async function revokeAccess(req, res) {
+  const id = String(req.body?.id || '').trim();
+  if (!id) return res.status(400).json({ error: 'id is required' });
+
+  const { rowCount } = await db.query(
+    `DELETE FROM crypto_payments WHERE id = $1 AND chain = 'manual'`,
+    [id],
+  );
+  if (rowCount === 0) {
+    return res.status(404).json({ error: 'Manual grant not found (crypto payments cannot be deleted)' });
+  }
+  return res.json({ ok: true });
+}
+
+module.exports = { getPrices, checkAccess, verifyPayment, buildSolTx, listPayments, grantAccess, revokeAccess };
