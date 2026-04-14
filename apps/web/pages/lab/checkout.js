@@ -602,15 +602,18 @@ export default function CheckoutPage() {
                   {/* ── Preview image ──────────────────────────────────── */}
                   {/* Drop your image into /public/checkout-preview.png */}
                   <div style={{ position: 'relative' }}>
-                    <img
-                      src="/checkout-preview.jpg"
-                      alt="Dashboard preview"
-                      style={{
-                        width: '100%',
-                        display: 'block',
-                        borderRadius: 8,
-                      }}
-                    />
+                    <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 8, overflow: 'hidden' }}>
+                      <img
+                        src="/checkout-preview.jpg"
+                        alt="Dashboard preview"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          objectFit: 'cover',
+                          display: 'block',
+                        }}
+                      />
+                    </div>
                     {/* DEAD CODE BELOW — tablet mockup replaced by image above */}
                     {false && <div style={{
                       position: 'relative', zIndex: 1,
