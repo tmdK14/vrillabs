@@ -125,18 +125,23 @@ async function getUsdPriceData(asset, { allowStale = false } = {}) {
 
 // ─── Etherscan helpers ────────────────────────────────────────────────────────
 
-async function etherscanCall(params) {
+async function etherscanCall(params, { allowNull = false } = {}) {
   const key = process.env.ETHERSCAN_API_KEY;
   const url = new URL('https://api.etherscan.io/api');
   Object.entries({ ...params, apikey: key || '' }).forEach(([k, v]) => url.searchParams.set(k, v));
+
   const r = await fetch(url.toString());
-  if (!r.ok) {
-    throw new Error('Ethereum verification is temporarily unavailable');
-  }
+  if (!r.ok) throw new Error('UNAVAILABLE');
+
   const data = await r.json();
-  if (data.status === '0' && data.message !== 'No transactions found') {
-    throw new Error('Ethereum verification is temporarily unavailable');
+
+  // Rate-limit or other NOTOK responses — signal caller to retry
+  if (data.status === '0' && !['No transactions found', 'No records found'].includes(data.message)) {
+    throw new Error('RATE_LIMITED');
   }
+
+  // Proxy methods (eth_getTransaction*) return { result } without status field
+  if (allowNull) return data.result ?? null;
   return data.result;
 }
 
@@ -145,14 +150,32 @@ async function etherscanCall(params) {
 async function verifyEthTx(txHash, ourWallet) {
   const wallet = ourWallet.toLowerCase();
 
-  // Fetch tx and receipt in parallel
-  const [tx, receipt] = await Promise.all([
-    etherscanCall({ module: 'proxy', action: 'eth_getTransactionByHash', txhash: txHash }),
-    etherscanCall({ module: 'proxy', action: 'eth_getTransactionReceipt', txhash: txHash }),
-  ]);
+  // ETH transactions can take minutes to mine and Etherscan rate-limits
+  // aggressively on the free tier. Retry up to 10 times with 6 s gaps (60 s).
+  const MAX_ATTEMPTS = 10;
+  const DELAY_MS     = 6_000;
 
-  if (!tx || !tx.hash) throw new Error('Transaction not found on Ethereum');
-  if (!receipt) throw new Error('Transaction not yet confirmed — please wait for it to be mined');
+  let tx = null, receipt = null;
+
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+    try {
+      [tx, receipt] = await Promise.all([
+        etherscanCall({ module: 'proxy', action: 'eth_getTransactionByHash', txhash: txHash }, { allowNull: true }),
+        etherscanCall({ module: 'proxy', action: 'eth_getTransactionReceipt', txhash: txHash }, { allowNull: true }),
+      ]);
+    } catch (err) {
+      if (err.message === 'UNAVAILABLE') throw new Error('Ethereum verification is temporarily unavailable');
+      // RATE_LIMITED — fall through to retry
+    }
+
+    // tx found and mined — proceed to validation
+    if (tx?.hash && receipt) break;
+
+    if (attempt < MAX_ATTEMPTS) await new Promise(res => setTimeout(res, DELAY_MS));
+  }
+
+  if (!tx || !tx.hash) throw new Error('Transaction not found on Ethereum — please wait for it to be mined and try again');
+  if (!receipt)         throw new Error('Transaction not yet confirmed — please wait a moment and try again');
   if (receipt.status !== '0x1') throw new Error('Transaction failed or was reverted');
 
   // ── Native ETH transfer ──────────────────────────────────────────────────────
