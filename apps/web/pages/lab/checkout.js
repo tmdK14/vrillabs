@@ -630,10 +630,10 @@ export default function CheckoutPage() {
                     {/* Slide window */}
                     <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 8, overflow: 'hidden' }}>
                       {previewSlide === 0 && (
-                        <img src="/preview1.png" alt="Dashboard preview" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        <img src="/preview1.png" alt="Dashboard preview" style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} />
                       )}
                       {previewSlide === 1 && (
-                        <img src="/preview2.png" alt="Insights preview" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                        <img src="/preview2.png" alt="Insights preview" style={{ width: '100%', height: '100%', objectFit: 'fill', display: 'block' }} />
                       )}
                     </div>
 
