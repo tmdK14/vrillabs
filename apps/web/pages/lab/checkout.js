@@ -10,6 +10,26 @@ const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 const ETH_WALLET = process.env.NEXT_PUBLIC_ETH_WALLET || '';
 const SOL_WALLET = process.env.NEXT_PUBLIC_SOL_WALLET || '';
 
+// ── @solana/web3.js loader ────────────────────────────────────────────────────
+// Instead of relying on webpack to bundle @solana/web3.js (which breaks in
+// monorepo builds on Vercel), we serve the official IIFE build from /public
+// and inject it as a plain <script> tag on first use. Zero webpack involvement.
+let _solanaWeb3Promise = null;
+function loadSolanaWeb3() {
+  if (typeof window === 'undefined') return Promise.reject(new Error('SSR'));
+  if (window.solanaWeb3) return Promise.resolve(window.solanaWeb3);
+  if (_solanaWeb3Promise) return _solanaWeb3Promise;
+  _solanaWeb3Promise = new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = '/solana-web3.js';
+    script.async = true;
+    script.onload  = () => resolve(window.solanaWeb3);
+    script.onerror = () => reject(new Error('Failed to load Solana SDK'));
+    document.head.appendChild(script);
+  });
+  return _solanaWeb3Promise;
+}
+
 const CHAINS = {
   eth: {
     label:       'Ethereum',
@@ -348,7 +368,7 @@ export default function CheckoutPage() {
       const {
         Connection, PublicKey, SystemProgram, Transaction,
         TransactionInstruction, LAMPORTS_PER_SOL,
-      } = await import('@solana/web3.js');
+      } = await loadSolanaWeb3();
 
       if (!SOL_WALLET) throw new Error('Recipient wallet not configured — contact support.');
 
