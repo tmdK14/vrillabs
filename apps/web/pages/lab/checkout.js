@@ -625,7 +625,7 @@ export default function CheckoutPage() {
                   </p>
 
                   {/* ── Preview carousel (3 slides) ───────────────────── */}
-                  <div style={{ position: 'relative' }}>
+                  <div style={{ position: 'relative', margin: '0 -26px -24px' }}>
 
                     {/* Slide window */}
                     <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: 8, overflow: 'hidden', position: 'relative' }}>
