@@ -130,10 +130,9 @@ export default function CheckoutPage() {
     );
   }
 
-  // Native token amount at current price
-  const nativeAmt = prices
-    ? (49 / (chain === 'eth' ? prices.eth : prices.sol)).toFixed(4)
-    : null;
+  // Native token amount at current price (only when price is available)
+  const chainPrice = prices ? (chain === 'eth' ? prices.eth : prices.sol) : null;
+  const nativeAmt  = chainPrice ? (49 / chainPrice).toFixed(4) : null;
 
   return (
     <>
@@ -249,9 +248,9 @@ export default function CheckoutPage() {
                               {isNative ? (
                                 <span style={s.tokenAmt}>
                                   {nativeAmt ? `≈ ${nativeAmt} ${t}` : '…'}
-                                  {prices && (
+                                  {chainPrice && (
                                     <span style={s.tokenSub}>
-                                      {' '}(1 {t} = ${(chain === 'eth' ? prices.eth : prices.sol).toLocaleString()})
+                                      {' '}(1 {t} = ${chainPrice.toLocaleString()})
                                     </span>
                                   )}
                                 </span>

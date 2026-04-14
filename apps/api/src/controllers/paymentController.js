@@ -23,26 +23,40 @@ const SOL_TOKENS = {
 
 // ─── Price cache ──────────────────────────────────────────────────────────────
 
+// Binance symbols for each asset
+const BINANCE_SYMBOL = { ethereum: 'ETHUSDT', solana: 'SOLUSDT' };
+
 const _priceCache = {};
-async function getUsdPrice(coinGeckoId) {
+async function getUsdPrice(asset) {
   const now = Date.now();
-  if (_priceCache[coinGeckoId]?.ts && now - _priceCache[coinGeckoId].ts < 60_000) {
-    return _priceCache[coinGeckoId].price;
+  if (_priceCache[asset]?.ts && now - _priceCache[asset].ts < 60_000) {
+    return _priceCache[asset].price;
   }
+
+  // Primary: Binance — no key required, very reliable
   try {
-    const r = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${coinGeckoId}&vs_currencies=usd`
-    );
+    const symbol = BINANCE_SYMBOL[asset];
+    const r    = await fetch(`https://api.binance.com/api/v3/ticker/price?symbol=${symbol}`);
     const data = await r.json();
-    const price = data[coinGeckoId]?.usd;
-    if (!price) throw new Error('No price returned');
-    _priceCache[coinGeckoId] = { price, ts: now };
+    const price = parseFloat(data.price);
+    if (!price) throw new Error('No price');
+    _priceCache[asset] = { price, ts: now };
     return price;
-  } catch {
-    // Return stale price if available
-    if (_priceCache[coinGeckoId]?.price) return _priceCache[coinGeckoId].price;
-    throw new Error(`Could not fetch ${coinGeckoId} price`);
-  }
+  } catch {}
+
+  // Fallback: CoinGecko
+  try {
+    const r    = await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${asset}&vs_currencies=usd`);
+    const data = await r.json();
+    const price = data[asset]?.usd;
+    if (!price) throw new Error('No price');
+    _priceCache[asset] = { price, ts: now };
+    return price;
+  } catch {}
+
+  // Return stale cache if all APIs fail
+  if (_priceCache[asset]?.price) return _priceCache[asset].price;
+  throw new Error(`Could not fetch ${asset} price`);
 }
 
 // ─── Etherscan helpers ────────────────────────────────────────────────────────
@@ -182,11 +196,15 @@ async function verifySolTx(signature, ourWallet) {
  * Returns current ETH and SOL prices for frontend amount display.
  */
 async function getPrices(req, res) {
-  const [eth, sol] = await Promise.all([
+  const [eth, sol] = await Promise.allSettled([
     getUsdPrice('ethereum'),
     getUsdPrice('solana'),
   ]);
-  res.json({ eth, sol, requiredUsd: REQUIRED_USD });
+  res.json({
+    eth:         eth.status === 'fulfilled'  ? eth.value  : null,
+    sol:         sol.status === 'fulfilled'  ? sol.value  : null,
+    requiredUsd: REQUIRED_USD,
+  });
 }
 
 /**
