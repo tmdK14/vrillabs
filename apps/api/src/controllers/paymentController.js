@@ -3,18 +3,24 @@
 const https      = require('https');
 const db         = require('../db');
 const { pool }   = db;
-const {
-  Connection,
-  PublicKey,
-  SystemProgram,
-  Transaction,
-  TransactionInstruction,
-  LAMPORTS_PER_SOL,
-} = require('@solana/web3.js');
+let solanaWeb3 = null;
+
+function getSolanaWeb3() {
+  if (solanaWeb3) return solanaWeb3;
+
+  try {
+    solanaWeb3 = require('@solana/web3.js');
+    return solanaWeb3;
+  } catch (error) {
+    error.statusCode = 503;
+    error.message = 'Solana transaction building is temporarily unavailable';
+    throw error;
+  }
+}
 
 // ─── Solana program IDs ───────────────────────────────────────────────────────
-const TOKEN_PROGRAM_ID  = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
-const ASSOC_TOKEN_PROG  = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJe1bea');
+const TOKEN_PROGRAM_ID_STR = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const ASSOC_TOKEN_PROG_STR = 'ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJe1bea';
 
 // Reverse-lookup by symbol → mint address
 const SPL_MINTS = {
@@ -23,10 +29,12 @@ const SPL_MINTS = {
 };
 
 // Derive associated token address without @solana/spl-token
-function getATA(mint, owner) {
+function getATA(PublicKey, mint, owner) {
+  const tokenProgramId = new PublicKey(TOKEN_PROGRAM_ID_STR);
+  const assocTokenProgramId = new PublicKey(ASSOC_TOKEN_PROG_STR);
   const [address] = PublicKey.findProgramAddressSync(
-    [owner.toBuffer(), TOKEN_PROGRAM_ID.toBuffer(), mint.toBuffer()],
-    ASSOC_TOKEN_PROG,
+    [owner.toBuffer(), tokenProgramId.toBuffer(), mint.toBuffer()],
+    assocTokenProgramId,
   );
   return address;
 }
@@ -407,6 +415,27 @@ async function buildSolTx(req, res) {
     return res.status(500).json({ error: 'SOL_WALLET not configured' });
   }
 
+  let Connection;
+  let PublicKey;
+  let SystemProgram;
+  let Transaction;
+  let TransactionInstruction;
+  let LAMPORTS_PER_SOL;
+  try {
+    ({
+      Connection,
+      PublicKey,
+      SystemProgram,
+      Transaction,
+      TransactionInstruction,
+      LAMPORTS_PER_SOL,
+    } = getSolanaWeb3());
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({ error: error.message || 'Solana transaction building is temporarily unavailable' });
+  }
+  const TOKEN_PROGRAM_ID = new PublicKey(TOKEN_PROGRAM_ID_STR);
+  const ASSOC_TOKEN_PROG = new PublicKey(ASSOC_TOKEN_PROG_STR);
+
   let payer, recipient;
   try {
     payer     = new PublicKey(userPubkey);
@@ -435,8 +464,8 @@ async function buildSolTx(req, res) {
     const mint   = new PublicKey(SPL_MINTS[tokenLower]);
     const amount = BigInt(REQUIRED_USD * 1_000_000); // 49_000_000
 
-    const fromATA = getATA(mint, payer);
-    const toATA   = getATA(mint, recipient);
+    const fromATA = getATA(PublicKey, mint, payer);
+    const toATA   = getATA(PublicKey, mint, recipient);
 
     // If recipient ATA doesn't exist yet, include a create instruction so
     // the user's wallet funds the rent (~0.002 SOL, standard practice).

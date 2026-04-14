@@ -13,7 +13,7 @@ ARG GITHUB_PAT=""
 RUN if [ -n "$GITHUB_PAT" ]; then \
       git config --global url."https://${GITHUB_PAT}@github.com/".insteadOf "https://github.com/"; \
     fi && \
-    npm install --omit=dev && \
+    npm ci --omit=dev && \
     git config --global --unset-all url."https://github.com/".insteadOf 2>/dev/null || true
 
 COPY . .
