@@ -1,9 +1,11 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/router';
 import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
+
+const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 // ── Tag helpers ───────────────────────────────────────────────────────────────
 
@@ -168,12 +170,20 @@ function Section({ icon, title, desc, dot, markers }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 
 export default function OrderPage() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
+  const [hasAccess, setHasAccess] = useState(false);
 
   useEffect(() => {
-    if (status === 'unauthenticated') router.replace('/lab/login');
-  }, [status, router]);
+    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
+    if (!session) return;
+    const userKey = session.user?.discordId || session.user?.email;
+    if (!userKey) return;
+    fetch(`${API}/payment/access/${encodeURIComponent(userKey)}`)
+      .then(r => r.json())
+      .then(data => { if (data.hasAccess) setHasAccess(true); })
+      .catch(() => {});
+  }, [session, status, router]);
 
   if (status === 'loading' || status === 'unauthenticated') return null;
 
@@ -255,19 +265,24 @@ export default function OrderPage() {
 
 
               {/* CTA */}
-              <div className="mt-10">
+              <div className="mt-10 flex items-center gap-6">
                 <Link
-                  href="/lab/checkout"
+                  href={hasAccess ? '/lab/test' : '/lab/checkout'}
                   className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                              border border-white/35 px-8 py-4
                              transition-all duration-300
                              hover:border-white hover:bg-white/[0.06]"
                 >
-                  Begin Test
+                  {hasAccess ? 'Begin Test' : 'Get Access — $49'}
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                   </svg>
                 </Link>
+                {!hasAccess && (
+                  <p className="text-[11px] text-white/25 leading-relaxed">
+                    One-time payment · Crypto only
+                  </p>
+                )}
               </div>
             </div>
 
