@@ -372,7 +372,7 @@ export default function CheckoutPage() {
 
       if (!SOL_WALLET) throw new Error('Recipient wallet not configured — contact support.');
 
-      const rpc         = 'https://api.mainnet-beta.solana.com';
+      const rpc         = '/api/solana-rpc'; // proxy avoids browser CORS/403 on mainnet-beta
       const connection  = new Connection(rpc, 'confirmed');
       const payer       = new PublicKey(userPubkey);
       const recipient   = new PublicKey(SOL_WALLET);
