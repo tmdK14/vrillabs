@@ -430,9 +430,12 @@ export default function CheckoutPage() {
         }
 
         // Raw SPL Transfer: instruction index 3 + u64 LE amount (49_000_000)
+        // writeBigUInt64LE is Node-only — encode manually as two 32-bit LE words
         const ixData = Buffer.alloc(9);
         ixData.writeUInt8(3, 0);
-        ixData.writeBigUInt64LE(BigInt(49_000_000), 1);
+        const splAmount = 49_000_000; // $49 USDC/USDT (6 decimals)
+        ixData.writeUInt32LE(splAmount >>> 0, 1); // low 32 bits
+        ixData.writeUInt32LE(0,               5); // high 32 bits (fits in u32)
         tx.add(new TransactionInstruction({
           keys: [
             { pubkey: fromATA,  isSigner: false, isWritable: true  },
