@@ -18,19 +18,18 @@ const nextConfig = {
           },
 
           // ── Content Security Policy ───────────────────────────────────────
-          // Privy's embedded wallet runs inside an iframe served from privy.io.
-          // frame-src must allow auth.privy.io and verify.privy.io.
-          // script-src must allow 'unsafe-eval' and 'unsafe-inline' for Next.js + wallet SDKs.
+          // Heli.io (MoonPay Commerce) widget loads scripts from cdn.hel.io
+          // and opens a payment iframe from app.hel.io / moonpay.com.
           {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
-              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+              "script-src 'self' 'unsafe-eval' 'unsafe-inline' https://cdn.hel.io https://app.hel.io",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.hel.io https://app.hel.io",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data: https://fonts.gstatic.com",
               "connect-src 'self' https: wss:",
-              "frame-src 'self' https://auth.privy.io https://verify.privy.io",
+              "frame-src 'self' https://*.hel.io https://*.moonpay.com",
               "worker-src blob:",
             ].join('; '),
           },

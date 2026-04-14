@@ -163,6 +163,52 @@ async function moonpayWebhook(req, res) {
   res.status(200).json({ received: true });
 }
 
+// ── helioWebhook ──────────────────────────────────────────────────────────────
+// POST /orders/webhook/helio
+// MoonPay Commerce (hel.io) notifies us when a payment link is paid.
+// We match the order by buyer email and mark it complete.
+async function helioWebhook(req, res) {
+  let payload;
+  try {
+    payload = req.body instanceof Buffer ? JSON.parse(req.body.toString()) : req.body;
+  } catch {
+    return res.status(400).json({ error: 'Invalid JSON' });
+  }
+
+  // Heli.io webhook shape: { event, transaction: { id, paylinkId, senderEmail, ... } }
+  const event       = payload?.event || payload?.type;
+  const transaction = payload?.transaction || payload?.data || {};
+  const txId        = transaction.id || transaction.transactionId || null;
+  const email       = transaction.senderEmail || transaction.customerEmail || transaction.email || null;
+
+  const isPaid = ['PAYMENT_REQUEST_PAID', 'payment:completed', 'transaction_completed'].includes(event);
+  if (!isPaid) return res.status(200).json({ received: true });
+
+  if (email) {
+    // Match the most recent pending order for this email
+    await db.query(
+      `UPDATE orders
+       SET gateway      = 'helio',
+           gateway_ref  = $2,
+           status       = 'complete',
+           completed_at = NOW()
+       WHERE id = (
+         SELECT id FROM orders
+         WHERE email = $1 AND status = 'pending'
+         ORDER BY created_at DESC
+         LIMIT 1
+       )`,
+      [email, txId]
+    );
+
+    // Send confirmation email (best-effort)
+    sendPaymentConfirmation({ to: email })
+      .catch(err => console.warn('[helio-webhook] Confirmation email failed:', err.message));
+  }
+
+  res.status(200).json({ received: true });
+}
+
 // ── listOrders ────────────────────────────────────────────────────────────────
 // GET /admin/orders
 async function listOrders(req, res) {
@@ -177,5 +223,6 @@ module.exports = {
   getAccess,
   confirmPrivyTx,
   moonpayWebhook,
+  helioWebhook,
   listOrders,
 };

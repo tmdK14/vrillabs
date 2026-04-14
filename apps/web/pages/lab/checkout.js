@@ -1,12 +1,14 @@
 import Head from 'next/head';
+import Script from 'next/script';
 import Link from 'next/link';
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
+// Poll until the order is confirmed in the DB (up to ~2 min)
 async function pollAccess(userKey, maxAttempts = 24, intervalMs = 5000) {
   for (let i = 0; i < maxAttempts; i++) {
     try {
@@ -17,69 +19,6 @@ async function pollAccess(userKey, maxAttempts = 24, intervalMs = 5000) {
     if (i < maxAttempts - 1) await new Promise(r => setTimeout(r, intervalMs));
   }
   return false;
-}
-
-function PollSection({ userKey, onSuccess }) {
-  const [polling, setPolling]   = useState(false);
-  const [elapsed, setElapsed]   = useState(0);  // seconds elapsed
-  const [result, setResult]     = useState(null);
-  const timerRef                = useRef(null);
-
-  async function handlePolling() {
-    setPolling(true);
-    setResult(null);
-    setElapsed(0);
-
-    // Tick every second so user sees progress
-    timerRef.current = setInterval(() => setElapsed(e => e + 1), 1000);
-
-    const found = await pollAccess(userKey, 24, 5000); // up to 2 minutes
-    clearInterval(timerRef.current);
-    setPolling(false);
-    setResult(found ? 'success' : 'timeout');
-    if (found) onSuccess();
-  }
-
-  // Cleanup timer on unmount
-  useEffect(() => () => clearInterval(timerRef.current), []);
-
-  if (result === 'success') return null;
-
-  return (
-    <div style={{ marginTop: 16 }}>
-      <button
-        onClick={handlePolling}
-        disabled={polling}
-        style={{
-          width: '100%',
-          padding: '11px 0',
-          fontSize: 11,
-          letterSpacing: '0.18em',
-          textTransform: 'uppercase',
-          color: 'rgba(255,255,255,0.35)',
-          background: 'transparent',
-          border: '1px solid rgba(255,255,255,0.1)',
-          cursor: polling ? 'not-allowed' : 'pointer',
-          opacity: polling ? 0.5 : 1,
-          fontFamily: 'inherit',
-        }}
-      >
-        {polling ? `Checking… (${elapsed}s)` : "I've completed my payment"}
-      </button>
-      {polling && (
-        <p style={s.hint}>Checking every 5 s for up to 2 minutes — keep this tab open.</p>
-      )}
-      {result === 'timeout' && (
-        <div style={{ marginTop: 10 }}>
-          <p style={s.errText}>Payment not detected yet.</p>
-          <p style={s.hint}>
-            Webhooks can take a few minutes. Click the button again to keep checking,
-            or contact support if this persists.
-          </p>
-        </div>
-      )}
-    </div>
-  );
 }
 
 const INCLUDES = [
@@ -97,17 +36,31 @@ export default function CheckoutPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const [orderId, setOrderId]   = useState(null);
-  const [orderErr, setOrderErr] = useState('');
-  const [success, setSuccess]   = useState(false);
+  const [orderId, setOrderId]         = useState(null);
+  const [orderErr, setOrderErr]       = useState('');
+  const [success, setSuccess]         = useState(false);
+  const [scriptReady, setScriptReady] = useState(false);
 
+  // Polling state
+  const [polling, setPolling]   = useState(false);
+  const [elapsed, setElapsed]   = useState(0);
+  const [pollResult, setPollResult] = useState(null); // 'success' | 'timeout' | null
+  const timerRef                = useRef(null);
+
+  const widgetRef = useRef(null);
+  const orderCreated = useRef(false);
+
+  const paylinkId = process.env.NEXT_PUBLIC_HELIO_PAYLINK_ID;
+  const userKey   = session?.user?.discordId || session?.user?.email || '';
+
+  // ── Auth gate ────────────────────────────────────────────────────────────────
   useEffect(() => {
     if (status === 'unauthenticated') router.replace('/auth');
   }, [status, router]);
 
+  // ── Already paid → dashboard ─────────────────────────────────────────────────
   useEffect(() => {
     if (!session) return;
-    const userKey = session.user?.discordId || session.user?.email;
     if (!userKey) return;
     fetch(`${API}/orders/access/${encodeURIComponent(userKey)}`)
       .then(r => r.json())
@@ -115,7 +68,7 @@ export default function CheckoutPage() {
       .catch(() => {});
   }, [session]);
 
-  const orderCreated = useRef(false);
+  // ── Create order record ───────────────────────────────────────────────────────
   useEffect(() => {
     if (!session || orderCreated.current) return;
     orderCreated.current = true;
@@ -135,18 +88,43 @@ export default function CheckoutPage() {
       .catch(() => setOrderErr('Network error. Please refresh.'));
   }, [session]);
 
-  const userKey    = session?.user?.discordId || session?.user?.email || '';
-  const moonpayKey = process.env.NEXT_PUBLIC_MOONPAY_KEY;
-  const vrilWallet = process.env.NEXT_PUBLIC_VRIL_ETH_WALLET || process.env.NEXT_PUBLIC_VRIL_WALLET_ADDRESS;
-  const moonpayReady = !!(orderId && moonpayKey && vrilWallet);
+  // ── Polling logic ─────────────────────────────────────────────────────────────
+  const startPolling = useCallback(async () => {
+    if (polling) return;
+    setPolling(true);
+    setPollResult(null);
+    setElapsed(0);
+    timerRef.current = setInterval(() => setElapsed(e => e + 1), 1000);
+    const found = await pollAccess(userKey, 24, 5000);
+    clearInterval(timerRef.current);
+    setPolling(false);
+    if (found) {
+      setPollResult('success');
+      setSuccess(true);
+    } else {
+      setPollResult('timeout');
+    }
+  }, [userKey, polling]);
 
-  const moonpayUrl = moonpayReady
-    ? `https://buy.moonpay.com?apiKey=${moonpayKey}&walletAddress=${vrilWallet}&currencyCode=usdc&baseCurrencyAmount=99&externalTransactionId=${orderId}&theme=dark`
-    : null;
+  useEffect(() => () => clearInterval(timerRef.current), []);
 
-  function openMoonPay() {
-    if (moonpayUrl) window.open(moonpayUrl, '_blank', 'noopener,noreferrer');
-  }
+  // ── Mount Heli.io widget once script is ready + order exists ─────────────────
+  useEffect(() => {
+    if (!scriptReady || !widgetRef.current || !paylinkId) return;
+
+    // Clear any previous mount
+    widgetRef.current.innerHTML = '';
+
+    const el = document.createElement('helio-checkout');
+    el.setAttribute('paylink-id', paylinkId);
+
+    // Auto-start polling on widget success so we catch the webhook quickly
+    el.addEventListener('payment:success', () => {
+      startPolling();
+    });
+
+    widgetRef.current.appendChild(el);
+  }, [scriptReady, paylinkId, startPolling]);
 
   if (status === 'loading' || status === 'unauthenticated') {
     return (
@@ -164,6 +142,14 @@ export default function CheckoutPage() {
         <link rel="icon" type="image/png" href="/logo.png" />
       </Head>
 
+      {/* Heli.io / MoonPay Commerce widget SDK */}
+      <Script
+        src="https://cdn.hel.io/v1/heliopay.min.js"
+        type="module"
+        strategy="afterInteractive"
+        onLoad={() => setScriptReady(true)}
+      />
+
       <div style={s.root}>
         <Navbar />
 
@@ -172,24 +158,23 @@ export default function CheckoutPage() {
           <Link href="/lab/order" style={s.back}>← Back</Link>
 
           {success ? (
-            /* ── Success ──────────────────────────────────── */
+            /* ── Success ─────────────────────────────────────────────── */
             <div style={s.successWrap}>
               <div style={s.successCard}>
                 <p style={s.successEyebrow}>Access Unlocked</p>
                 <h2 style={s.successTitle}>Payment confirmed.</h2>
-                <p style={s.successDesc}>Your Biomarkers & Precision Medicine is now active.</p>
-                <Link href="/lab/dashboard" style={s.successCta}>Go to Dashboard →</Link>
+                <p style={s.successDesc}>Your Biomarkers & Precision Medicine test is now active.</p>
+                <Link href="/lab/order" style={s.successCta}>Begin Test →</Link>
               </div>
             </div>
           ) : (
-            /* ── Two-column layout ────────────────────────── */
+            /* ── Two-column layout ────────────────────────────────────── */
             <div style={s.grid}>
 
-              {/* ── Left: Order summary ─────────────────── */}
+              {/* ── Left: Order summary ───────────────────────────────── */}
               <div style={s.summaryCard}>
                 <p style={s.summaryHeading}>Order Summary</p>
 
-                {/* Biomarker category visual */}
                 <div style={s.markerGrid}>
                   {['Thyroid', 'Metabolic', 'Lipids', 'CBC', 'Hormones', 'Inflammation', 'Vitamins', 'Liver/Kidney'].map(cat => (
                     <span key={cat} style={s.markerChip}>{cat}</span>
@@ -205,7 +190,6 @@ export default function CheckoutPage() {
 
                 <div style={s.summaryDivider} />
 
-                {/* Line item */}
                 <div style={s.lineItem}>
                   <span style={s.lineLabel}>Biomarkers & Precision Medicine</span>
                   <span style={s.linePrice}>$99</span>
@@ -219,7 +203,7 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* ── Right: Payment + includes ────────────── */}
+              {/* ── Right: Includes + Payment widget ─────────────────── */}
               <div style={s.payColumn}>
 
                 {/* What's included */}
@@ -244,25 +228,39 @@ export default function CheckoutPage() {
 
                   {orderErr && <p style={s.errText}>{orderErr}</p>}
 
-                  {moonpayReady ? (
+                  {/* Heli.io widget container */}
+                  {paylinkId ? (
                     <>
-                      <button
-                        onClick={openMoonPay}
-                        style={s.payBtn}
-                      >
-                        Pay $99 with MoonPay →
-                      </button>
-                      <p style={s.hint}>Card or crypto · secure overlay powered by MoonPay</p>
-                      <PollSection userKey={userKey} onSuccess={() => setSuccess(true)} />
+                      <div ref={widgetRef} style={s.widgetContainer} />
+
+                      {/* Polling status */}
+                      {polling && (
+                        <p style={s.hint}>Confirming payment… ({elapsed}s)</p>
+                      )}
+                      {pollResult === 'timeout' && (
+                        <>
+                          <p style={s.errText}>Payment not detected yet.</p>
+                          <p style={s.hint}>Webhooks can take a few minutes.</p>
+                        </>
+                      )}
+
+                      {/* Manual confirm button (fallback) */}
+                      {!polling && pollResult !== 'success' && (
+                        <button
+                          onClick={startPolling}
+                          disabled={polling}
+                          style={s.confirmBtn}
+                        >
+                          {pollResult === 'timeout' ? 'Check again' : "I've completed my payment"}
+                        </button>
+                      )}
                     </>
                   ) : (
-                    <p style={s.hint}>Preparing payment…</p>
+                    <p style={s.hint}>Payment not configured. Contact support.</p>
                   )}
 
                   {orderId && (
-                    <p style={s.orderRef}>
-                      ref: <span style={{ fontFamily: 'monospace' }}>{orderId}</span>
-                    </p>
+                    <p style={s.orderRef}>ref: <span style={{ fontFamily: 'monospace' }}>{orderId}</span></p>
                   )}
                 </div>
 
@@ -311,7 +309,7 @@ const s = {
     gap: 24,
     alignItems: 'start',
   },
-  // ── Summary card ──
+  // ── Summary ──
   summaryCard: {
     border: '1px solid rgba(255,255,255,0.1)',
     background: 'rgba(255,255,255,0.02)',
@@ -431,22 +429,22 @@ const s = {
     color: 'rgba(255,255,255,0.3)',
     marginBottom: 20,
   },
-  payBtn: {
-    display: 'block',
+  widgetContainer: {
+    // Heli.io renders its own button/iframe here
+    minHeight: 48,
+  },
+  confirmBtn: {
+    marginTop: 12,
     width: '100%',
-    textAlign: 'center',
-    padding: '13px 0',
-    fontSize: 12,
-    letterSpacing: '0.2em',
+    padding: '11px 0',
+    fontSize: 11,
+    letterSpacing: '0.18em',
     textTransform: 'uppercase',
-    color: '#000',
-    background: '#fff',
-    border: 'none',
+    color: 'rgba(255,255,255,0.35)',
+    background: 'transparent',
+    border: '1px solid rgba(255,255,255,0.1)',
     cursor: 'pointer',
-    textDecoration: 'none',
     fontFamily: 'inherit',
-    fontWeight: 600,
-    boxSizing: 'border-box',
   },
   hint: {
     fontSize: 11,
@@ -457,7 +455,7 @@ const s = {
   errText: {
     fontSize: 11,
     color: '#e05050',
-    marginBottom: 12,
+    marginBottom: 8,
     lineHeight: 1.5,
   },
   orderRef: {
@@ -475,9 +473,7 @@ const s = {
     paddingLeft: 14,
   },
   // ── Success ──
-  successWrap: {
-    maxWidth: 480,
-  },
+  successWrap: { maxWidth: 480 },
   successCard: {
     border: '1px solid rgba(255,255,255,0.12)',
     background: 'rgba(255,255,255,0.02)',
