@@ -1,15 +1,7 @@
 'use strict';
 
-const path            = require('path');
 const { query }       = require('../db');
-const storage         = require('../services/storageService');
 const { sendWaitlistApproved } = require('../services/emailService');
-
-const ENGINE_DIST = path.join(__dirname, '..', '..', 'vendor', 'vril-biohacker-engine', 'dist');
-const { analyzeBiohackerLab }        = require(path.join(ENGINE_DIST, 'index.js'));
-const { extractBiomarkersFromBuffer } = require('../services/analysisService');
-const { normalizeBiohackerResult }    = require('../utils/biohackerResult');
-const { storeBiohackerAnalysis }      = require('./analysisController');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -151,78 +143,7 @@ async function approveWaitlist(req, res) {
     );
   }
 
-  // Auto-run biohacker engine on their bloodwork (non-blocking)
-  if (entry.submission_id && entry.file_url) {
-    const discordId = /^\d+$/.test(entry.user_id || '') ? entry.user_id : null;
-    const email     = entry.email || null;
-    runBiohackerInBackground({
-      submissionId: entry.submission_id,
-      fileUrl:      entry.file_url,
-      fileName:     entry.file_name || 'bloodwork',
-      discordId,
-      email,
-    });
-  }
-
   return res.json({ ok: true });
-}
-
-/**
- * Fire-and-forget: download bloodwork from storage, run engine, persist result.
- */
-async function runBiohackerInBackground({ submissionId, fileUrl, fileName, discordId, email }) {
-  try {
-    console.log(`[waitlist] Running biohacker engine for submission ${submissionId}`);
-
-    // 1. Download file from Supabase storage
-    const buffer = await storage.downloadFile(fileUrl);
-
-    // 2. Derive mimetype from filename
-    const ext     = (fileName || '').split('.').pop().toLowerCase();
-    const MIME_MAP = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
-    const mimetype = MIME_MAP[ext] || 'application/pdf';
-
-    // 3. Extract biomarkers via Claude
-    const extracted = await extractBiomarkersFromBuffer({ buffer, mimetype });
-    if (!extracted.biomarkers || extracted.biomarkers.length === 0) {
-      console.warn(`[waitlist] No biomarkers extracted for submission ${submissionId}`);
-      return;
-    }
-
-    // 4. Convert to labData key-value map
-    const labData = {};
-    for (const b of extracted.biomarkers) {
-      if (b.name && b.value != null) labData[b.name] = b.value;
-    }
-
-    // 5. Run biohacker engine
-    const result = await analyzeBiohackerLab({
-      labData,
-      patientContext: {},
-      apiKey: process.env.ANTHROPIC_API_KEY,
-    });
-
-    if (!result.success) {
-      console.error(`[waitlist] Engine failed for submission ${submissionId}:`, result.error);
-      return;
-    }
-
-    // 6. Persist result
-    const normalizedData = normalizeBiohackerResult(result.data);
-    const analysisId = await storeBiohackerAnalysis({
-      engineData:      normalizedData,
-      buffer,
-      mimetype,
-      patientContext:  {},
-      discord_id:      discordId,
-      email,
-      priorAnalysisId: null,
-    });
-
-    console.log(`[waitlist] ✓ Biohacker analysis complete: ${analysisId}`);
-  } catch (err) {
-    console.error('[waitlist] Background engine run failed:', err.message);
-  }
 }
 
 /**
