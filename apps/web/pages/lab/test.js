@@ -637,10 +637,12 @@ export default function TestPage() {
       .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
       .then(data => {
         if (!data.hasAccess) { router.replace('/lab/checkout'); return; }
-        if (!isFollowUp && data.hasInitialTest) router.replace('/lab/dashboard');
+        // Only redirect to dashboard if the user hasn't started/completed an analysis
+        // on this page visit — prevents session refresh from redirecting away from results
+        if (!isFollowUp && data.hasInitialTest && state === 'form') router.replace('/lab/dashboard');
       })
       .catch(() => {});
-  }, [session, status, isFollowUp]);
+  }, [session, status, isFollowUp, state]);
 
   // Load waitlist submission (pre-filled bloodwork) for initial tests
   useEffect(() => {
