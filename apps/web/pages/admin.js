@@ -98,7 +98,7 @@ function LoginScreen({ auth }) {
 // ── Main dashboard ────────────────────────────────────────────────────────────
 
 function Dashboard({ secret, onLogout }) {
-  const [activeTab, setActiveTab] = useState('bloodwork'); // 'bloodwork' | 'biohacker' | 'access'
+  const [activeTab, setActiveTab] = useState('bloodwork'); // 'bloodwork' | 'biohacker' | 'access' | 'waitlist'
 
   const headers = { Authorization: `Bearer ${secret}` };
 
@@ -126,6 +126,7 @@ function Dashboard({ secret, onLogout }) {
             {[
               { key: 'bloodwork', label: 'Bloodwork Analysis' },
               { key: 'biohacker', label: 'Biomarkers & Precision Medicine' },
+              { key: 'waitlist',  label: 'Waitlist' },
               { key: 'access',    label: 'Access Control' },
             ].map(({ key, label }) => (
               <button
@@ -153,6 +154,9 @@ function Dashboard({ secret, onLogout }) {
           )}
           {activeTab === 'access' && (
             <AccessSection headers={headers} />
+          )}
+          {activeTab === 'waitlist' && (
+            <WaitlistSection headers={headers} />
           )}
         </div>
       </div>
@@ -978,4 +982,184 @@ function Toast({ toast }) {
 function fmt(iso) {
   if (!iso) return '—';
   return new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+// ── Waitlist section ──────────────────────────────────────────────────────────
+
+function WaitlistSection({ headers }) {
+  const [entries,  setEntries]  = useState([]);
+  const [loading,  setLoading]  = useState(true);
+  const [error,    setError]    = useState(null);
+  const [filter,   setFilter]   = useState('all');
+  const [acting,   setActing]   = useState(null);
+  const [toast,    setToast]    = useState(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res  = await fetch(`${API}/admin/waitlist`, { headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load waitlist');
+      setEntries(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [headers]);
+
+  useEffect(() => { load(); }, [load]);
+
+  function showToast(msg, type = 'success') {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3000);
+  }
+
+  async function action(id, verb) {
+    setActing(id);
+    try {
+      const res  = await fetch(`${API}/admin/waitlist/${id}/${verb}`, { method: 'POST', headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `Failed to ${verb}`);
+      showToast(verb === 'approve' ? 'Approved — access granted & email sent.' : 'Rejected.');
+      await load();
+    } catch (err) {
+      showToast(err.message, 'error');
+    } finally {
+      setActing(null);
+    }
+  }
+
+  const STATUS_COLOR = {
+    pending:  { dot: '#f59e0b', bg: 'rgba(245,158,11,0.08)',  border: 'rgba(245,158,11,0.2)',  text: '#f59e0b' },
+    approved: { dot: '#34c759', bg: 'rgba(52,199,89,0.08)',   border: 'rgba(52,199,89,0.2)',   text: '#34c759' },
+    rejected: { dot: '#ef4444', bg: 'rgba(239,68,68,0.08)',   border: 'rgba(239,68,68,0.2)',   text: '#ef4444' },
+  };
+
+  const filtered = filter === 'all' ? entries : entries.filter(e => e.status === filter);
+  const counts   = { all: entries.length, pending: 0, approved: 0, rejected: 0 };
+  entries.forEach(e => { if (counts[e.status] !== undefined) counts[e.status]++; });
+
+  return (
+    <div>
+      {/* Toast */}
+      {toast && (
+        <div className={`fixed top-4 right-4 z-50 px-4 py-3 rounded text-sm font-mono font-bold ${
+          toast.type === 'error' ? 'bg-red-900 text-red-200' : 'bg-green-900 text-green-200'
+        }`}>
+          {toast.msg}
+        </div>
+      )}
+
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h2 className="text-[15px] font-bold text-text tracking-tight">Waitlist</h2>
+          <p className="text-faint text-[11px] mt-0.5">{counts.pending} pending review</p>
+        </div>
+        <button onClick={load} className="btn-ghost py-1.5 px-3 text-[9px]">Refresh</button>
+      </div>
+
+      {/* Filter tabs */}
+      <div className="flex gap-2 mb-5">
+        {['all', 'pending', 'approved', 'rejected'].map(f => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`font-mono text-[9px] font-bold tracking-widest uppercase px-3 py-1.5 rounded-sm border transition-colors ${
+              filter === f
+                ? 'bg-white/10 border-white/25 text-text'
+                : 'border-border text-faint hover:text-muted'
+            }`}
+          >
+            {f} ({counts[f] ?? 0})
+          </button>
+        ))}
+      </div>
+
+      {loading && <p className="text-faint text-sm">Loading…</p>}
+      {error   && <p className="text-red-400 text-sm">{error}</p>}
+
+      {!loading && !error && filtered.length === 0 && (
+        <p className="text-faint text-sm">No entries{filter !== 'all' ? ` with status "${filter}"` : ''}.</p>
+      )}
+
+      {!loading && filtered.length > 0 && (
+        <div className="space-y-3">
+          {filtered.map(entry => {
+            const sc = STATUS_COLOR[entry.status] || STATUS_COLOR.pending;
+            const isActing = acting === entry.id;
+            return (
+              <div key={entry.id} className="card px-5 py-4">
+                <div className="flex items-start gap-4">
+                  {/* Status dot */}
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: sc.dot, flexShrink: 0, marginTop: 5 }} />
+
+                  {/* Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-3 mb-1">
+                      <span className="text-[13px] font-semibold text-text">
+                        {entry.name || <span className="text-faint italic">No name</span>}
+                      </span>
+                      <span className="font-mono text-[10px] text-faint">{entry.email || entry.user_id}</span>
+                      <span style={{
+                        fontSize: 9, padding: '1px 7px', borderRadius: 10,
+                        background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text,
+                        fontFamily: 'monospace', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase',
+                      }}>
+                        {entry.status}
+                      </span>
+                    </div>
+
+                    {entry.note && (
+                      <p className="text-[12px] text-muted leading-relaxed mb-2 max-w-2xl">
+                        &ldquo;{entry.note}&rdquo;
+                      </p>
+                    )}
+
+                    <p className="font-mono text-[10px] text-faint">
+                      Applied {new Date(entry.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                    </p>
+                  </div>
+
+                  {/* Actions */}
+                  {entry.status === 'pending' && (
+                    <div className="flex gap-2 flex-shrink-0">
+                      <button
+                        onClick={() => action(entry.id, 'approve')}
+                        disabled={isActing}
+                        className="btn-primary py-1.5 px-3 text-[9px] disabled:opacity-40"
+                      >
+                        {isActing ? '…' : 'Approve'}
+                      </button>
+                      <button
+                        onClick={() => action(entry.id, 'reject')}
+                        disabled={isActing}
+                        className="btn-ghost py-1.5 px-3 text-[9px] disabled:opacity-40"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  )}
+
+                  {entry.status === 'approved' && (
+                    <span className="font-mono text-[9px] text-green-500 flex-shrink-0 mt-1">Access granted</span>
+                  )}
+                  {entry.status === 'rejected' && (
+                    <button
+                      onClick={() => action(entry.id, 'approve')}
+                      disabled={isActing}
+                      className="btn-ghost py-1.5 px-3 text-[9px] flex-shrink-0 disabled:opacity-40"
+                    >
+                      {isActing ? '…' : 'Approve anyway'}
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }

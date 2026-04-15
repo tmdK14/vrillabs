@@ -175,6 +175,23 @@ const migrations = [
         ON audit_logs(created_at DESC);
     `,
   },
+  {
+    name: '008_waitlist',
+    sql: `
+      CREATE TABLE IF NOT EXISTS waitlist (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id    TEXT NOT NULL UNIQUE,
+        email      TEXT,
+        name       TEXT,
+        note       TEXT,
+        status     VARCHAR(20) NOT NULL DEFAULT 'pending',
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_waitlist_status ON waitlist(status);
+      CREATE INDEX IF NOT EXISTS idx_waitlist_email  ON waitlist(email);
+    `,
+  },
 ];
 
 const orderedMigrations = [...migrations].sort((a, b) => a.name.localeCompare(b.name));

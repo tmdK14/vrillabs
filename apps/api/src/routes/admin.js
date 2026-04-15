@@ -13,6 +13,7 @@ const {
   deleteBiohackerAnalyses,
 } = require('../controllers/adminController');
 const { listPayments, grantAccess, revokeAccess } = require('../controllers/paymentController');
+const { listWaitlist, approveWaitlist, rejectWaitlist } = require('../controllers/waitlistController');
 const { asyncHandler } = require('../middleware/errorHandler');
 const { adminLimiter } = require('../middleware/rateLimiter');
 
@@ -56,5 +57,9 @@ router.post('/admin/biohacker/delete',              asyncHandler(deleteBiohacker
 router.get('/admin/payments',                        asyncHandler(listPayments));
 router.post('/admin/grant-access',                   asyncHandler(grantAccess));
 router.delete('/admin/revoke-access',                asyncHandler(revokeAccess));
+
+router.get('/admin/waitlist',                        asyncHandler(listWaitlist));
+router.post('/admin/waitlist/:id/approve',           asyncHandler(approveWaitlist));
+router.post('/admin/waitlist/:id/reject',            asyncHandler(rejectWaitlist));
 
 module.exports = router;
