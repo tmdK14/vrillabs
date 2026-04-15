@@ -565,19 +565,36 @@ export default function CheckoutPage() {
           .token-row-sel:hover { background: rgba(255,255,255,0.06) !important; }
           .verify-btn:hover:not(:disabled)  { opacity: 0.88 !important; }
           .wallet-btn:hover:not(:disabled)  { opacity: 0.88 !important; }
+
+          /* ── Layout classes (desktop defaults) ── */
+          .co-main      { padding: 108px 32px 96px; }
+          .co-back      { margin-bottom: 44px; }
+          .co-titlewrap { margin-bottom: 40px; }
+          .co-h1        { font-size: 30px; }
+          .co-grid      { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,420px); gap: 32px; }
+
+          /* ── Mobile ≤ 640px ── */
+          @media (max-width: 640px) {
+            .co-main      { padding: 76px 16px 60px; }
+            .co-back      { margin-bottom: 20px; }
+            .co-titlewrap { margin-bottom: 20px; }
+            .co-h1        { font-size: 22px; }
+            .co-grid      { grid-template-columns: 1fr; gap: 20px; }
+            .chain-card   { height: 80px !important; }
+          }
         `}</style>
       </Head>
 
       <div style={{ minHeight: '100vh', background: '#000', color: '#fff', fontFamily: 'var(--f-sans, system-ui, sans-serif)' }}>
         <Navbar />
 
-        <main style={{ paddingTop: 108, paddingBottom: 96, paddingLeft: 32, paddingRight: 32, maxWidth: 1080, margin: '0 auto' }}>
+        <main className="co-main" style={{ maxWidth: 1080, margin: '0 auto' }}>
 
           {/* Back */}
-          <Link href="/lab" style={{
+          <Link href="/lab" className="co-back" style={{
             display: 'inline-flex', alignItems: 'center', gap: 6,
             fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase',
-            color: 'rgba(255,255,255,0.22)', textDecoration: 'none', marginBottom: 44,
+            color: 'rgba(255,255,255,0.22)', textDecoration: 'none',
           }}>
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
               <path d="M8 2L4 6l4 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
@@ -586,17 +603,17 @@ export default function CheckoutPage() {
           </Link>
 
           {/* Page title */}
-          <div style={{ marginBottom: 40 }}>
+          <div className="co-titlewrap">
             <p style={{ fontSize: 10, letterSpacing: '0.35em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.3)', marginBottom: 8 }}>
               Checkout
             </p>
-            <h1 style={{ fontSize: 30, fontWeight: 700, color: '#fff', letterSpacing: '-0.02em', marginBottom: 0 }}>
+            <h1 className="co-h1" style={{ fontWeight: 700, color: '#fff', letterSpacing: '-0.02em', marginBottom: 0 }}>
               Biomarkers & Precision Medicine
             </h1>
           </div>
 
           {/* Two-column grid */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,420px)', gap: 32, alignItems: 'start' }}>
+          <div className="co-grid" style={{ alignItems: 'start' }}>
 
             {/* ── Left: order summary ──────────────────────────────────── */}
             <div>
