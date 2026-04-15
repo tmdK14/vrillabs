@@ -192,6 +192,13 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_waitlist_email  ON waitlist(email);
     `,
   },
+  {
+    name: '009_waitlist_submission',
+    sql: `
+      ALTER TABLE waitlist
+        ADD COLUMN IF NOT EXISTS submission_id UUID REFERENCES bloodwork_submissions(id) ON DELETE SET NULL;
+    `,
+  },
 ];
 
 const orderedMigrations = [...migrations].sort((a, b) => a.name.localeCompare(b.name));

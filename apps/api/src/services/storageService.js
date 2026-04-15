@@ -95,6 +95,16 @@ async function uploadRaw(storagePath, buffer, mimetype) {
 }
 
 /**
+ * Download a file from Supabase Storage and return it as a Buffer.
+ */
+async function downloadFile(path) {
+  const { data, error } = await supabase.storage.from(BUCKET).download(path);
+  if (error) throw Object.assign(new Error(error.message), { statusCode: 500 });
+  const arrayBuffer = await data.arrayBuffer();
+  return Buffer.from(arrayBuffer);
+}
+
+/**
  * Delete an object from Supabase Storage.
  */
 async function deleteFile(path) {
@@ -102,4 +112,4 @@ async function deleteFile(path) {
   if (error) throw new Error(error.message);
 }
 
-module.exports = { validateFile, uploadFile, uploadRaw, getSignedViewUrl, deleteFile };
+module.exports = { validateFile, uploadFile, uploadRaw, getSignedViewUrl, downloadFile, deleteFile };

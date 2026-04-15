@@ -545,4 +545,4 @@ async function getBiohackerAnalysis(req, res) {
   return res.status(200).json(row);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis };
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };

@@ -1117,9 +1117,21 @@ function WaitlistSection({ headers }) {
                       </p>
                     )}
 
-                    <p className="font-mono text-[10px] text-faint">
-                      Applied {new Date(entry.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </p>
+                    <div className="flex flex-wrap gap-4 items-center">
+                      <p className="font-mono text-[10px] text-faint">
+                        Applied {new Date(entry.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </p>
+                      {entry.submission_file_name ? (
+                        <span className="font-mono text-[10px] text-faint flex items-center gap-1">
+                          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                            <path d="M2 1h4.5L8 2.5V9H2V1z" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity=".5"/>
+                          </svg>
+                          {entry.submission_file_name}
+                        </span>
+                      ) : (
+                        <span className="font-mono text-[10px] text-red-500/60">No bloodwork attached</span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Actions */}
