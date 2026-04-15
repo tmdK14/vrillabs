@@ -103,4 +103,71 @@ async function uploadBloodwork(req, res) {
   }
 }
 
-module.exports = { uploadBloodwork };
+/**
+ * POST /upload-bloodwork/waitlist
+ * Stores the file and creates a submission record, but does NOT run the AI
+ * analysis and does NOT count against the weekly rate limit.
+ * Used exclusively by the waitlist application flow.
+ */
+async function uploadBloodworkForWaitlist(req, res) {
+  const rawDiscordId = (req.auth?.discordId || '').trim();
+  const rawEmail     = (req.auth?.email     || '').trim().toLowerCase();
+
+  const hasDiscord = DISCORD_ID_RE.test(rawDiscordId);
+  const hasEmail   = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail);
+
+  if (!hasDiscord && !hasEmail) {
+    return res.status(400).json({ error: 'A valid discord_id or email is required.' });
+  }
+
+  if (!req.file) {
+    return res.status(400).json({ error: 'A file is required' });
+  }
+
+  try {
+    await storage.validateFile(req.file);
+  } catch (err) {
+    return res.status(err.statusCode || 400).json({ error: err.message });
+  }
+
+  const submissionId = uuidv4();
+  const discordId    = hasDiscord ? rawDiscordId : null;
+  const email        = hasEmail   ? rawEmail     : null;
+  const userKey      = discordId || email;
+
+  let s3Key;
+  try {
+    s3Key = await storage.uploadFile(
+      submissionId,
+      req.file.originalname,
+      req.file.mimetype,
+      req.file.buffer
+    );
+  } catch (err) {
+    console.error('[uploadBloodworkForWaitlist] Storage error');
+    return res.status(500).json({ error: 'File upload failed. Please try again.' });
+  }
+
+  try {
+    const { rows } = await db.query(
+      `INSERT INTO bloodwork_submissions (id, discord_id, email, file_url, file_name, peptide_stack_interest)
+       VALUES ($1, $2, $3, $4, $5, false)
+       RETURNING id, status, created_at`,
+      [submissionId, discordId, email, s3Key, req.file.originalname]
+    );
+
+    await auditLog('waitlist_upload', userKey, { submission_id: submissionId, ip: req.ip });
+
+    return res.status(201).json({
+      submission_id: rows[0].id,
+      status:        rows[0].status,
+      created_at:    rows[0].created_at,
+    });
+  } catch (err) {
+    console.error('[uploadBloodworkForWaitlist] DB error');
+    storage.deleteFile(s3Key).catch(() => {});
+    return res.status(500).json({ error: 'Failed to save submission. Please try again.' });
+  }
+}
+
+module.exports = { uploadBloodwork, uploadBloodworkForWaitlist };

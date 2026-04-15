@@ -97,8 +97,7 @@ export default function CheckoutPage() {
     try {
       const body = new FormData();
       body.append('file', file);
-      body.append('peptide_stack_interest', 'false');
-      const res  = await apiFetch('/upload-bloodwork', { method: 'POST', body });
+      const res  = await apiFetch('/upload-bloodwork/waitlist', { method: 'POST', body });
       const text = await res.text();
       let data;
       try { data = JSON.parse(text); } catch { throw new Error(`Upload failed (${text.slice(0, 60)})`); }

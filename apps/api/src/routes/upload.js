@@ -1,6 +1,6 @@
 const express  = require('express');
 const multer   = require('multer');
-const { uploadBloodwork } = require('../controllers/uploadController');
+const { uploadBloodwork, uploadBloodworkForWaitlist } = require('../controllers/uploadController');
 const { asyncHandler }    = require('../middleware/errorHandler');
 const { uploadLimiter }   = require('../middleware/rateLimiter');
 const { requireAuthenticatedUser } = require('../middleware/userAuth');
@@ -37,6 +37,15 @@ router.post(
   upload.single('file'),
   multerErrorHandler,
   asyncHandler(uploadBloodwork)
+);
+
+// Waitlist-only upload: stores file + creates submission, no analysis, no rate limit
+router.post(
+  '/upload-bloodwork/waitlist',
+  requireAuthenticatedUser,
+  upload.single('file'),
+  multerErrorHandler,
+  asyncHandler(uploadBloodworkForWaitlist)
 );
 
 module.exports = router;
