@@ -2,6 +2,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
 import { apiFetch } from '../../lib/apiClient';
 
@@ -13,6 +14,7 @@ const num  = 'text-[11px] tracking-[0.25em] text-white/20 mb-4 font-mono';
 
 export default function LabPage() {
   const { data: session, status } = useSession();
+  const router = useRouter();
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
 
@@ -21,7 +23,7 @@ export default function LabPage() {
 
   useEffect(() => {
     if (status === 'unauthenticated') {
-      window.location.replace('/lab/login');
+      router.replace('/lab/login');
       return;
     }
     if (!session) return;
@@ -32,7 +34,7 @@ export default function LabPage() {
         if (data.hasInitialTest) setHasInitialTest(true);
       })
       .catch(() => {});
-  }, [session, status]);
+  }, [session, status, router]);
 
   if (status === 'loading' || status === 'unauthenticated') {
     return null;

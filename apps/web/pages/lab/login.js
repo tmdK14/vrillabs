@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { signIn } from 'next-auth/react';
+import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Navbar from '../../components/Navbar';
 
 export default function LabLogin() {
+  const router = useRouter();
+  // Respect the callbackUrl the middleware set when redirecting here.
+  // Falls back to /lab so users always end up somewhere useful.
+  const callbackUrl = (typeof router.query.callbackUrl === 'string' && router.query.callbackUrl) || '/lab';
+
   const [tab, setTab]         = useState('discord'); // 'discord' | 'email'
   const [email, setEmail]     = useState('');
   const [otp, setOtp]         = useState('');
@@ -44,7 +50,7 @@ export default function LabLogin() {
         email,
         otp,
         redirect:    false,
-        callbackUrl: '/lab',
+        callbackUrl,
       });
       if (result?.error) throw new Error('Invalid or expired code.');
       if (result?.url)   window.location.href = result.url;
@@ -102,7 +108,7 @@ export default function LabLogin() {
             {tab === 'discord' && (
               <div className="anim-fade-up-2 flex flex-col items-center gap-6">
                 <button
-                  onClick={() => signIn('discord', { callbackUrl: '/lab' })}
+                  onClick={() => signIn('discord', { callbackUrl })}
                   className="w-full inline-flex items-center justify-center gap-3
                              text-[13px] tracking-[0.22em] uppercase text-white
                              border border-white/35 px-8 py-3.5

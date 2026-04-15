@@ -49,28 +49,29 @@ export default function CheckoutPage() {
     setGoals(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
   }
 
-  // Auth gate
+  // Auth gate — only acts once status is resolved (not during 'loading')
   useEffect(() => {
     if (status === 'unauthenticated') router.replace('/lab/login');
   }, [status, router]);
 
-  // Already has paid/approved access → go to dashboard
+  // Access check + waitlist load — run once when session first becomes available.
+  // Using a ref guard prevents re-running on every session object update (which
+  // NextAuth triggers on focus/refetch, causing loops on mobile).
+  const didCheckRef = useRef(false);
   useEffect(() => {
-    if (!session) return;
+    if (!session || didCheckRef.current) return;
+    didCheckRef.current = true;
+
     apiFetch('/payment/access/me')
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => { if (data.hasAccess) router.replace('/lab/dashboard'); })
       .catch(() => {});
-  }, [session]);
 
-  // Load waitlist status
-  useEffect(() => {
-    if (!session) return;
     apiFetch('/payment/waitlist/me')
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => setWlStatus(data.status ?? null))
       .catch(() => setWlStatus(null));
-  }, [session]);
+  }, [session, router]);
 
   // Auto-scroll carousel
   useEffect(() => {
