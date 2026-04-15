@@ -454,7 +454,7 @@ export default function CheckoutPage() {
                             type="text"
                             value={name}
                             onChange={e => setName(e.target.value)}
-                            placeholder="Your full name"
+                            placeholder="Name"
                             maxLength={120}
                             style={{
                               width: '100%', boxSizing: 'border-box', padding: '11px 14px',
