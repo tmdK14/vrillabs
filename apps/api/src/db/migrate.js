@@ -199,6 +199,15 @@ const migrations = [
         ADD COLUMN IF NOT EXISTS submission_id UUID REFERENCES bloodwork_submissions(id) ON DELETE SET NULL;
     `,
   },
+  {
+    name: '010_waitlist_patient_context',
+    sql: `
+      ALTER TABLE waitlist
+        ADD COLUMN IF NOT EXISTS age     SMALLINT,
+        ADD COLUMN IF NOT EXISTS sex     VARCHAR(10),
+        ADD COLUMN IF NOT EXISTS goals   TEXT[];
+    `,
+  },
 ];
 
 const orderedMigrations = [...migrations].sort((a, b) => a.name.localeCompare(b.name));

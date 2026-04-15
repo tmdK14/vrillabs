@@ -34,8 +34,20 @@ export default function CheckoutPage() {
   // Step 2 — apply form
   const [name,      setName]      = useState('');
   const [note,      setNote]      = useState('');
+  const [age,       setAge]       = useState('');
+  const [sex,       setSex]       = useState('');
+  const [goals,     setGoals]     = useState([]);
   const [joining,   setJoining]   = useState(false);
   const [joinError, setJoinError] = useState('');
+
+  const GOAL_OPTIONS = [
+    'Longevity', 'Performance', 'Cardiovascular Health',
+    'Hormone Optimization', 'Weight Loss', 'Cognitive Enhancement',
+    'Muscle Building', 'Recovery',
+  ];
+  function toggleGoal(g) {
+    setGoals(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
+  }
 
   // Auth gate
   useEffect(() => {
@@ -113,14 +125,24 @@ export default function CheckoutPage() {
 
   async function handleJoin(e) {
     e.preventDefault();
-    if (!name.trim()) { setJoinError('Please enter your name.'); return; }
+    if (!name.trim())    { setJoinError('Please enter your name.'); return; }
+    if (!age || isNaN(parseInt(age, 10))) { setJoinError('Please enter your age.'); return; }
+    if (!sex)            { setJoinError('Please select your sex.'); return; }
+    if (goals.length === 0) { setJoinError('Please select at least one goal.'); return; }
     setJoining(true);
     setJoinError('');
     try {
       const res  = await apiFetch('/payment/waitlist', {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
-        body:    JSON.stringify({ name: name.trim(), note: note.trim(), submission_id: submissionId }),
+        body:    JSON.stringify({
+          name:          name.trim(),
+          note:          note.trim(),
+          submission_id: submissionId,
+          age:           parseInt(age, 10),
+          sex,
+          goals:         goals.map(g => g.toLowerCase()),
+        }),
       });
       const data = await res.json();
       if (res.status === 409) { setWlStatus(data.status); return; }
@@ -441,6 +463,75 @@ export default function CheckoutPage() {
                               color: '#fff', outline: 'none', borderRadius: 3,
                             }}
                           />
+                        </div>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
+                          <div>
+                            <label style={{ display: 'block', fontSize: 10, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', marginBottom: 7 }}>
+                              Age
+                            </label>
+                            <input
+                              type="number"
+                              value={age}
+                              onChange={e => setAge(e.target.value)}
+                              placeholder="e.g. 33"
+                              min={1}
+                              max={120}
+                              style={{
+                                width: '100%', boxSizing: 'border-box', padding: '11px 14px',
+                                fontSize: 13, fontFamily: 'inherit',
+                                background: 'rgba(255,255,255,0.04)',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                                color: '#fff', outline: 'none', borderRadius: 3,
+                              }}
+                            />
+                          </div>
+                          <div>
+                            <label style={{ display: 'block', fontSize: 10, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', marginBottom: 7 }}>
+                              Sex
+                            </label>
+                            <select
+                              value={sex}
+                              onChange={e => setSex(e.target.value)}
+                              style={{
+                                width: '100%', boxSizing: 'border-box', padding: '11px 14px',
+                                fontSize: 13, fontFamily: 'inherit',
+                                background: '#0a0a0a',
+                                border: '1px solid rgba(255,255,255,0.12)',
+                                color: sex ? '#fff' : 'rgba(255,255,255,0.3)',
+                                outline: 'none', borderRadius: 3,
+                              }}
+                            >
+                              <option value="">Select</option>
+                              <option value="male">Male</option>
+                              <option value="female">Female</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label style={{ display: 'block', fontSize: 10, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', marginBottom: 10 }}>
+                            Goals
+                          </label>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
+                            {GOAL_OPTIONS.map(g => (
+                              <button
+                                key={g}
+                                type="button"
+                                onClick={() => toggleGoal(g)}
+                                style={{
+                                  fontSize: 11, padding: '6px 12px',
+                                  border: goals.includes(g) ? '1px solid rgba(255,255,255,0.5)' : '1px solid rgba(255,255,255,0.12)',
+                                  background: goals.includes(g) ? 'rgba(255,255,255,0.06)' : 'transparent',
+                                  color: goals.includes(g) ? '#fff' : 'rgba(255,255,255,0.35)',
+                                  cursor: 'pointer', borderRadius: 2, fontFamily: 'inherit',
+                                  transition: 'border-color 0.15s, color 0.15s, background 0.15s',
+                                }}
+                              >
+                                {g}
+                              </button>
+                            ))}
+                          </div>
                         </div>
 
                         <div>

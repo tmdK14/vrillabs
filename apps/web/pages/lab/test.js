@@ -333,6 +333,22 @@ function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
   // When true, use the waitlist pre-loaded file instead of a new upload
   const [useWaitlistFile, setUseWaitlistFile] = useState(!!waitlistSubmission);
 
+  // When waitlist data loads asynchronously, pre-fill empty fields
+  useEffect(() => {
+    if (waitlistSubmission && !isFollowUp) {
+      if (!age  && waitlistSubmission.age  != null) setAge(String(waitlistSubmission.age));
+      if (!sex  && waitlistSubmission.sex)           setSex(waitlistSubmission.sex);
+      if (goals.length === 0 && waitlistSubmission.goals?.length) {
+        setGoals(
+          waitlistSubmission.goals.map(
+            g => GOAL_OPTIONS.find(o => o.toLowerCase() === g.toLowerCase()) || g
+          )
+        );
+      }
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waitlistSubmission]);
+
   // Follow-up questionnaire state
   const [peptidesSince,    setPeptidesSince]    = useState('');
   const [lifestyleSince,   setLifestyleSince]   = useState('');
@@ -625,7 +641,7 @@ export default function TestPage() {
   const [result,  setResult] = useState(null);
   const [error,   setError]  = useState(null);
   const [priorAnalysis,      setPriorAnalysis]      = useState(null);
-  const [waitlistSubmission, setWaitlistSubmission] = useState(null); // { submissionId, fileName }
+  const [waitlistSubmission, setWaitlistSubmission] = useState(null); // { submissionId, fileName, age, sex, goals }
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
   const isFollowUp  = !!router.query.followUp;
 
@@ -651,7 +667,13 @@ export default function TestPage() {
       .then(r => r.ok ? r.json() : Promise.reject())
       .then(data => {
         if (data.submissionId && data.submissionFileName) {
-          setWaitlistSubmission({ submissionId: data.submissionId, fileName: data.submissionFileName });
+          setWaitlistSubmission({
+            submissionId: data.submissionId,
+            fileName:     data.submissionFileName,
+            age:          data.age   || null,
+            sex:          data.sex   || null,
+            goals:        data.goals || [],
+          });
         }
       })
       .catch(() => {});

@@ -21,10 +21,22 @@ async function joinWaitlist(req, res) {
   const name          = String(req.body?.name          || '').trim().slice(0, 120) || null;
   const note          = String(req.body?.note          || '').trim().slice(0, 500) || null;
   const submission_id = String(req.body?.submission_id || '').trim() || null;
+  const age           = req.body?.age  ? parseInt(req.body.age,  10) : null;
+  const sex           = req.body?.sex  ? String(req.body.sex).trim().slice(0, 10) : null;
+  const goals         = Array.isArray(req.body?.goals) ? req.body.goals.map(g => String(g).trim()).filter(Boolean) : null;
 
-  // Validate submission_id
+  // Validate required fields
   if (!submission_id || !UUID_RE.test(submission_id)) {
     return res.status(400).json({ error: 'A valid bloodwork submission is required to apply.' });
+  }
+  if (!age || isNaN(age) || age < 1 || age > 120) {
+    return res.status(400).json({ error: 'Age is required.' });
+  }
+  if (!sex) {
+    return res.status(400).json({ error: 'Sex is required.' });
+  }
+  if (!goals || goals.length === 0) {
+    return res.status(400).json({ error: 'At least one goal is required.' });
   }
 
   // Verify the submission belongs to this user
@@ -48,9 +60,9 @@ async function joinWaitlist(req, res) {
   }
 
   await query(
-    `INSERT INTO waitlist (user_id, email, name, note, submission_id, status)
-     VALUES ($1, $2, $3, $4, $5, 'pending')`,
-    [userId, email, name, note, submission_id]
+    `INSERT INTO waitlist (user_id, email, name, note, submission_id, age, sex, goals, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')`,
+    [userId, email, name, note, submission_id, age, sex, goals]
   );
   return res.status(201).json({ status: 'pending' });
 }
@@ -65,7 +77,8 @@ async function getWaitlistStatus(req, res) {
   if (!userId) return res.status(401).json({ error: 'Not authenticated' });
 
   const { rows } = await query(
-    `SELECT w.status, w.created_at, w.submission_id, s.file_name AS submission_file_name
+    `SELECT w.status, w.created_at, w.submission_id, w.age, w.sex, w.goals,
+            s.file_name AS submission_file_name
      FROM waitlist w
      LEFT JOIN bloodwork_submissions s ON s.id = w.submission_id
      WHERE w.user_id = $1`,
@@ -74,10 +87,13 @@ async function getWaitlistStatus(req, res) {
   if (rows.length === 0) return res.json({ status: null });
   const row = rows[0];
   return res.json({
-    status:               row.status,
-    joinedAt:             row.created_at,
-    submissionId:         row.submission_id   || null,
-    submissionFileName:   row.submission_file_name || null,
+    status:             row.status,
+    joinedAt:           row.created_at,
+    submissionId:       row.submission_id        || null,
+    submissionFileName: row.submission_file_name || null,
+    age:                row.age                  || null,
+    sex:                row.sex                  || null,
+    goals:              row.goals                || [],
   });
 }
 
