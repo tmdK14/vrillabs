@@ -73,11 +73,20 @@ async function getWaitlistStatus(req, res) {
   if (!userId) return res.status(401).json({ error: 'Not authenticated' });
 
   const { rows } = await query(
-    'SELECT status, created_at FROM waitlist WHERE user_id = $1',
+    `SELECT w.status, w.created_at, w.submission_id, s.file_name AS submission_file_name
+     FROM waitlist w
+     LEFT JOIN bloodwork_submissions s ON s.id = w.submission_id
+     WHERE w.user_id = $1`,
     [userId]
   );
   if (rows.length === 0) return res.json({ status: null });
-  return res.json({ status: rows[0].status, joinedAt: rows[0].created_at });
+  const row = rows[0];
+  return res.json({
+    status:               row.status,
+    joinedAt:             row.created_at,
+    submissionId:         row.submission_id   || null,
+    submissionFileName:   row.submission_file_name || null,
+  });
 }
 
 // ── Admin endpoints ───────────────────────────────────────────────────────────

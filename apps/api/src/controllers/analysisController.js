@@ -454,6 +454,79 @@ async function runEngineAnalysis(req, res) {
 }
 
 /**
+ * POST /analysis/from-submission
+ * Body: { submissionId, patientContext?, priorAnalysisId? }
+ * Downloads the file from a prior bloodwork_submissions record, extracts
+ * biomarkers, runs the engine, and returns the analysis result.
+ * The submissionId must belong to the authenticated user.
+ */
+async function runFromSubmission(req, res) {
+  const auth = getAuthIdentity(req);
+  const { submissionId, patientContext: rawContext, priorAnalysisId } = req.body;
+
+  assertUuid(submissionId, 'submissionId');
+
+  // Verify submission belongs to this user
+  const { rows: subRows } = await db.query(
+    `SELECT id, file_url, file_name
+     FROM bloodwork_submissions
+     WHERE id = $1
+       AND (($2::text IS NOT NULL AND discord_id = $2) OR ($3::text IS NOT NULL AND email = $3))`,
+    [submissionId, auth.discordId, auth.email]
+  );
+  if (subRows.length === 0) {
+    return res.status(404).json({ error: 'Submission not found or does not belong to your account.' });
+  }
+  const sub = subRows[0];
+
+  let patientContext = rawContext || {};
+  const prepared = await buildBiohackerContext({ auth, patientContext, priorAnalysisId: priorAnalysisId || null });
+  patientContext = prepared.patientContext;
+
+  // Download file from storage
+  const buffer = await storage.downloadFile(sub.file_url);
+  const ext    = (sub.file_name || '').split('.').pop().toLowerCase();
+  const MIME_MAP = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+  const mimetype = MIME_MAP[ext] || 'application/pdf';
+
+  // Extract biomarkers
+  const extracted = await extractBiomarkersFromBuffer({ buffer, mimetype });
+  if (!extracted.biomarkers || !extracted.biomarkers.length) {
+    return res.status(422).json({ error: 'No biomarkers could be extracted from this file' });
+  }
+
+  const labData = {};
+  for (const b of extracted.biomarkers) {
+    if (b.name && b.value != null) labData[b.name] = b.value;
+  }
+
+  // Run engine
+  const result = await analyzeBiohackerLab({
+    labData,
+    patientContext,
+    apiKey: process.env.ANTHROPIC_API_KEY,
+  });
+
+  if (!result.success) {
+    return res.status(500).json({ error: result.error || 'Engine analysis failed' });
+  }
+
+  const normalizedData = normalizeBiohackerResult(result.data);
+
+  const analysisId = await storeBiohackerAnalysis({
+    engineData:      normalizedData,
+    buffer,
+    mimetype,
+    patientContext,
+    discord_id:      auth.discordId,
+    email:           auth.email,
+    priorAnalysisId: prepared.priorAnalysisId,
+  });
+
+  return res.status(200).json({ ...result, data: normalizedData, analysisId });
+}
+
+/**
  * POST /analysis/action-plan-pdf
  * Body: { data: AnalysisResult.data, patientName?, date? }
  * Generates the VRIL action plan PDF and streams it back as a download.
@@ -545,4 +618,4 @@ async function getBiohackerAnalysis(req, res) {
   return res.status(200).json(row);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, runFromSubmission, generatePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };

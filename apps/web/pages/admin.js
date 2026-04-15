@@ -984,6 +984,44 @@ function fmt(iso) {
   return new Date(iso).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
 }
 
+// ── Bloodwork view button (used in waitlist rows) ─────────────────────────────
+
+function ViewBloodworkButton({ submissionId, fileName, headers }) {
+  const [loading, setLoading] = useState(false);
+  const [error,   setError]   = useState(null);
+
+  async function open() {
+    setLoading(true);
+    setError(null);
+    try {
+      const res  = await fetch(`${API}/admin/submission/${submissionId}/view-url`, { headers });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to get URL');
+      window.open(data.url, '_blank', 'noopener');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <span className="flex items-center gap-2">
+      <button
+        onClick={open}
+        disabled={loading}
+        className="font-mono text-[10px] text-accent hover:underline disabled:opacity-40 flex items-center gap-1"
+      >
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+          <path d="M2 1h4.5L8 2.5V9H2V1z" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity=".7"/>
+        </svg>
+        {loading ? 'Loading…' : (fileName || 'View bloodwork')}
+      </button>
+      {error && <span className="font-mono text-[9px] text-red-400">{error}</span>}
+    </span>
+  );
+}
+
 // ── Waitlist section ──────────────────────────────────────────────────────────
 
 function WaitlistSection({ headers }) {
@@ -1121,13 +1159,8 @@ function WaitlistSection({ headers }) {
                       <p className="font-mono text-[10px] text-faint">
                         Applied {new Date(entry.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </p>
-                      {entry.submission_file_name ? (
-                        <span className="font-mono text-[10px] text-faint flex items-center gap-1">
-                          <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                            <path d="M2 1h4.5L8 2.5V9H2V1z" stroke="currentColor" strokeWidth="1" strokeLinecap="round" strokeLinejoin="round" opacity=".5"/>
-                          </svg>
-                          {entry.submission_file_name}
-                        </span>
+                      {entry.submission_id ? (
+                        <ViewBloodworkButton submissionId={entry.submission_id} fileName={entry.submission_file_name} headers={headers} />
                       ) : (
                         <span className="font-mono text-[10px] text-red-500/60">No bloodwork attached</span>
                       )}

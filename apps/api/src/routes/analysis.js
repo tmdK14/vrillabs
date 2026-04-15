@@ -1,6 +1,6 @@
 const express                                                           = require('express');
 const multer                                                            = require('multer');
-const { getAnalysis, getHistory, runEngineAnalysis, extractAndRun, generatePDF, getBiohackerHistory, getBiohackerAnalysis } = require('../controllers/analysisController');
+const { getAnalysis, getHistory, runEngineAnalysis, extractAndRun, runFromSubmission, generatePDF, getBiohackerHistory, getBiohackerAnalysis } = require('../controllers/analysisController');
 const { asyncHandler }                                                  = require('../middleware/errorHandler');
 const { analysisLimiter, pdfLimiter }                                   = require('../middleware/rateLimiter');
 const { requireAuthenticatedUser }                                      = require('../middleware/userAuth');
@@ -22,6 +22,7 @@ router.get('/analysis/:submissionId',        requireAuthenticatedUser, analysisL
 router.get('/biohacker/:id',                 requireAuthenticatedUser, analysisLimiter, asyncHandler(getBiohackerAnalysis));
 router.post('/analysis/engine',              requireAuthenticatedUser, analysisLimiter, asyncHandler(runEngineAnalysis));
 router.post('/analysis/extract-and-run',     requireAuthenticatedUser, analysisLimiter, upload.single('file'), asyncHandler(extractAndRun));
+router.post('/analysis/from-submission',     requireAuthenticatedUser, analysisLimiter, asyncHandler(runFromSubmission));
 router.post('/analysis/action-plan-pdf',     requireAuthenticatedUser, pdfLimiter, asyncHandler(generatePDF));
 
 module.exports = router;
