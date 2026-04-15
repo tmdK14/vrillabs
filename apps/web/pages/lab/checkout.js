@@ -928,9 +928,8 @@ export default function CheckoutPage() {
 
               {/* Steps header */}
               <div style={{ display: 'flex', gap: 24, paddingBottom: 16, borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-                <Step n="1" label="Network"  active={true} />
-                <Step n="2" label="Send"     active={!!chainCfg.wallet} />
-                <Step n="3" label="Confirm"  active={!!txHash.trim()} />
+                <Step n="1" label="Network" active={true} />
+                <Step n="2" label="Pay"     active={!!chainCfg.wallet} />
               </div>
 
               {/* Step 1 — Network selector */}
@@ -954,25 +953,18 @@ export default function CheckoutPage() {
                           borderRadius: 4,
                         }}
                       >
-                        <img
-                          src={key === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL}
-                          alt={cfg.label}
-                          style={{
-                            width: '100%', height: '100%',
-                            objectFit: 'contain',
-                            padding: 18,
-                            boxSizing: 'border-box',
-                            opacity: active ? 1 : 0.45,
-                            transition: 'opacity 0.15s',
-                            display: 'block',
-                          }}
-                        />
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 6 }}>
+                          <img
+                            src={key === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL}
+                            alt={cfg.label}
+                            width={32} height={32}
+                            style={{ objectFit: 'contain', opacity: active ? 1 : 0.4, transition: 'opacity 0.15s', display: 'block' }}
+                          />
+                          <span style={{ fontSize: 12, fontWeight: 600, color: active ? '#fff' : 'rgba(255,255,255,0.35)' }}>{cfg.label}</span>
+                          <span style={{ fontSize: 10, color: active ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)' }}>{cfg.sublabel}</span>
+                        </div>
                         {active && (
-                          <span style={{
-                            position: 'absolute', top: 8, right: 8,
-                            width: 6, height: 6, borderRadius: '50%',
-                            background: '#fff',
-                          }} />
+                          <span style={{ position: 'absolute', top: 8, right: 8, width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />
                         )}
                       </button>
                     );
@@ -980,47 +972,28 @@ export default function CheckoutPage() {
                 </div>
               </div>
 
-              {/* Step 2 — Send */}
+              {/* Step 2 — Pay (unified: token + wallet button + manual fallback) */}
               <div style={card}>
-                <p style={eyebrow}>Step 2 — Send payment</p>
+                <p style={eyebrow}>Step 2 — Pay</p>
 
                 {chainCfg.wallet ? (
                   <>
-                    {/* Wallet address */}
-                    <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 8 }}>
-                      Send to this {chainCfg.label} address:
-                    </p>
-                    <div style={{
-                      background: 'rgba(255,255,255,0.035)', border: '1px solid rgba(255,255,255,0.1)',
-                      borderRadius: 4, padding: '12px 16px',
-                      display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20,
-                    }}>
-                      <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'rgba(255,255,255,0.75)', flex: 1, wordBreak: 'break-all', lineHeight: 1.5 }}>
-                        {chainCfg.wallet}
-                      </span>
-                      <CopyButton text={chainCfg.wallet} />
-                    </div>
-
-                    {/* Amount rows */}
+                    {/* Token selector */}
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)' }}>Choose a token and send exactly:</p>
+                      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)' }}>Choose token — send exactly:</p>
                       {lastUpdated && (
                         <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 10, color: 'rgba(255,255,255,0.2)', fontFamily: 'monospace' }}>
-                          <span style={{
-                            display: 'inline-block', width: 5, height: 5, borderRadius: '50%',
-                            background: 'rgba(255,255,255,0.3)', flexShrink: 0,
-                            animation: secsAgo < 3 ? 'vril-pulse 0.8s ease-out' : 'none',
-                          }} />
+                          <span style={{ display: 'inline-block', width: 5, height: 5, borderRadius: '50%', background: 'rgba(255,255,255,0.3)', flexShrink: 0, animation: secsAgo < 3 ? 'vril-pulse 0.8s ease-out' : 'none' }} />
                           {secsAgo < 5 ? 'live' : `${secsAgo}s ago`}
                         </span>
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 20 }}>
                       {chainCfg.tokens.map(t => {
-                        const isNative  = t === chainCfg.native;
-                        const sendAmt   = isNative ? nativeAmt : '49.00';
-                        const isSel     = selectedToken === t;
+                        const isNative = t === chainCfg.native;
+                        const sendAmt  = isNative ? nativeAmt : '49.00';
+                        const isSel    = selectedToken === t;
                         return (
                           <button
                             key={t}
@@ -1031,245 +1004,218 @@ export default function CheckoutPage() {
                               padding: '11px 14px',
                               border: `1px solid ${isSel ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.08)'}`,
                               background: isSel ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)',
-                              borderRadius: 4,
-                              transition: 'all 0.12s',
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                              width: '100%',
-                              fontFamily: 'inherit',
+                              borderRadius: 4, transition: 'all 0.12s',
+                              cursor: 'pointer', textAlign: 'left', width: '100%', fontFamily: 'inherit',
                             }}
                           >
-                            <TokenIcon symbol={t} size={28} />
+                            <TokenIcon symbol={t} size={26} />
                             <div style={{ flex: 1, minWidth: 0 }}>
-                              <p style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.85)', margin: 0 }}>{t}</p>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <p style={{ fontSize: 13, fontWeight: 600, color: 'rgba(255,255,255,0.85)', margin: 0 }}>{t}</p>
+                                {t === 'USDC' && (
+                                  <span style={{ fontSize: 9, padding: '1px 6px', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                                    Recommended
+                                  </span>
+                                )}
+                              </div>
                               {isNative && chainPrice && (
                                 <p style={{ fontSize: 10, color: 'rgba(255,255,255,0.28)', margin: '2px 0 0', fontFamily: 'monospace' }}>
                                   1 {t} = ${chainPrice.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                                 </p>
                               )}
                             </div>
-                            <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: sendAmt ? '#fff' : 'rgba(255,255,255,0.3)', marginRight: 8 }}>
+                            <span style={{ fontSize: 13, fontFamily: 'monospace', fontWeight: 600, color: sendAmt ? '#fff' : 'rgba(255,255,255,0.3)', marginRight: isSel ? 8 : 0 }}>
                               {sendAmt ? `${sendAmt} ${t}` : '…'}
                             </span>
-                            {isSel && (
+                            {isSel ? (
                               <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#fff', flexShrink: 0 }} />
+                            ) : (
+                              sendAmt && <CopyButton text={sendAmt} compact />
                             )}
-                            {!isSel && sendAmt && <CopyButton text={sendAmt} compact />}
                           </button>
                         );
                       })}
                     </div>
-                    <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.22)', marginTop: 10 }}>
-                      Tap a token to select it, then click <strong style={{ color: 'rgba(255,255,255,0.4)' }}>Pay with Wallet</strong> below.
-                    </p>
 
-                    <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', lineHeight: 1.65, marginTop: 14, paddingTop: 14, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                    {/* Destination address — compact single line */}
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20,
+                      padding: '10px 14px',
+                      background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.07)',
+                      borderRadius: 4,
+                    }}>
+                      <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.28)', flexShrink: 0, letterSpacing: '0.1em', textTransform: 'uppercase' }}>To</span>
+                      <span style={{ fontSize: 11, fontFamily: 'monospace', color: 'rgba(255,255,255,0.5)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {chainCfg.wallet}
+                      </span>
+                      <CopyButton text={chainCfg.wallet} compact />
+                    </div>
+
+                    {/* Primary CTA — Pay with Wallet */}
+                    <button
+                      className="wallet-btn"
+                      onClick={handleWalletPay}
+                      disabled={walletStatus !== 'idle' || verifying}
+                      style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
+                        width: '100%', padding: '16px 0',
+                        fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase',
+                        color: '#000', background: '#fff', border: 'none',
+                        cursor: walletStatus !== 'idle' || verifying ? 'not-allowed' : 'pointer',
+                        fontFamily: 'inherit', fontWeight: 700,
+                        opacity: walletStatus !== 'idle' || verifying ? 0.4 : 1,
+                        transition: 'opacity 0.15s', borderRadius: 3,
+                      }}
+                    >
+                      {walletStatus === 'connecting' ? (
+                        <>
+                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                            <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
+                            <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                          </svg>
+                          Connecting wallet…
+                        </>
+                      ) : walletStatus === 'sending' ? (
+                        <>
+                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                            <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
+                            <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                          </svg>
+                          Confirm in wallet…
+                        </>
+                      ) : walletStatus === 'waiting' || verifying ? (
+                        <>
+                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                            <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
+                            <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
+                          </svg>
+                          Verifying on-chain…
+                        </>
+                      ) : (
+                        <>
+                          <img src={chain === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL} alt={chain} width={16} height={16} style={{ objectFit: 'contain', display: 'block' }} />
+                          Pay {selectedToken} with {chain === 'eth' ? 'MetaMask' : 'Phantom'}
+                          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                            <path d="M2 6h8M6 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                        </>
+                      )}
+                    </button>
+
+                    {/* Wallet error */}
+                    {walletError && (
+                      <div style={{
+                        display: 'flex', alignItems: 'flex-start', gap: 8,
+                        padding: '9px 12px', marginTop: 10,
+                        background: 'rgba(220,60,60,0.07)', border: '1px solid rgba(220,60,60,0.18)',
+                        borderRadius: 3,
+                      }}>
+                        <svg width="13" height="13" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
+                          <circle cx="7" cy="7" r="6" stroke="rgba(220,80,80,0.7)" strokeWidth="1.3"/>
+                          <path d="M7 4v3.5M7 9.5v.5" stroke="rgba(220,80,80,0.8)" strokeWidth="1.3" strokeLinecap="round"/>
+                        </svg>
+                        <p style={{ fontSize: 11, color: 'rgba(220,100,100,0.9)', lineHeight: 1.55, margin: 0 }}>{walletError}</p>
+                      </div>
+                    )}
+
+                    {/* Explorer link when tx is in-flight */}
+                    {txHash.trim() && (walletStatus === 'waiting' || verifying) && (
+                      <a href={chainCfg.explorer(txHash.trim())} target="_blank" rel="noopener noreferrer"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 10, fontSize: 11, color: 'rgba(255,255,255,0.28)', textDecoration: 'none', letterSpacing: '0.08em' }}>
+                        <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                          <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M8 1h3m0 0v3m0-3L5 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                        </svg>
+                        Tracking on {chainCfg.explorerName}…
+                      </a>
+                    )}
+
+                    {/* ── Manual fallback — secondary ──────────────────────── */}
+                    <div style={{ marginTop: 24, paddingTop: 20, borderTop: '1px solid rgba(255,255,255,0.07)' }}>
+                      <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.28)', marginBottom: 10 }}>
+                        Already sent? Paste your {chain === 'eth' ? 'transaction hash' : 'signature'} to verify:
+                      </p>
+
+                      <input
+                        type="text"
+                        value={txHash}
+                        onChange={e => { setTxHash(e.target.value); setError(''); }}
+                        placeholder={chainCfg.placeholder}
+                        style={{
+                          width: '100%', boxSizing: 'border-box',
+                          padding: '12px 14px', marginBottom: 12,
+                          fontSize: 12, fontFamily: 'monospace', letterSpacing: '0.03em',
+                          background: 'rgba(255,255,255,0.04)',
+                          border: `1px solid ${error ? 'rgba(220,80,80,0.5)' : 'rgba(255,255,255,0.12)'}`,
+                          color: '#fff', outline: 'none', borderRadius: 3,
+                        }}
+                      />
+
+                      {error && (
+                        <div style={{
+                          display: 'flex', alignItems: 'flex-start', gap: 8,
+                          padding: '10px 14px', marginBottom: 12,
+                          background: 'rgba(220,60,60,0.08)', border: '1px solid rgba(220,60,60,0.2)',
+                          borderRadius: 3,
+                        }}>
+                          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
+                            <circle cx="7" cy="7" r="6" stroke="rgba(220,80,80,0.7)" strokeWidth="1.3"/>
+                            <path d="M7 4v3.5M7 9.5v.5" stroke="rgba(220,80,80,0.8)" strokeWidth="1.3" strokeLinecap="round"/>
+                          </svg>
+                          <p style={{ fontSize: 12, color: 'rgba(220,100,100,0.9)', lineHeight: 1.55, margin: 0 }}>{error}</p>
+                        </div>
+                      )}
+
+                      <button
+                        className="verify-btn"
+                        onClick={() => handleVerify()}
+                        disabled={verifying || walletStatus !== 'idle' || !txHash.trim()}
+                        style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
+                          width: '100%', padding: '13px 0',
+                          fontSize: 12, letterSpacing: '0.2em', textTransform: 'uppercase',
+                          color: '#fff', background: 'transparent',
+                          border: '1px solid rgba(255,255,255,0.2)',
+                          cursor: verifying || walletStatus !== 'idle' || !txHash.trim() ? 'not-allowed' : 'pointer',
+                          fontFamily: 'inherit', fontWeight: 600,
+                          opacity: verifying || walletStatus !== 'idle' || !txHash.trim() ? 0.3 : 1,
+                          transition: 'opacity 0.15s', borderRadius: 3,
+                        }}
+                      >
+                        {verifying && walletStatus === 'idle' ? (
+                          <>
+                            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
+                              <circle cx="7" cy="7" r="5.5" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5"/>
+                              <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#fff" strokeWidth="1.5" strokeLinecap="round"/>
+                            </svg>
+                            Verifying on-chain…
+                          </>
+                        ) : (
+                          <>
+                            Verify Payment
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                              <path d="M2 6h8M6 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+                            </svg>
+                          </>
+                        )}
+                      </button>
+
+                      {txHash.trim() && walletStatus === 'idle' && (
+                        <a href={chainCfg.explorer(txHash.trim())} target="_blank" rel="noopener noreferrer"
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 12, fontSize: 11, color: 'rgba(255,255,255,0.28)', textDecoration: 'none', letterSpacing: '0.08em' }}>
+                          <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                            <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M8 1h3m0 0v3m0-3L5 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
+                          </svg>
+                          View on {chainCfg.explorerName}
+                        </a>
+                      )}
+                    </div>
+
+                    <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.2)', lineHeight: 1.65, marginTop: 20, paddingTop: 16, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
                       Send the exact amount shown. Payments below $46 will be rejected. USDC and USDT amounts are fixed; native token amounts update with market price.
                     </p>
                   </>
                 ) : (
                   <p style={{ fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>Wallet not configured — contact support.</p>
-                )}
-              </div>
-
-              {/* Step 3 — Confirm */}
-              <div style={card}>
-                <p style={eyebrow}>Step 3 — Confirm payment</p>
-
-                {/* ── Wallet pay (primary) ─────────────────────────────── */}
-                <div style={{ marginBottom: 20 }}>
-                  <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.35)', marginBottom: 12 }}>
-                    Pay {selectedToken} via your connected wallet — no copy-paste required.
-                  </p>
-
-                  {/* Wallet pay button */}
-                  <button
-                    className="wallet-btn"
-                    onClick={handleWalletPay}
-                    disabled={walletStatus !== 'idle' || verifying}
-                    style={{
-                      display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10,
-                      width: '100%', padding: '15px 0',
-                      fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase',
-                      color: '#000', background: '#fff',
-                      border: 'none',
-                      cursor: walletStatus !== 'idle' || verifying ? 'not-allowed' : 'pointer',
-                      fontFamily: 'inherit', fontWeight: 700,
-                      opacity: walletStatus !== 'idle' || verifying ? 0.4 : 1,
-                      transition: 'opacity 0.15s',
-                      borderRadius: 3,
-                    }}
-                  >
-                    {walletStatus === 'connecting' ? (
-                      <>
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
-                          <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
-                          <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
-                        </svg>
-                        Connecting wallet…
-                      </>
-                    ) : walletStatus === 'sending' ? (
-                      <>
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
-                          <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
-                          <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
-                        </svg>
-                        Confirm in wallet…
-                      </>
-                    ) : walletStatus === 'waiting' || verifying ? (
-                      <>
-                        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
-                          <circle cx="7" cy="7" r="5.5" stroke="rgba(0,0,0,0.3)" strokeWidth="1.5"/>
-                          <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#000" strokeWidth="1.5" strokeLinecap="round"/>
-                        </svg>
-                        Verifying on-chain…
-                      </>
-                    ) : (
-                      <>
-                        <img
-                          src={chain === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL}
-                          alt={chain} width={16} height={16}
-                          style={{ objectFit: 'contain', display: 'block' }}
-                        />
-                        Pay {selectedToken} with {chain === 'eth' ? 'MetaMask' : 'Phantom'}
-                        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                          <path d="M2 6h8M6 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                        </svg>
-                      </>
-                    )}
-                  </button>
-
-                  {/* Wallet-specific error */}
-                  {walletError && (
-                    <div style={{
-                      display: 'flex', alignItems: 'flex-start', gap: 8,
-                      padding: '9px 12px', marginTop: 10,
-                      background: 'rgba(220,60,60,0.07)', border: '1px solid rgba(220,60,60,0.18)',
-                      borderRadius: 3,
-                    }}>
-                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
-                        <circle cx="7" cy="7" r="6" stroke="rgba(220,80,80,0.7)" strokeWidth="1.3"/>
-                        <path d="M7 4v3.5M7 9.5v.5" stroke="rgba(220,80,80,0.8)" strokeWidth="1.3" strokeLinecap="round"/>
-                      </svg>
-                      <p style={{ fontSize: 11, color: 'rgba(220,100,100,0.9)', lineHeight: 1.55, margin: 0 }}>{walletError}</p>
-                    </div>
-                  )}
-
-                  {/* Explorer link when tx is in-flight */}
-                  {txHash.trim() && (walletStatus === 'waiting' || verifying) && (
-                    <a
-                      href={chainCfg.explorer(txHash.trim())}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      style={{
-                        display: 'inline-flex', alignItems: 'center', gap: 5,
-                        marginTop: 10, fontSize: 11, color: 'rgba(255,255,255,0.28)',
-                        textDecoration: 'none', letterSpacing: '0.08em',
-                      }}
-                    >
-                      <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-                        <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M8 1h3m0 0v3m0-3L5 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                      </svg>
-                      Tracking on {chainCfg.explorerName}…
-                    </a>
-                  )}
-                </div>
-
-                {/* ── Divider ───────────────────────────────────────────── */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-                  <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.07)' }} />
-                  <span style={{ fontSize: 10, letterSpacing: '0.2em', color: 'rgba(255,255,255,0.2)', textTransform: 'uppercase' }}>
-                    or paste manually
-                  </span>
-                  <div style={{ flex: 1, height: 1, background: 'rgba(255,255,255,0.07)' }} />
-                </div>
-
-                {/* ── Manual hash input (fallback) ─────────────────────── */}
-                <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.28)', marginBottom: 10 }}>
-                  Already sent? Paste your transaction {chain === 'eth' ? 'hash' : 'signature'} below:
-                </p>
-
-                <input
-                  type="text"
-                  value={txHash}
-                  onChange={e => { setTxHash(e.target.value); setError(''); }}
-                  placeholder={chainCfg.placeholder}
-                  style={{
-                    width: '100%', boxSizing: 'border-box',
-                    padding: '12px 14px', marginBottom: 12,
-                    fontSize: 12, fontFamily: 'monospace', letterSpacing: '0.03em',
-                    background: 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${error ? 'rgba(220,80,80,0.5)' : 'rgba(255,255,255,0.12)'}`,
-                    color: '#fff', outline: 'none', borderRadius: 3,
-                  }}
-                />
-
-                {error && (
-                  <div style={{
-                    display: 'flex', alignItems: 'flex-start', gap: 8,
-                    padding: '10px 14px', marginBottom: 12,
-                    background: 'rgba(220,60,60,0.08)', border: '1px solid rgba(220,60,60,0.2)',
-                    borderRadius: 3,
-                  }}>
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ flexShrink: 0, marginTop: 1 }}>
-                      <circle cx="7" cy="7" r="6" stroke="rgba(220,80,80,0.7)" strokeWidth="1.3"/>
-                      <path d="M7 4v3.5M7 9.5v.5" stroke="rgba(220,80,80,0.8)" strokeWidth="1.3" strokeLinecap="round"/>
-                    </svg>
-                    <p style={{ fontSize: 12, color: 'rgba(220,100,100,0.9)', lineHeight: 1.55, margin: 0 }}>{error}</p>
-                  </div>
-                )}
-
-                <button
-                  className="verify-btn"
-                  onClick={() => handleVerify()}
-                  disabled={verifying || walletStatus !== 'idle' || !txHash.trim()}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                    width: '100%', padding: '13px 0',
-                    fontSize: 12, letterSpacing: '0.2em', textTransform: 'uppercase',
-                    color: '#fff', background: 'transparent',
-                    border: '1px solid rgba(255,255,255,0.2)',
-                    cursor: verifying || walletStatus !== 'idle' || !txHash.trim() ? 'not-allowed' : 'pointer',
-                    fontFamily: 'inherit', fontWeight: 600,
-                    opacity: verifying || walletStatus !== 'idle' || !txHash.trim() ? 0.3 : 1,
-                    transition: 'opacity 0.15s',
-                    borderRadius: 3,
-                  }}
-                >
-                  {verifying && walletStatus === 'idle' ? (
-                    <>
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" style={{ animation: 'spin 0.9s linear infinite' }}>
-                        <circle cx="7" cy="7" r="5.5" stroke="rgba(255,255,255,0.3)" strokeWidth="1.5"/>
-                        <path d="M7 1.5A5.5 5.5 0 0112.5 7" stroke="#fff" strokeWidth="1.5" strokeLinecap="round"/>
-                      </svg>
-                      Verifying on-chain…
-                    </>
-                  ) : (
-                    <>
-                      Verify Payment
-                      <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                        <path d="M2 6h8M6 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
-                      </svg>
-                    </>
-                  )}
-                </button>
-
-                {txHash.trim() && walletStatus === 'idle' && (
-                  <a
-                    href={chainCfg.explorer(txHash.trim())}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      display: 'inline-flex', alignItems: 'center', gap: 5,
-                      marginTop: 12, fontSize: 11, color: 'rgba(255,255,255,0.28)',
-                      textDecoration: 'none', letterSpacing: '0.08em',
-                    }}
-                  >
-                    <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-                      <path d="M5 2H2a1 1 0 00-1 1v7a1 1 0 001 1h7a1 1 0 001-1V7M8 1h3m0 0v3m0-3L5 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                    View on {chainCfg.explorerName}
-                  </a>
                 )}
               </div>
 
