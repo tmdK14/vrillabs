@@ -953,15 +953,17 @@ export default function CheckoutPage() {
                           borderRadius: 4,
                         }}
                       >
-                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 6 }}>
+                        <div style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 12, padding: '0 14px' }}>
                           <img
                             src={key === 'eth' ? TOKEN_ICON.ETH : TOKEN_ICON.SOL}
                             alt={cfg.label}
-                            width={32} height={32}
-                            style={{ objectFit: 'contain', opacity: active ? 1 : 0.4, transition: 'opacity 0.15s', display: 'block' }}
+                            width={28} height={28}
+                            style={{ objectFit: 'contain', opacity: active ? 1 : 0.4, transition: 'opacity 0.15s', display: 'block', flexShrink: 0 }}
                           />
-                          <span style={{ fontSize: 12, fontWeight: 600, color: active ? '#fff' : 'rgba(255,255,255,0.35)' }}>{cfg.label}</span>
-                          <span style={{ fontSize: 10, color: active ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)' }}>{cfg.sublabel}</span>
+                          <div>
+                            <div style={{ fontSize: 12, fontWeight: 600, color: active ? '#fff' : 'rgba(255,255,255,0.35)', lineHeight: 1.3 }}>{cfg.label}</div>
+                            <div style={{ fontSize: 10, color: active ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.18)', marginTop: 2 }}>{cfg.sublabel}</div>
+                          </div>
                         </div>
                         {active && (
                           <span style={{ position: 'absolute', top: 8, right: 8, width: 6, height: 6, borderRadius: '50%', background: '#fff' }} />
