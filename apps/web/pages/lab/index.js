@@ -928,11 +928,11 @@ export default function LabPage() {
         formData.append('patientContext', JSON.stringify(patientContext));
         res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData });
       } else if (useSaved && submissionId) {
-        res = await apiFetch('/analysis/baseline-scan/from-submission', {
+        res = await apiFetch('/api/analysis/baseline-scan/from-submission', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ submissionId }),
-        });
+        }, { apiRoute: true });
       } else {
         throw new Error('No bloodwork file selected.');
       }
@@ -969,11 +969,11 @@ export default function LabPage() {
         formData.append('patientContext', JSON.stringify(patientContext));
         res = await apiFetch('/api/analysis/extract-and-run', { method: 'POST', body: formData }, { apiRoute: true });
       } else if (useSaved && submissionId) {
-        res = await apiFetch('/analysis/from-submission', {
+        res = await apiFetch('/api/analysis/from-submission', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ submissionId, patientContext }),
-        });
+        }, { apiRoute: true });
       } else {
         throw new Error('No bloodwork file selected.');
       }
