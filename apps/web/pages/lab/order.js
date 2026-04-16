@@ -174,7 +174,6 @@ export default function OrderPage() {
   const [hasAccess, setHasAccess] = useState(false);
 
   useEffect(() => {
-    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
     apiFetch('/payment/access/me')
       .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
@@ -264,7 +263,7 @@ export default function OrderPage() {
               {/* CTA */}
               <div className="mt-10 flex items-center gap-6">
                 <Link
-                  href={hasAccess ? '/lab/test' : '/lab/checkout'}
+                  href="/lab/test"
                   className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                              border border-white/35 px-8 py-4
                              transition-all duration-300

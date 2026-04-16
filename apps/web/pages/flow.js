@@ -45,6 +45,7 @@ function Spinner() {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function FlowPage() {
   const router = useRouter();
+  const callbackUrl = (typeof router.query.callbackUrl === 'string' && router.query.callbackUrl) || '/lab/dashboard';
 
   const [step, setStep]               = useState(1);
   const [email, setEmail]             = useState('');
@@ -87,6 +88,7 @@ export default function FlowPage() {
         email,
         otp,
         redirect: false,
+        callbackUrl,
       });
       if (result?.error) throw new Error('Invalid or expired code.');
       setStep(3);
@@ -129,7 +131,7 @@ export default function FlowPage() {
       prefetch(),
       new Promise(res => setTimeout(res, 2600)),
     ]).then(() => {
-      if (alive) router.push('/lab/dashboard');
+      if (alive) router.push(callbackUrl);
     });
 
     return () => {

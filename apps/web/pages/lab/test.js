@@ -584,10 +584,9 @@ export default function TestPage() {
 
   // This page is for follow-up tests only. Initial tests go through /lab.
   useEffect(() => {
-    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
     if (!isFollowUp) { router.replace('/lab'); }
-  }, [session, status, isFollowUp, router]);
+  }, [session, isFollowUp, router]);
 
   // Load prior analysis when ?followUp=id is in URL
   useEffect(() => {

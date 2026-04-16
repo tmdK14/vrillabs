@@ -1,12 +1,19 @@
 import { useState } from 'react';
-import { signIn } from 'next-auth/react';
+import { signIn, useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import Head from 'next/head';
 import Navbar from '../../components/Navbar';
 
 export default function LabLogin() {
   const router = useRouter();
+  const { data: session, status } = useSession();
   const callbackUrl = (typeof router.query.callbackUrl === 'string' && router.query.callbackUrl) || '/lab';
+
+  if (status === 'loading') return null;
+  if (session) {
+    router.replace(callbackUrl);
+    return null;
+  }
 
   const [email, setEmail]     = useState('');
   const [otp, setOtp]         = useState('');

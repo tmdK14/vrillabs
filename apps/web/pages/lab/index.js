@@ -813,7 +813,6 @@ export default function LabPage() {
 
   const didCheckRef = useRef(false);
   useEffect(() => {
-    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session || didCheckRef.current) return;
     didCheckRef.current = true;
 
@@ -829,7 +828,7 @@ export default function LabPage() {
       .catch(() => {});
   }, [session, status, router]);
 
-  if (status === 'loading' || status === 'unauthenticated') return null;
+  if (status === 'loading') return null;
 
   async function handleBaselineScan({ file, age, sex, goals }) {
     setLoadingType('baseline');

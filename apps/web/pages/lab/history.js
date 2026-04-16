@@ -195,7 +195,6 @@ export default function HistoryPage() {
   const username = session?.user?.username || session?.user?.name || '';
 
   useEffect(() => {
-    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
     Promise.all([
       apiFetch('/history/me').then(r => (r.ok ? r.json() : [])).catch(() => []),
@@ -205,7 +204,7 @@ export default function HistoryPage() {
       setBiohackerRows(Array.isArray(bh) ? bh : []);
       setLoading(false);
     }).catch(() => setLoading(false));
-  }, [session, status, userKey, router]);
+  }, [session, userKey]);
 
   async function handleBloodworkDownload(row) {
     setDownloading(row.id);

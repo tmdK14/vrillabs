@@ -453,10 +453,6 @@ export default function DashboardPage() {
   const username = session?.user?.username  || session?.user?.name || '';
 
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.replace('/lab/login');
-      return;
-    }
     if (!session) return;
 
     let cancelled = false;
@@ -487,7 +483,7 @@ export default function DashboardPage() {
     })();
 
     return () => { cancelled = true; };
-  }, [session, userKey, status, router]);
+  }, [session, userKey]);
 
   const analysesWithDiff = analyses.map((a, i) => {
     const next = analyses[i + 1];

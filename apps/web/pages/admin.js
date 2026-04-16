@@ -12,17 +12,36 @@ const STATUS_LABELS = {
 // ── Auth gate ─────────────────────────────────────────────────────────────────
 
 function useAdminAuth() {
-  const [secret, setSecret]       = useState('');
-  const [authed, setAuthed]       = useState(false);
-  const [authError, setAuthError] = useState(null);
-  const [input, setInput]         = useState('');
+  const [secret, setSecret]         = useState('');
+  const [authed, setAuthed]         = useState(false);
+  const [authError, setAuthError]   = useState(null);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [input, setInput]           = useState('');
 
-  function login(e) {
+  async function login(e) {
     e.preventDefault();
     if (!input.trim()) { setAuthError('Enter the admin secret.'); return; }
-    setSecret(input.trim());
-    setAuthed(true);
+    setAuthLoading(true);
     setAuthError(null);
+    try {
+      const res = await fetch(`${API}/admin/submissions`, {
+        headers: { Authorization: `Bearer ${input.trim()}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        setAuthError('Invalid admin secret.');
+        return;
+      }
+      if (!res.ok) {
+        setAuthError('Unable to verify. Try again.');
+        return;
+      }
+      setSecret(input.trim());
+      setAuthed(true);
+    } catch {
+      setAuthError('Network error. Try again.');
+    } finally {
+      setAuthLoading(false);
+    }
   }
 
   function logout() {
@@ -31,7 +50,7 @@ function useAdminAuth() {
     setInput('');
   }
 
-  return { authed, secret, input, setInput, authError, login, logout };
+  return { authed, secret, input, setInput, authError, authLoading, login, logout };
 }
 
 // ── Admin dashboard ───────────────────────────────────────────────────────────
@@ -81,8 +100,8 @@ function LoginScreen({ auth }) {
               <p className="font-mono text-xs text-red-400">{auth.authError}</p>
             )}
 
-            <button type="submit" className="btn-primary w-full">
-              Authenticate
+            <button type="submit" disabled={auth.authLoading} className="btn-primary w-full">
+              {auth.authLoading ? 'Verifying…' : 'Authenticate'}
             </button>
           </form>
 

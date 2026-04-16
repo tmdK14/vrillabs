@@ -342,24 +342,51 @@ function ResultsState({ data, username }) {
   );
 }
 
+// ─── Not found state ─────────────────────────────────────────────────────────
+
+function NotFoundState() {
+  return (
+    <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-2xl">
+      <Link href="/lab" className="text-[11px] tracking-[0.25em] uppercase text-white/25 hover:text-white/50 transition-colors mb-10 inline-block">
+        ← Lab
+      </Link>
+      <div className="border border-white/10 bg-white/[0.02] px-8 py-8">
+        <p className="text-[10px] tracking-[0.3em] uppercase text-white/30 mb-3">Not Found</p>
+        <h1 className="text-2xl font-bold text-white mb-3">Analysis not found</h1>
+        <p className="text-[13px] text-white/40 leading-relaxed mb-6">
+          This analysis ID doesn't exist or may have been removed. If you just submitted,
+          try refreshing in a few seconds.
+        </p>
+        <Link
+          href="/lab"
+          className="inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/50 hover:text-white transition-colors"
+        >
+          Back to Lab
+          <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+          </svg>
+        </Link>
+      </div>
+    </main>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function AnalysisPage() {
   const router = useRouter();
   const { query }    = router;
   const { id }       = query;
-  const { data: session, status: sessionStatus } = useSession();
+  const { data: session } = useSession();
 
-  const [data,    setData]    = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [data,     setData]     = useState(null);
+  const [loading,  setLoading]  = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
-  const username = session?.user?.username || session?.user?.name || '';
+  const username  = session?.user?.username || session?.user?.name || '';
+  const startTime = useState(() => Date.now())[0];
 
   useEffect(() => {
-    if (sessionStatus === 'unauthenticated') {
-      router.replace('/lab/login');
-      return;
-    }
     if (!id) return;
 
     let interval;
@@ -367,13 +394,21 @@ export default function AnalysisPage() {
     async function fetchAnalysis() {
       try {
         const res = await apiFetch(`/analysis/${id}`);
-        if (res.status === 404) return; // still creating the record
+
+        if (res.status === 404) {
+          // Give it up to 90s before declaring not found
+          if (Date.now() - startTime > 90_000) {
+            setNotFound(true);
+            setLoading(false);
+            clearInterval(interval);
+          }
+          return;
+        }
 
         const json = await res.json();
         setData(json);
         setLoading(false);
 
-        // Stop polling once terminal state is reached
         if (json.status === 'complete' || json.status === 'failed') {
           clearInterval(interval);
         }
@@ -383,9 +418,9 @@ export default function AnalysisPage() {
     }
 
     fetchAnalysis();
-    interval = setInterval(fetchAnalysis, 5000); // poll every 5s
+    interval = setInterval(fetchAnalysis, 5000);
     return () => clearInterval(interval);
-  }, [id, router, sessionStatus]);
+  }, [id, startTime]);
 
   const status = data?.status;
 
@@ -400,7 +435,9 @@ export default function AnalysisPage() {
       <div className="min-h-screen bg-black text-white" style={{ fontFamily: 'var(--f-sans)' }}>
         <Navbar />
 
-        {loading || status === 'processing' ? (
+        {notFound ? (
+          <NotFoundState />
+        ) : loading || status === 'processing' ? (
           <ProcessingState id={id} />
         ) : status === 'failed' ? (
           <FailedState error={data?.error_message} />
