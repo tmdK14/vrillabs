@@ -126,6 +126,164 @@ function ErrorState({ message, onRetry }) {
   );
 }
 
+// ── Baseline results (old Claude extraction format) ───────────────────────────
+
+const STATUS_COLOR = {
+  low:      { bg: 'rgba(251,191,36,0.08)',  border: 'rgba(251,191,36,0.25)',  text: '#fbbf24' },
+  high:     { bg: 'rgba(248,113,113,0.08)', border: 'rgba(248,113,113,0.25)', text: '#f87171' },
+  critical: { bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.35)',   text: '#ef4444' },
+  normal:   { bg: 'rgba(74,222,128,0.06)',  border: 'rgba(74,222,128,0.15)',  text: '#4ade80' },
+};
+
+const CATEGORY_ORDER = ['hormones', 'lipids', 'cbc', 'metabolic', 'inflammation', 'liver', 'kidney', 'other'];
+
+function BaselineResultsState({ result, onReset }) {
+  const { biomarkers = [], overall_score, biological_age, insights = [], peptide_stack } = result;
+
+  // Group biomarkers by category
+  const grouped = {};
+  for (const b of biomarkers) {
+    const cat = b.category || 'other';
+    if (!grouped[cat]) grouped[cat] = [];
+    grouped[cat].push(b);
+  }
+  const categories = CATEGORY_ORDER.filter(c => grouped[c]);
+
+  return (
+    <div>
+      <button
+        onClick={onReset}
+        className="text-[11px] tracking-[0.25em] uppercase text-white/25 hover:text-white/50 transition-colors duration-200 mb-10 inline-block"
+      >
+        ← Back
+      </button>
+
+      {/* Header */}
+      <div className="anim-fade-up-1 flex flex-wrap items-start justify-between gap-8 mb-14">
+        <div>
+          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-3">Baseline Scan</p>
+          <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
+            Your Bloodwork<br />Results
+          </h1>
+          {biological_age != null && (
+            <p className="text-[13px] text-white/40 mt-3">
+              Biological age estimate: <span className="text-white/70">{biological_age}</span>
+            </p>
+          )}
+        </div>
+        {overall_score != null && (
+          <div className="flex flex-col items-center gap-2">
+            <ScoreRing score={overall_score} />
+            <p className="text-[11px] text-white/30">{biomarkers.length} markers analyzed</p>
+          </div>
+        )}
+      </div>
+
+      {/* Biomarkers by category */}
+      {categories.length > 0 && (
+        <div className="anim-fade-up-2 mb-14">
+          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Biomarker Panel</p>
+          <div className="space-y-8">
+            {categories.map(cat => (
+              <div key={cat}>
+                <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-3">{cat}</p>
+                <div className="space-y-px">
+                  {grouped[cat].map((b, i) => {
+                    const sc = STATUS_COLOR[b.status] || STATUS_COLOR.normal;
+                    return (
+                      <div key={i} className="flex items-center justify-between gap-4 px-5 py-3 border border-white/[0.06] bg-white/[0.02]">
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[13px] text-white/70 font-medium">{b.name}</p>
+                          {b.reference_min != null && b.reference_max != null && (
+                            <p className="text-[11px] text-white/20 mt-0.5">
+                              Ref: {b.reference_min}–{b.reference_max} {b.unit}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 flex-shrink-0">
+                          <span className="text-[13px] font-mono text-white/60">
+                            {b.value} <span className="text-white/25 text-[11px]">{b.unit}</span>
+                          </span>
+                          <span
+                            className="text-[9px] font-mono font-bold tracking-[0.12em] uppercase px-2 py-0.5"
+                            style={{ background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text }}
+                          >
+                            {b.status}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Insights */}
+      {insights.length > 0 && (
+        <div className="anim-fade-up-3 mb-14">
+          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Insights</p>
+          <div className="space-y-px">
+            {insights.map((insight, i) => (
+              <div key={i} className="flex gap-4 px-5 py-4 border border-white/[0.06] bg-white/[0.02]">
+                <span className="text-[11px] font-mono text-white/20 flex-shrink-0 mt-0.5">{String(i + 1).padStart(2, '0')}</span>
+                <p className="text-[13px] text-white/55 leading-relaxed">{insight}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Peptide Stack */}
+      {peptide_stack?.stack?.length > 0 && (
+        <div className="anim-fade-up-3 mb-14">
+          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-3">Peptide Stack</p>
+          {peptide_stack.summary && (
+            <p className="text-[13px] text-white/35 leading-relaxed mb-6 max-w-2xl">{peptide_stack.summary}</p>
+          )}
+          <div className="space-y-px">
+            {peptide_stack.stack.map((item, i) => {
+              const priorityColor = item.priority === 'high' ? '#4ade80' : item.priority === 'medium' ? '#fbbf24' : '#94a3b8';
+              return (
+                <div key={i} className="px-5 py-5 border border-white/[0.06] bg-white/[0.02]">
+                  <div className="flex items-center gap-3 mb-2">
+                    <p className="text-[14px] font-semibold text-white/80">{item.compound}</p>
+                    <span className="text-[9px] font-mono uppercase tracking-widest px-2 py-0.5" style={{ color: priorityColor, background: `${priorityColor}14`, border: `1px solid ${priorityColor}40` }}>
+                      {item.priority}
+                    </span>
+                  </div>
+                  {item.rationale && (
+                    <p className="text-[12px] text-white/40 leading-relaxed mb-2">{item.rationale}</p>
+                  )}
+                  {item.dosing && (
+                    <p className="text-[11px] text-white/25">
+                      <span className="text-white/15 uppercase tracking-widest text-[9px] mr-2">Dosing</span>
+                      {item.dosing}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Disclaimer */}
+      <div className="border-l border-white/10 pl-5">
+        <p className="text-[11px] text-white/20 leading-relaxed max-w-xl">
+          This analysis is generated by AI for informational and research purposes only.
+          Peptide recommendations are for research use only. Consult a licensed physician
+          before making any health or supplementation decisions.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Deep Decode results (biohacker engine format) ─────────────────────────────
+
 function ResultsState({ result, onReset, patientName }) {
   const normalizedResult = normalizeBiohackerResult(result);
   const { healthReport = {}, monitoredIssues = [], protocol = {}, disclaimer } = normalizedResult;
@@ -488,7 +646,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
         <div>
           <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-2">Baseline Scan</p>
           <p className="text-[12px] text-white/30 leading-relaxed">
-            Instant biomarker analysis using the VRIL engine. Results returned immediately. No follow-up tracking.
+            Biomarker extraction, health insights, and a personalised peptide stack. Results returned immediately.
           </p>
         </div>
         <div>
@@ -516,9 +674,10 @@ export default function LabPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const [state, setState]         = useState('form'); // 'form' | 'loading' | 'results' | 'error'
-  const [result, setResult]       = useState(null);
-  const [error, setError]         = useState(null);
+  const [state, setState]           = useState('form'); // 'form' | 'loading' | 'results' | 'error'
+  const [result, setResult]         = useState(null);
+  const [resultType, setResultType] = useState(null);  // 'baseline' | 'decode'
+  const [error, setError]           = useState(null);
   const [hasInitialTest, setHasInitialTest] = useState(false);
 
   const username    = session?.user?.username || session?.user?.name || 'researcher';
@@ -556,8 +715,8 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
-      setResult(normalizeBiohackerResult(json.data));
-      // Baseline Scan does NOT set hasInitialTest — Deep Decode remains available
+      setResult(json.data);      // raw old format — not normalized through biohacker normalizer
+      setResultType('baseline'); // Baseline Scan does NOT set hasInitialTest
       setState('results');
     } catch (err) {
       console.error('[baseline-scan] error:', err);
@@ -585,6 +744,7 @@ export default function LabPage() {
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
 
       setResult(normalizeBiohackerResult(json.data));
+      setResultType('decode');
       setHasInitialTest(true);
       setState('results');
     } catch (err) {
@@ -634,7 +794,8 @@ export default function LabPage() {
           {/* ── States ────────────────────────────────────────────────────────── */}
           {state === 'form'    && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} />}
           {state === 'loading' && <LoadingState />}
-          {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
+          {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} />}
+          {state === 'results' && resultType === 'decode'   && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
           {state === 'error'   && <ErrorState message={error} onRetry={() => setState('form')} />}
 
         </main>

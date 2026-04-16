@@ -231,4 +231,64 @@ async function extractBiomarkersFromBuffer({ buffer, mimetype }) {
   };
 }
 
-module.exports = { analyzeBloodwork, extractBiomarkersFromBuffer };
+/**
+ * Run the full bloodwork analysis directly from a file buffer.
+ * Same output as analyzeBloodwork but doesn't need a storage key —
+ * used by the synchronous Baseline Scan endpoint.
+ * @param {object} opts
+ * @param {Buffer}  opts.buffer      - raw file bytes
+ * @param {string}  opts.mimetype    - application/pdf | image/jpeg | image/png
+ * @param {boolean} opts.peptideStack - whether to generate peptide recommendations
+ * @returns {object} { biomarkers, overall_score, biological_age, insights, peptide_stack }
+ */
+async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack }) {
+  const client = getClient();
+  const base64Data = buffer.toString('base64');
+
+  let fileBlock;
+  if (mimetype === 'application/pdf') {
+    fileBlock = { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64Data } };
+  } else {
+    fileBlock = { type: 'image', source: { type: 'base64', media_type: mimetype, data: base64Data } };
+  }
+
+  // Step 1: Extract biomarkers + insights + score
+  const extractResponse = await client.messages.create({
+    model:      'claude-opus-4-5',
+    max_tokens: 4096,
+    system:     EXTRACT_SYSTEM,
+    messages: [{ role: 'user', content: [fileBlock, { type: 'text', text: 'Extract all biomarkers from this bloodwork document and return the JSON.' }] }],
+  });
+
+  const extractText = extractResponse.content.find(b => b.type === 'text')?.text || '';
+  const extracted   = parseJSON(extractText);
+
+  let peptideResult = null;
+
+  // Step 2: Peptide stack (if requested and we have biomarkers)
+  if (peptideStack && extracted.biomarkers?.length > 0) {
+    const biomarkerSummary = extracted.biomarkers
+      .map(b => `${b.name}: ${b.value} ${b.unit} (${b.status})`)
+      .join('\n');
+
+    const peptideResponse = await client.messages.create({
+      model:      'claude-opus-4-5',
+      max_tokens: 2048,
+      system:     PEPTIDE_SYSTEM,
+      messages: [{ role: 'user', content: `Here are the patient's biomarker results:\n\n${biomarkerSummary}\n\nGenerate a personalized peptide stack.` }],
+    });
+
+    const peptideText = peptideResponse.content.find(b => b.type === 'text')?.text || '';
+    peptideResult     = parseJSON(peptideText);
+  }
+
+  return {
+    biomarkers:     extracted.biomarkers     || [],
+    overall_score:  extracted.overall_score  ?? null,
+    biological_age: extracted.biological_age ?? null,
+    insights:       extracted.insights       || [],
+    peptide_stack:  peptideResult,
+  };
+}
+
+module.exports = { analyzeBloodwork, analyzeBloodworkFromBuffer, extractBiomarkersFromBuffer };

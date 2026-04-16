@@ -4,7 +4,7 @@ const os              = require('os');
 const db              = require('../db');
 const storage         = require('../services/storageService');
 const { sendAnalysisReady } = require('../services/emailService'); // eslint-disable-line
-const { analyzeBloodwork, extractBiomarkersFromBuffer } = require('../services/analysisService');
+const { analyzeBloodwork, analyzeBloodworkFromBuffer, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { normalizeBiohackerResult } = require('../utils/biohackerResult');
 const ENGINE_DIST = path.join(__dirname, '..', '..', 'vendor', 'vril-biohacker-engine', 'dist');
 const { analyzeBiohackerLab } = require(path.join(ENGINE_DIST, 'index.js'));
@@ -528,10 +528,10 @@ async function runFromSubmission(req, res) {
 
 /**
  * POST /analysis/baseline-scan  (multipart/form-data)
- * Immediate, synchronous baseline analysis using the biohacker engine.
+ * Synchronous bloodwork analysis using the original Claude extraction pipeline
+ * (biomarkers + insights + peptide stack). Does NOT use the biohacker engine.
+ * Stores in bloodwork_submissions/bloodwork_analyses (Baseline Scans admin tab).
  * No initial-test gate — does not affect hasInitialTest / Deep Decode.
- * Stores a record in bloodwork_submissions so it appears in the admin
- * "Baseline Scans" tab, but does NOT write to biohacker_analyses.
  */
 async function baselineScan(req, res) {
   if (!req.file) {
@@ -539,67 +539,66 @@ async function baselineScan(req, res) {
   }
 
   const auth = getAuthIdentity(req);
-  let patientContext = {};
-  if (req.body.patientContext) {
-    try { patientContext = JSON.parse(req.body.patientContext); } catch {}
+
+  // Step 1: upload file + create bloodwork_submissions record for admin visibility
+  const { v4: uuidv4 } = require('uuid');
+  const submissionId = uuidv4();
+  let s3Key = null;
+
+  try {
+    s3Key = await storage.uploadFile(
+      submissionId,
+      req.file.originalname,
+      req.file.mimetype,
+      req.file.buffer
+    );
+  } catch (err) {
+    console.warn('[baselineScan] File storage failed (continuing):', err.message);
   }
 
-  // Step 1: store the submission record (for admin Baseline Scans tab)
-  let submissionId = null;
   try {
-    const { v4: uuidv4 } = require('uuid');
-    const subId = uuidv4();
-    let s3Key = null;
-    try {
-      s3Key = await storage.uploadFile(
-        subId,
-        req.file.originalname,
-        req.file.mimetype,
-        req.file.buffer
-      );
-    } catch (err) {
-      console.warn('[baselineScan] File storage failed (continuing):', err.message);
-    }
-    const { rows } = await db.query(
+    await db.query(
       `INSERT INTO bloodwork_submissions (id, discord_id, email, file_url, file_name, peptide_stack_interest)
-       VALUES ($1, $2, $3, $4, $5, false)
-       RETURNING id`,
-      [subId, auth.discordId || null, auth.email || null, s3Key, req.file.originalname]
+       VALUES ($1, $2, $3, $4, $5, true)`,
+      [submissionId, auth.discordId || null, auth.email || null, s3Key, req.file.originalname]
     );
-    submissionId = rows[0].id;
   } catch (err) {
     console.warn('[baselineScan] Submission record failed (continuing):', err.message);
   }
 
-  // Step 2: extract biomarkers
-  const extracted = await extractBiomarkersFromBuffer({
-    buffer:   req.file.buffer,
-    mimetype: req.file.mimetype,
+  // Step 2: run analysis synchronously from the buffer
+  const result = await analyzeBloodworkFromBuffer({
+    buffer:       req.file.buffer,
+    mimetype:     req.file.mimetype,
+    peptideStack: true,
   });
 
-  if (!extracted.biomarkers.length) {
-    return res.status(422).json({ error: 'No biomarkers could be extracted from this file' });
+  if (!result.biomarkers?.length) {
+    return res.status(422).json({ error: 'No biomarkers could be extracted from this file.' });
   }
 
-  // Step 3: build labData key-value map
-  const labData = {};
-  for (const b of extracted.biomarkers) {
-    if (b.name && b.value != null) labData[b.name] = b.value;
+  // Step 3: persist analysis results to bloodwork_analyses
+  try {
+    await db.query(
+      `INSERT INTO bloodwork_analyses
+         (submission_id, discord_id, email, status, biomarkers, insights, peptide_stack, overall_score, biological_age, completed_at)
+       VALUES ($1, $2, $3, 'complete', $4, $5, $6, $7, $8, NOW())`,
+      [
+        submissionId,
+        auth.discordId || null,
+        auth.email     || null,
+        JSON.stringify(result.biomarkers),
+        JSON.stringify(result.insights),
+        result.peptide_stack ? JSON.stringify(result.peptide_stack) : null,
+        result.overall_score  ?? null,
+        result.biological_age ?? null,
+      ]
+    );
+  } catch (err) {
+    console.warn('[baselineScan] Analysis record failed (continuing):', err.message);
   }
 
-  // Step 4: run biohacker engine (same engine as Deep Decode, no initial-test gate)
-  const result = await analyzeBiohackerLab({
-    labData,
-    patientContext,
-    apiKey: process.env.ANTHROPIC_API_KEY,
-  });
-
-  if (!result.success) {
-    return res.status(500).json({ error: result.error || 'Baseline scan failed' });
-  }
-
-  const normalizedData = normalizeBiohackerResult(result.data);
-  return res.status(200).json({ ...result, data: normalizedData, submissionId });
+  return res.status(200).json({ success: true, data: result, submissionId });
 }
 
 /**
