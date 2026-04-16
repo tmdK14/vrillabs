@@ -177,11 +177,14 @@ function BaselineResultsState({ result, onReset, patientName }) {
         protocol: {
           lifestyle:       { sleep: [], exercise: [], stress: [], environment: [] },
           nutrition:       [],
+          // Field names must match what the PDF engine reads:
+          // p.name, p.whatItIs, p.whyItMatters, p.howToUseIt, p.monitoring
           peptides:        (peptide_stack?.stack || []).map(p => ({
-            label:       p.compound,
-            howToTakeIt: p.dosing    || '',
-            rationale:   p.rationale || '',
-            detail:      p.priority  ? `Priority: ${p.priority}` : '',
+            name:         p.compound    || '',
+            whatItIs:     '',
+            whyItMatters: p.rationale   || '',
+            howToUseIt:   p.dosing      || '',
+            monitoring:   p.priority    ? `Priority: ${p.priority}` : '',
           })),
           supplements:     [],
           diagnosticTests: [],
