@@ -42,24 +42,24 @@ function requireAdmin(req, res, next) {
 router.use(adminLimiter);
 router.use(requireAdmin);
 
-router.get('/admin/submissions',                    asyncHandler(listSubmissions));
-router.get('/admin/download-all',                   asyncHandler(downloadAll));
-router.get('/admin/submission/:id/view-url',        asyncHandler(getViewUrl));
-router.post('/admin/approve/:id',                   asyncHandler(approveSubmission));
-router.post('/admin/reject/:id',                    asyncHandler(rejectSubmission));
-router.post('/admin/delete',                        asyncHandler(deleteSubmissions));
+router.get('/submissions',                    asyncHandler(listSubmissions));
+router.get('/download-all',                   asyncHandler(downloadAll));
+router.get('/submission/:id/view-url',        asyncHandler(getViewUrl));
+router.post('/approve/:id',                   asyncHandler(approveSubmission));
+router.post('/reject/:id',                    asyncHandler(rejectSubmission));
+router.post('/delete',                        asyncHandler(deleteSubmissions));
 
-router.get('/admin/biohacker',                      asyncHandler(listBiohackerAnalyses));
-router.get('/admin/biohacker/:id/input-url',        asyncHandler(getBiohackerInputUrl));
-router.get('/admin/biohacker/:id/pdf-url',          asyncHandler(getBiohackerPdfUrl));
-router.post('/admin/biohacker/delete',              asyncHandler(deleteBiohackerAnalyses));
+router.get('/biohacker',                      asyncHandler(listBiohackerAnalyses));
+router.get('/biohacker/:id/input-url',        asyncHandler(getBiohackerInputUrl));
+router.get('/biohacker/:id/pdf-url',          asyncHandler(getBiohackerPdfUrl));
+router.post('/biohacker/delete',              asyncHandler(deleteBiohackerAnalyses));
 
-router.get('/admin/payments',                        asyncHandler(listPayments));
-router.post('/admin/grant-access',                   asyncHandler(grantAccess));
-router.delete('/admin/revoke-access',                asyncHandler(revokeAccess));
+router.get('/payments',                        asyncHandler(listPayments));
+router.post('/grant-access',                   asyncHandler(grantAccess));
+router.delete('/revoke-access',                asyncHandler(revokeAccess));
 
-router.get('/admin/waitlist',                        asyncHandler(listWaitlist));
-router.post('/admin/waitlist/:id/approve',           asyncHandler(approveWaitlist));
-router.post('/admin/waitlist/:id/reject',            asyncHandler(rejectWaitlist));
+router.get('/waitlist',                        asyncHandler(listWaitlist));
+router.post('/waitlist/:id/approve',           asyncHandler(approveWaitlist));
+router.post('/waitlist/:id/reject',            asyncHandler(rejectWaitlist));
 
 module.exports = router;

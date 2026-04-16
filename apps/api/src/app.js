@@ -90,7 +90,7 @@ app.use(require('./routes/upload'));
 app.use(require('./routes/submission'));
 app.use(require('./routes/analysis'));
 app.use(require('./routes/payment'));
-app.use(require('./routes/admin'));
+app.use('/admin', require('./routes/admin'));
 app.use(require('./routes/user'));
 
 app.use((err, _req, res, _next) => {
