@@ -92,13 +92,16 @@ function ProtocolList({ title, items }) {
 
 // ── Sub-states ────────────────────────────────────────────────────────────────
 
-function LoadingState() {
+function LoadingState({ type }) {
+  const sub = type === 'baseline'
+    ? 'Results in under 60 seconds'
+    : 'This can take a few minutes — please keep this tab open';
   return (
     <div className="flex items-center gap-4 py-8">
       <span className="w-3.5 h-3.5 border border-white/30 border-t-white/70 rounded-full animate-spin flex-shrink-0" />
       <div>
         <p className="text-[13px] text-white/55">Analyzing your bloodwork</p>
-        <p className="text-[11px] text-white/22 mt-0.5">This can take a few minutes — please keep this tab open</p>
+        <p className="text-[11px] text-white/22 mt-0.5">{sub}</p>
       </div>
     </div>
   );
@@ -706,6 +709,7 @@ export default function LabPage() {
   const router = useRouter();
 
   const [state, setState]           = useState('form'); // 'form' | 'loading' | 'results' | 'error'
+  const [loadingType, setLoadingType] = useState(null); // 'baseline' | 'decode'
   const [result, setResult]         = useState(null);
   const [resultType, setResultType] = useState(null);  // 'baseline' | 'decode'
   const [error, setError]           = useState(null);
@@ -767,6 +771,7 @@ export default function LabPage() {
   if (status === 'loading' || status === 'unauthenticated') return null;
 
   async function handleBaselineScan({ file, age, sex, goals }) {
+    setLoadingType('baseline');
     setState('loading');
     try {
       const patientContext = {};
@@ -800,6 +805,7 @@ export default function LabPage() {
   }
 
   async function handleDeepDecode({ file, age, sex, goals }) {
+    setLoadingType('decode');
     setState('loading');
     try {
       const patientContext = {};
@@ -854,7 +860,7 @@ export default function LabPage() {
 
           {/* ── States ────────────────────────────────────────────────────────── */}
           {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} />}
-          {state === 'loading' && <LoadingState />}
+          {state === 'loading' && <LoadingState type={loadingType} />}
           {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
           {state === 'results' && resultType === 'decode'   && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
           {state === 'error'   && <ErrorState message={error} onRetry={() => setState('form')} />}
