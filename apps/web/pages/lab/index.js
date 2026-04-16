@@ -561,6 +561,18 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext 
   const [goals, setGoals] = useState(savedContext?.goals || []);
   const [file, setFile]   = useState(null);
 
+  // Reconstruct the previously uploaded file from stored base64
+  useEffect(() => {
+    if (!savedContext?.fileData || !savedContext?.fileName) return;
+    try {
+      const binary  = atob(savedContext.fileData);
+      const bytes   = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob    = new Blob([bytes], { type: savedContext.fileType });
+      setFile(new File([blob], savedContext.fileName, { type: savedContext.fileType }));
+    } catch { /* corrupt stored data — ignore */ }
+  }, []);
+
   function toggleGoal(goal) {
     setGoals(prev => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]);
   }
@@ -776,12 +788,26 @@ export default function LabPage() {
     ? `vril_patient_context_${session.user.email}`
     : null;
 
-  function savePatientContext({ age, sex, goals }) {
+  async function savePatientContext({ age, sex, goals, file }) {
     if (!contextKey) return;
     try {
-      localStorage.setItem(contextKey, JSON.stringify({ age, sex, goals }));
-      setSavedContext({ age, sex, goals });
-    } catch { /* storage quota / private mode */ }
+      const ctx = { age, sex, goals };
+      // Store file as base64 if it's small enough for localStorage (~3 MB limit)
+      if (file && file.size < 3 * 1024 * 1024) {
+        const buffer = await file.arrayBuffer();
+        const bytes  = new Uint8Array(buffer);
+        let binary   = '';
+        const chunk  = 8192;
+        for (let i = 0; i < bytes.length; i += chunk) {
+          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        ctx.fileData = btoa(binary);
+        ctx.fileName = file.name;
+        ctx.fileType = file.type || 'application/octet-stream';
+      }
+      localStorage.setItem(contextKey, JSON.stringify(ctx));
+      setSavedContext(ctx);
+    } catch { /* storage quota / private mode — fail silently */ }
   }
 
   const didCheckRef = useRef(false);
@@ -827,8 +853,8 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
-      // Persist patient context so form is pre-filled next visit
-      savePatientContext({ age, sex, goals });
+      // Persist patient context (including file) so form is pre-filled next visit
+      savePatientContext({ age, sex, goals, file });
 
       setResult(json.data);      // raw old format — not normalized through biohacker normalizer
       setResultType('baseline'); // Baseline Scan does NOT set hasInitialTest
@@ -858,8 +884,8 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
 
-      // Persist patient context so form is pre-filled next visit
-      savePatientContext({ age, sex, goals });
+      // Persist patient context (including file) so form is pre-filled next visit
+      savePatientContext({ age, sex, goals, file });
 
       setResult(normalizeBiohackerResult(json.data));
       setResultType('decode');
