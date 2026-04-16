@@ -51,7 +51,7 @@ function verifyUserApiToken(token, secret) {
   }
 
   const discordId = payload.discordId || null;
-  const email = payload.email || null;
+  const email = payload.email ? String(payload.email).trim().toLowerCase() : null;
   if (!discordId && !email) {
     throw new Error('Token missing identity');
   }
