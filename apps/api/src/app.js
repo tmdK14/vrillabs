@@ -33,7 +33,7 @@ for (const key of REQUIRED_ENV) {
   const crypto = require('crypto');
   const s = process.env.USER_API_TOKEN_SECRET || '';
   const h = crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
-  console.log(`[startup] USER_API_TOKEN_SECRET len: ${s.length} hash8: ${h}`);
+  console.log(`[startup] build-marker=ctx-debug-v3 USER_API_TOKEN_SECRET len: ${s.length} hash8: ${h}`);
 }
 
 if (!process.env.CORS_ORIGIN && process.env.NODE_ENV === 'production') {
@@ -74,6 +74,16 @@ app.use(express.urlencoded({ extended: true, limit: '4mb' }));
 
 app.get('/', (_req, res) => res.status(200).send('OK'));
 app.get('/health', (_req, res) => res.status(200).json({ status: 'ok' }));
+
+// Diagnostic request logger — prints every incoming request so we can verify
+// which ones reach the Express app and whether headers are intact.
+app.use((req, _res, next) => {
+  if (req.path.startsWith('/user/') || req.path === '/health' || req.path === '/') {
+    const authHdr = req.headers.authorization;
+    console.log(`[req] ${req.method} ${req.path} | auth_present: ${!!authHdr} | auth_prefix: ${authHdr ? String(authHdr).slice(0, 10) : 'none'}`);
+  }
+  next();
+});
 
 app.use(require('./routes/auth'));
 app.use(require('./routes/upload'));
