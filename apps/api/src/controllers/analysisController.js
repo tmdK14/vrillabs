@@ -622,8 +622,82 @@ async function generatePDF(req, res) {
   const tmpFile = path.join(os.tmpdir(), `vril-action-plan-${Date.now()}.pdf`);
   const normalizedData = normalizeBiohackerResult(data);
 
+  // Sanitise every string field the PDF engine calls .trim() on so we never
+  // get "Cannot read properties of undefined (reading 'trim')".
+  function s(v) { return (v == null || v === false) ? '' : String(v); }
+
+  function sanitiseIssue(issue) {
+    return {
+      ...issue,
+      title:             s(issue.title),
+      priority:          s(issue.priority) || 'medium',
+      summary:           s(issue.summary),
+      whatThisMeans:     s(issue.whatThisMeans),
+      potentialCauses:   s(issue.potentialCauses),
+      markers:           Array.isArray(issue.markers) ? issue.markers.map(m => ({
+        ...m,
+        name:   s(m.name),
+        value:  s(m.value),
+        status: s(m.status) || 'out-of-range',
+      })) : [],
+      recommendedActions: Array.isArray(issue.recommendedActions)
+        ? issue.recommendedActions.map(a => ({ ...a, label: s(a.label), detail: s(a.detail) }))
+        : [],
+    };
+  }
+
+  function sanitisePeptide(p) {
+    return {
+      name:         s(p.name  || p.label  || p.compound),
+      whatItIs:     s(p.whatItIs),
+      whyItMatters: s(p.whyItMatters || p.rationale),
+      howToUseIt:   s(p.howToUseIt  || p.howToTakeIt || p.dosing),
+      monitoring:   s(p.monitoring),
+    };
+  }
+
+  function sanitiseSupplement(s_) {
+    return {
+      name:         s(s_.name  || s_.label),
+      whatItIs:     s(s_.whatItIs),
+      whyItMatters: s(s_.whyItMatters),
+      howToTakeIt:  s(s_.howToTakeIt),
+    };
+  }
+
+  function sanitiseDiagnostic(t) {
+    return {
+      name:      s(t.name  || t.label),
+      whatItIs:  s(t.whatItIs),
+      whyTestIt: s(t.whyTestIt),
+    };
+  }
+
+  function sanitiseNutrition(n) {
+    return {
+      ...n,
+      title:          s(n.title),
+      whatItLooksLike: s(n.whatItLooksLike),
+      whyAdoptThis:   s(n.whyAdoptThis),
+      examples:       Array.isArray(n.examples) ? n.examples.map(String) : [],
+    };
+  }
+
+  const safeData = {
+    ...normalizedData,
+    monitoredIssues: (normalizedData.monitoredIssues || []).map(sanitiseIssue),
+    protocol: {
+      ...normalizedData.protocol,
+      peptides:        (normalizedData.protocol?.peptides        || []).map(sanitisePeptide),
+      supplements:     (normalizedData.protocol?.supplements     || []).map(sanitiseSupplement),
+      diagnosticTests: (normalizedData.protocol?.diagnosticTests || []).map(sanitiseDiagnostic),
+      nutrition:       (normalizedData.protocol?.nutrition       || []).map(sanitiseNutrition),
+    },
+    disclaimer: s(normalizedData.disclaimer) || 'For informational purposes only.',
+  };
+
   try {
-    await generateActionPlanPDF(normalizedData, {
+    await generateActionPlanPDF(safeData, {
       patientName: patientName || 'VRIL Member',
       date:        date        || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
       outputPath:  tmpFile,
@@ -637,6 +711,8 @@ async function generatePDF(req, res) {
     stream.on('end', () => fs.unlink(tmpFile, () => {}));
     stream.on('error', () => fs.unlink(tmpFile, () => {}));
   } catch (err) {
+    console.error('[generatePDF] crash — safeData snapshot:', JSON.stringify(safeData, null, 2).slice(0, 2000));
+    console.error('[generatePDF] error:', err.message, err.stack);
     fs.unlink(tmpFile, () => {});
     throw err;
   }
