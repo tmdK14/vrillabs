@@ -317,8 +317,7 @@ function ResultsState({ result, onReset, patientName }) {
 
 // ── Form ──────────────────────────────────────────────────────────────────────
 
-function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
-  const { data: session } = useSession();
+function FormState({ onSubmit, priorAnalysis }) {
   const isFollowUp = !!priorAnalysis;
 
   const priorCtx = priorAnalysis?.patient_context || {};
@@ -328,24 +327,6 @@ function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
     priorCtx.goals?.map(g => GOAL_OPTIONS.find(o => o.toLowerCase() === g) || g) || []
   );
   const [file, setFile]         = useState(null);
-  // When true, use the waitlist pre-loaded file instead of a new upload
-  const [useWaitlistFile, setUseWaitlistFile] = useState(!!waitlistSubmission);
-
-  // When waitlist data loads asynchronously, pre-fill empty fields
-  useEffect(() => {
-    if (waitlistSubmission && !isFollowUp) {
-      if (!age  && waitlistSubmission.age  != null) setAge(String(waitlistSubmission.age));
-      if (!sex  && waitlistSubmission.sex)           setSex(waitlistSubmission.sex);
-      if (goals.length === 0 && waitlistSubmission.goals?.length) {
-        setGoals(
-          waitlistSubmission.goals.map(
-            g => GOAL_OPTIONS.find(o => o.toLowerCase() === g.toLowerCase()) || g
-          )
-        );
-      }
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [waitlistSubmission]);
 
   // Follow-up questionnaire state
   const [peptidesSince,    setPeptidesSince]    = useState('');
@@ -375,18 +356,7 @@ function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
 
   async function handleFileSubmit(e) {
     e.preventDefault();
-    const hasFile = useWaitlistFile ? !!waitlistSubmission : !!file;
-    if (!hasFile || goals.length === 0) return;
-
-    if (useWaitlistFile && waitlistSubmission) {
-      onSubmit({
-        mode:          'submission',
-        submissionId:  waitlistSubmission.submissionId,
-        patientContext: buildPatientContext(),
-        priorAnalysisId: isFollowUp ? priorAnalysis?.id : undefined,
-      });
-      return;
-    }
+    if (!file || goals.length === 0) return;
 
     const formData = new FormData();
     formData.append('file', file);
@@ -507,7 +477,7 @@ function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
   return (
     <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-4xl">
       <Link
-        href={isFollowUp ? '/lab/dashboard' : '/lab/order'}
+        href={isFollowUp ? '/lab/dashboard' : '/lab'}
         className="text-[11px] tracking-[0.25em] uppercase text-white/25 hover:text-white/50 transition-colors duration-200 mb-10 inline-block"
       >
         ← {isFollowUp ? 'Dashboard' : 'Back'}
@@ -537,77 +507,47 @@ function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
           <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Bloodwork File</p>
 
           {/* Pre-loaded file from waitlist application */}
-          {waitlistSubmission && useWaitlistFile ? (
-            <div className="flex items-center gap-4 px-6 py-5 border border-white/20 bg-white/[0.03]">
-              <svg className="w-4 h-4 text-white/40 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <div className="flex-1 min-w-0">
-                <p className="text-[13px] text-white/70 truncate">{waitlistSubmission.fileName}</p>
-                <p className="text-[11px] text-white/30 mt-0.5">Uploaded during application</p>
-              </div>
+          <label
+            className={`flex items-center gap-4 px-6 py-5 border cursor-pointer transition-all duration-200 ${
+              file
+                ? 'border-white/30 bg-white/[0.04]'
+                : 'border-white/[0.08] border-dashed hover:border-white/20'
+            }`}
+          >
+            <input
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png"
+              className="hidden"
+              onChange={e => setFile(e.target.files?.[0] || null)}
+            />
+            <svg className="w-4 h-4 text-white/25 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+            </svg>
+            <div className="flex-1 min-w-0">
+              {file ? (
+                <>
+                  <p className="text-[13px] text-white/70 truncate">{file.name}</p>
+                  <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
+                </>
+              ) : (
+                <p className="text-[13px] text-white/30">Click to upload — PDF, JPG, or PNG</p>
+              )}
+            </div>
+            {file && (
               <button
                 type="button"
-                onClick={() => setUseWaitlistFile(false)}
-                className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide flex-shrink-0"
+                onClick={e => { e.preventDefault(); setFile(null); }}
+                className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide"
               >
-                Upload different file
+                Remove
               </button>
-            </div>
-          ) : (
-            <>
-              <label
-                className={`flex items-center gap-4 px-6 py-5 border cursor-pointer transition-all duration-200 ${
-                  file
-                    ? 'border-white/30 bg-white/[0.04]'
-                    : 'border-white/[0.08] border-dashed hover:border-white/20'
-                }`}
-              >
-                <input
-                  type="file"
-                  accept=".pdf,.jpg,.jpeg,.png"
-                  className="hidden"
-                  onChange={e => setFile(e.target.files?.[0] || null)}
-                />
-                <svg className="w-4 h-4 text-white/25 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
-                </svg>
-                <div className="flex-1 min-w-0">
-                  {file ? (
-                    <>
-                      <p className="text-[13px] text-white/70 truncate">{file.name}</p>
-                      <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
-                    </>
-                  ) : (
-                    <p className="text-[13px] text-white/30">Click to upload — PDF, JPG, or PNG</p>
-                  )}
-                </div>
-                {file && (
-                  <button
-                    type="button"
-                    onClick={e => { e.preventDefault(); setFile(null); }}
-                    className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide"
-                  >
-                    Remove
-                  </button>
-                )}
-              </label>
-              {waitlistSubmission && (
-                <button
-                  type="button"
-                  onClick={() => { setFile(null); setUseWaitlistFile(true); }}
-                  className="mt-2 text-[11px] text-white/25 hover:text-white/45 transition-colors tracking-wide"
-                >
-                  ← Use my submitted file ({waitlistSubmission.fileName})
-                </button>
-              )}
-            </>
-          )}
+            )}
+          </label>
         </div>
 
         <button
           type="submit"
-          disabled={(useWaitlistFile ? !waitlistSubmission : !file) || goals.length === 0}
+          disabled={!file || goals.length === 0}
           className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
                      border border-white/35 px-8 py-4
                      transition-all duration-300
@@ -619,10 +559,10 @@ function FormState({ onSubmit, priorAnalysis, waitlistSubmission }) {
             <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
           </svg>
         </button>
-        {(useWaitlistFile ? !waitlistSubmission : !file) && (
+        {!file && (
           <p className="mt-3 text-[11px] text-white/20">Upload a file to continue</p>
         )}
-        {(useWaitlistFile ? !!waitlistSubmission : !!file) && goals.length === 0 && (
+        {file && goals.length === 0 && (
           <p className="mt-3 text-[11px] text-white/20">Select at least one goal to continue</p>
         )}
       </form>
@@ -638,44 +578,23 @@ export default function TestPage() {
   const [state,   setState]  = useState('form');
   const [result,  setResult] = useState(null);
   const [error,   setError]  = useState(null);
-  const [priorAnalysis,      setPriorAnalysis]      = useState(null);
-  const [waitlistSubmission, setWaitlistSubmission] = useState(null); // { submissionId, fileName, age, sex, goals }
+  const [priorAnalysis, setPriorAnalysis] = useState(null);
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
   const isFollowUp  = !!router.query.followUp;
 
-  // Auth + payment gate
+  // Auth gate — anyone logged in can use the test
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
-    apiFetch('/payment/access/me')
-      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
-      .then(data => {
-        if (!data.hasAccess) { router.replace('/lab/checkout'); return; }
-        // Only redirect to dashboard if the user hasn't started/completed an analysis
-        // on this page visit — prevents session refresh from redirecting away from results
-        if (!isFollowUp && data.hasInitialTest && state === 'form') router.replace('/lab/dashboard');
-      })
-      .catch(() => {});
-  }, [session, status, isFollowUp, state]);
-
-  // Load waitlist submission (pre-filled bloodwork) for initial tests
-  useEffect(() => {
-    if (!session || isFollowUp) return;
-    apiFetch('/payment/waitlist/me')
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => {
-        if (data.submissionId && data.submissionFileName) {
-          setWaitlistSubmission({
-            submissionId: data.submissionId,
-            fileName:     data.submissionFileName,
-            age:          data.age   || null,
-            sex:          data.sex   || null,
-            goals:        data.goals || [],
-          });
-        }
-      })
-      .catch(() => {});
-  }, [session, isFollowUp]);
+    // If the user already has an initial test and isn't doing a follow-up,
+    // send them to the dashboard instead of the blank form.
+    if (!isFollowUp && state === 'form') {
+      apiFetch('/payment/access/me')
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(data => { if (data.hasInitialTest) router.replace('/lab/dashboard'); })
+        .catch(() => {});
+    }
+  }, [session, status, isFollowUp, state, router]);
 
   // Load prior analysis when ?followUp=id is in URL
   useEffect(() => {
@@ -741,7 +660,7 @@ export default function TestPage() {
         <Navbar />
 
           <>
-            {state === 'form'    && <FormState    onSubmit={handleSubmit} priorAnalysis={priorAnalysis} waitlistSubmission={waitlistSubmission} />}
+            {state === 'form'    && <FormState    onSubmit={handleSubmit} priorAnalysis={priorAnalysis} />}
             {state === 'loading' && <LoadingState />}
             {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
             {state === 'error'   && <ErrorState   message={error} onRetry={() => setState('form')} />}

@@ -1,6 +1,6 @@
 import Head from 'next/head';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
@@ -16,21 +16,16 @@ export default function LabPage() {
 
   const username = session?.user?.username || session?.user?.name || 'researcher';
 
-  const [hasAccess, setHasAccess]           = useState(false);
   const [hasInitialTest, setHasInitialTest] = useState(false);
 
+  const didCheckRef = useRef(false);
   useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.replace('/lab/login');
-      return;
-    }
-    if (!session) return;
+    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
+    if (!session || didCheckRef.current) return;
+    didCheckRef.current = true;
     apiFetch('/payment/access/me')
-      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('Access check failed'))))
-      .then(data => {
-        if (data.hasAccess)      setHasAccess(true);
-        if (data.hasInitialTest) setHasInitialTest(true);
-      })
+      .then(async (r) => (r.ok ? r.json() : Promise.reject()))
+      .then(data => { if (data.hasInitialTest) setHasInitialTest(true); })
       .catch(() => {});
   }, [session, status, router]);
 
@@ -63,7 +58,7 @@ export default function LabPage() {
           </div>
 
           {/* ── Feature cards ───────────────────────────────────────────── */}
-          <div className={`anim-fade-up-2 grid grid-cols-1 ${hasAccess ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-px bg-white/[0.06]`}>
+          <div className={`anim-fade-up-2 grid grid-cols-1 ${hasInitialTest ? 'md:grid-cols-3' : 'md:grid-cols-2'} gap-px bg-white/[0.06]`}>
 
             {/* 01 — Upload + Analysis */}
             <div className={card} style={{ background: '#050505' }}>
@@ -78,7 +73,6 @@ export default function LabPage() {
                   biomarker analysis system maps your full hormonal profile and
                   formulates a personalized peptide protocol.
                 </p>
-
                 <div className="mt-6 space-y-2">
                   {['Biomarker extraction', 'Health insights', 'Personalized peptide stack'].map((f) => (
                     <div key={f} className="flex items-center gap-2">
@@ -100,26 +94,7 @@ export default function LabPage() {
             </div>
 
             {/* 02 — Biomarker Test */}
-            {hasAccess && !hasInitialTest ? (
-              <Link href="/lab/test" className={card} style={{ background: '#050505' }}>
-                <div>
-                  <p className={num}>02</p>
-                  <p className={tag}>Biomarker Testing</p>
-                  <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                    Biomarkers &<br />Precision Medicine
-                  </h2>
-                  <p className="text-[13px] text-white/40 leading-relaxed">
-                    ~32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
-                  </p>
-                </div>
-                <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
-                  Begin Test
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                  </svg>
-                </div>
-              </Link>
-            ) : hasAccess && hasInitialTest ? (
+            {hasInitialTest ? (
               <div className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
@@ -128,7 +103,7 @@ export default function LabPage() {
                     Initial Test<br />Complete
                   </h2>
                   <p className="text-[13px] text-white/40 leading-relaxed">
-                    Your one-time test has been used. Follow-up tests open from your
+                    Your initial test is done. Follow-up tests are available from your
                     dashboard once your recommended interval is due.
                   </p>
                 </div>
@@ -143,51 +118,49 @@ export default function LabPage() {
                 </Link>
               </div>
             ) : (
-              /* Not paid — show buy card */
-              <div className="border border-white/[0.06] bg-white/[0.01] p-8 flex flex-col justify-between min-h-[320px]" style={{ background: '#050505' }}>
+              <Link href="/lab/test" className={card} style={{ background: '#050505' }}>
                 <div>
                   <p className={num}>02</p>
                   <p className={tag}>Biomarker Testing</p>
-                  <h2 className="text-2xl font-bold tracking-tight text-white/40 mb-4 leading-snug">
-                    Biomarkers &<br />Precision Medicine
+                  <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
+                    Biomarkers &amp;<br />Precision Medicine
                   </h2>
-                  <p className="text-[13px] text-white/25 leading-relaxed">
-                    ~32 precision biomarkers across 8 panels. Comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
+                  <p className="text-[13px] text-white/40 leading-relaxed">
+                    ~32 precision biomarkers across 8 panels. Comprehensive health report
+                    with a personalised optimisation protocol, plus 4 complimentary
+                    follow-ups over 12 months.
                   </p>
                 </div>
-                <Link
-                  href="/lab/checkout"
-                  className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/40 hover:text-white transition-colors duration-200"
-                >
-                  Get Access
+                <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
+                  Begin Test
                   <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
                   </svg>
-                </Link>
-              </div>
+                </div>
+              </Link>
             )}
 
-            {/* 03 — Biohacker Dashboard (paid users only) */}
-            {hasAccess && (
-            <Link href="/lab/dashboard" className={card} style={{ background: '#050505' }}>
-              <div>
-                <p className={num}>03</p>
-                <p className={tag}>Tracking</p>
-                <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
-                  Biohacker<br />Dashboard
-                </h2>
-                <p className="text-[13px] text-white/40 leading-relaxed">
-                  Track your biomarker health over time. Run follow-up tests,
-                  compare scores, and see the impact of your interventions.
-                </p>
-              </div>
-              <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
-                View Dashboard
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </div>
-            </Link>
+            {/* 03 — Biohacker Dashboard (once initial test done) */}
+            {hasInitialTest && (
+              <Link href="/lab/dashboard" className={card} style={{ background: '#050505' }}>
+                <div>
+                  <p className={num}>03</p>
+                  <p className={tag}>Tracking</p>
+                  <h2 className="text-2xl font-bold tracking-tight text-white mb-4 leading-snug">
+                    Biohacker<br />Dashboard
+                  </h2>
+                  <p className="text-[13px] text-white/40 leading-relaxed">
+                    Track your biomarker health over time. Run follow-up tests,
+                    compare scores, and see the impact of your interventions.
+                  </p>
+                </div>
+                <div className="mt-8 inline-flex items-center gap-2 text-[12px] tracking-[0.22em] uppercase text-white/60 hover:text-white transition-colors duration-200">
+                  View Dashboard
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                  </svg>
+                </div>
+              </Link>
             )}
 
           </div>
