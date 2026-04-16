@@ -150,7 +150,7 @@ function ResultsState({ result, onReset, patientName }) {
           patientName,
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         }),
-      });
+      }, { direct: true });
       if (!res.ok) throw new Error('PDF generation failed');
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);
@@ -611,24 +611,26 @@ export default function TestPage() {
   async function handleSubmit({ labData, patientContext, formData, mode, submissionId, priorAnalysisId }) {
     setState('loading');
     try {
+      // Analysis requests go direct (bypassing the Next.js proxy) because they can
+      // take several minutes — the proxy infrastructure would time out and return 502.
       let res;
       if (mode === 'file') {
         res = await apiFetch('/analysis/extract-and-run', {
           method: 'POST',
           body: formData,
-        });
+        }, { direct: true });
       } else if (mode === 'submission') {
         res = await apiFetch('/analysis/from-submission', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ submissionId, patientContext, priorAnalysisId }),
-        });
+        }, { direct: true });
       } else {
         res = await apiFetch('/analysis/engine', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ labData, patientContext, priorAnalysisId }),
-        });
+        }, { direct: true });
       }
       let json;
       try {

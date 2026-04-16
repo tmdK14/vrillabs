@@ -1,6 +1,8 @@
-// All API calls go through the Next.js /backend/* rewrite (server-to-server proxy).
-// This avoids CORS entirely — no cross-origin requests from the browser.
-const API = '/backend';
+// Short/quick API calls go through the Next.js /backend/* proxy (avoids CORS).
+// Long-running calls (analysis) bypass the proxy and hit the API directly —
+// the proxy infrastructure times out on multi-minute requests.
+const PROXY_BASE  = '/backend';
+const DIRECT_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 let cachedToken = null;
 let cachedExpiry = 0;
@@ -32,14 +34,23 @@ async function getUserApiToken() {
   return pendingTokenPromise;
 }
 
-export async function apiFetch(path, options = {}, { auth = true } = {}) {
+/**
+ * @param {string} path  - API path, e.g. '/payment/access/me'
+ * @param {RequestInit} options
+ * @param {{ auth?: boolean, direct?: boolean }} config
+ *   direct: true  → call the Express API URL directly (use for long-running requests
+ *                   like analysis so the proxy timeout doesn't kill the connection)
+ *   direct: false → route through the Next.js /backend proxy (default, avoids CORS)
+ */
+export async function apiFetch(path, options = {}, { auth = true, direct = false } = {}) {
   const headers = new Headers(options.headers || {});
 
   if (auth) {
     headers.set('Authorization', `Bearer ${await getUserApiToken()}`);
   }
 
-  const response = await fetch(`${API}${path}`, {
+  const base = direct ? DIRECT_BASE : PROXY_BASE;
+  const response = await fetch(`${base}${path}`, {
     ...options,
     headers,
   });
