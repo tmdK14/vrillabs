@@ -141,7 +141,7 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
   // Step 1: Extract biomarkers + insights
   const extractResponse = await client.messages.create({
     model:      'claude-opus-4-5',
-    max_tokens: 4096,
+    max_tokens: 8192,
     system:     EXTRACT_SYSTEM,
     messages: [{
       role:    'user',
@@ -263,7 +263,7 @@ async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack }) {
   // Step 1: Extract biomarkers + insights + score
   const extractResponse = await client.messages.create({
     model:      'claude-opus-4-5',
-    max_tokens: 4096,
+    max_tokens: 8192,
     system:     EXTRACT_SYSTEM,
     messages: [{ role: 'user', content: [fileBlock, { type: 'text', text: 'Extract all biomarkers from this bloodwork document and return the JSON.' }] }],
   });
