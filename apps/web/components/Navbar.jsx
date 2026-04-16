@@ -24,6 +24,7 @@ export default function Navbar() {
   }, []);
 
   const logoHref = session ? '/lab' : '/';
+  const alwaysVisible = !!session;
 
   const linkCls = 'text-[17px] tracking-[0.18em] uppercase text-white/55 hover:text-white transition-colors duration-200 no-underline';
 
@@ -34,17 +35,17 @@ export default function Navbar() {
       <div
         className="pointer-events-auto w-full transition-all duration-500"
         style={{
-          margin:        scrolled ? '14px 24px 0' : '0',
-          maxWidth:      scrolled ? '860px' : '100%',
-          borderRadius:  scrolled ? '999px' : '0',
-          background:    scrolled ? 'rgba(8,8,8,0.92)' : 'transparent',
-          backdropFilter: scrolled ? 'blur(16px)' : 'none',
-          border:        scrolled ? '1px solid rgba(255,255,255,0.08)' : 'none',
-          boxShadow:     scrolled ? '0 4px 32px rgba(0,0,0,0.5)' : 'none',
+          margin:        (scrolled || alwaysVisible) ? '14px 24px 0' : '0',
+          maxWidth:      (scrolled || alwaysVisible) ? '860px' : '100%',
+          borderRadius:  (scrolled || alwaysVisible) ? '999px' : '0',
+          background:    (scrolled || alwaysVisible) ? 'rgba(8,8,8,0.92)' : 'transparent',
+          backdropFilter: (scrolled || alwaysVisible) ? 'blur(16px)' : 'none',
+          border:        (scrolled || alwaysVisible) ? '1px solid rgba(255,255,255,0.08)' : 'none',
+          boxShadow:     (scrolled || alwaysVisible) ? '0 4px 32px rgba(0,0,0,0.5)' : 'none',
         }}
       >
-        {/* Top scrim — only when not scrolled */}
-        {!scrolled && (
+        {/* Top scrim — only when not scrolled and not logged in */}
+        {!scrolled && !alwaysVisible && (
           <div
             className="absolute inset-0 pointer-events-none"
             style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.70) 0%, rgba(0,0,0,0) 100%)' }}
@@ -75,8 +76,8 @@ export default function Navbar() {
             className="hidden md:flex items-center gap-8"
             aria-label="Main navigation"
             style={{
-              opacity: scrolled ? 1 : 0,
-              pointerEvents: scrolled ? 'auto' : 'none',
+              opacity: (scrolled || alwaysVisible) ? 1 : 0,
+              pointerEvents: (scrolled || alwaysVisible) ? 'auto' : 'none',
               transition: 'opacity 0.4s ease',
             }}
           >
