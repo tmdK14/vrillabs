@@ -6,8 +6,6 @@ import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 import { apiFetch } from '../../lib/apiClient';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
 const STATUS_STYLES = {
   complete:   { dot: 'bg-green-400',   label: 'Complete'   },
   processing: { dot: 'bg-yellow-400 animate-pulse', label: 'Processing' },

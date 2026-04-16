@@ -6,8 +6,6 @@ import { useSession } from 'next-auth/react';
 import Navbar from '../../components/Navbar';
 import { apiFetch } from '../../lib/apiClient';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
 // ── Tag helpers ───────────────────────────────────────────────────────────────
 
 const TAG_STYLES = {

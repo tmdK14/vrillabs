@@ -6,8 +6,6 @@ import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
 import { apiFetch } from '../../lib/apiClient';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
 const card = 'border border-white/10 bg-white/[0.02] p-8 flex flex-col justify-between min-h-[320px] hover:border-white/25 hover:bg-white/[0.04] transition-all duration-300';
 const tag  = 'text-[10px] tracking-[0.3em] uppercase text-white/25 mb-6';
 const num  = 'text-[11px] tracking-[0.25em] text-white/20 mb-4 font-mono';

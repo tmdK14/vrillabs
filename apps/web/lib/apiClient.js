@@ -1,4 +1,6 @@
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+// All API calls go through the Next.js /backend/* rewrite (server-to-server proxy).
+// This avoids CORS entirely — no cross-origin requests from the browser.
+const API = '/backend';
 
 let cachedToken = null;
 let cachedExpiry = 0;

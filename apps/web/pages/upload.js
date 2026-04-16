@@ -3,7 +3,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import Navbar from '../components/Navbar';
 
-const API      = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API      = '/backend';
 const ACCEPTED = '.pdf,.jpg,.jpeg,.png';
 const MAX_MB   = 10;
 

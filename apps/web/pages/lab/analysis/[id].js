@@ -6,8 +6,6 @@ import { useSession } from 'next-auth/react';
 import Navbar from '../../../components/Navbar';
 import { apiFetch } from '../../../lib/apiClient';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
 const STATUS_COLORS = {
   low:      { bar: 'bg-blue-400/70',   text: 'text-blue-400',   label: 'LOW' },
   normal:   { bar: 'bg-green-400/70',  text: 'text-green-400',  label: 'NORMAL' },

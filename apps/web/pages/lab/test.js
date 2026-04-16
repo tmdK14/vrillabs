@@ -7,8 +7,6 @@ import Navbar from '../../components/Navbar';
 import { getProtocolSections, normalizeBiohackerResult } from '../../lib/biohackerResult';
 import { apiFetch } from '../../lib/apiClient';
 
-const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-
 const GOAL_OPTIONS = [
   'Longevity', 'Performance', 'Cardiovascular Health',
   'Hormone Optimization', 'Weight Loss', 'Cognitive Enhancement',

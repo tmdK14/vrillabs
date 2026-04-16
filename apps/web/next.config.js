@@ -6,6 +6,19 @@ const nextConfig = {
     NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
   },
 
+  // Proxy all /backend/* requests to the Express API server-side.
+  // This eliminates CORS completely — the browser hits the same-origin Next.js
+  // server, which then forwards the request to the Express API.
+  async rewrites() {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+    return [
+      {
+        source: '/backend/:path*',
+        destination: `${apiUrl}/:path*`,
+      },
+    ];
+  },
+
   async headers() {
     return [
       {
