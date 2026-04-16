@@ -527,6 +527,82 @@ async function runFromSubmission(req, res) {
 }
 
 /**
+ * POST /analysis/baseline-scan  (multipart/form-data)
+ * Immediate, synchronous baseline analysis using the biohacker engine.
+ * No initial-test gate — does not affect hasInitialTest / Deep Decode.
+ * Stores a record in bloodwork_submissions so it appears in the admin
+ * "Baseline Scans" tab, but does NOT write to biohacker_analyses.
+ */
+async function baselineScan(req, res) {
+  if (!req.file) {
+    return res.status(400).json({ error: 'A bloodwork file is required' });
+  }
+
+  const auth = getAuthIdentity(req);
+  let patientContext = {};
+  if (req.body.patientContext) {
+    try { patientContext = JSON.parse(req.body.patientContext); } catch {}
+  }
+
+  // Step 1: store the submission record (for admin Baseline Scans tab)
+  let submissionId = null;
+  try {
+    const { v4: uuidv4 } = require('uuid');
+    const subId = uuidv4();
+    let s3Key = null;
+    try {
+      s3Key = await storage.uploadFile(
+        subId,
+        req.file.originalname,
+        req.file.mimetype,
+        req.file.buffer
+      );
+    } catch (err) {
+      console.warn('[baselineScan] File storage failed (continuing):', err.message);
+    }
+    const { rows } = await db.query(
+      `INSERT INTO bloodwork_submissions (id, discord_id, email, file_url, file_name, peptide_stack_interest)
+       VALUES ($1, $2, $3, $4, $5, false)
+       RETURNING id`,
+      [subId, auth.discordId || null, auth.email || null, s3Key, req.file.originalname]
+    );
+    submissionId = rows[0].id;
+  } catch (err) {
+    console.warn('[baselineScan] Submission record failed (continuing):', err.message);
+  }
+
+  // Step 2: extract biomarkers
+  const extracted = await extractBiomarkersFromBuffer({
+    buffer:   req.file.buffer,
+    mimetype: req.file.mimetype,
+  });
+
+  if (!extracted.biomarkers.length) {
+    return res.status(422).json({ error: 'No biomarkers could be extracted from this file' });
+  }
+
+  // Step 3: build labData key-value map
+  const labData = {};
+  for (const b of extracted.biomarkers) {
+    if (b.name && b.value != null) labData[b.name] = b.value;
+  }
+
+  // Step 4: run biohacker engine (same engine as Deep Decode, no initial-test gate)
+  const result = await analyzeBiohackerLab({
+    labData,
+    patientContext,
+    apiKey: process.env.ANTHROPIC_API_KEY,
+  });
+
+  if (!result.success) {
+    return res.status(500).json({ error: result.error || 'Baseline scan failed' });
+  }
+
+  const normalizedData = normalizeBiohackerResult(result.data);
+  return res.status(200).json({ ...result, data: normalizedData, submissionId });
+}
+
+/**
  * POST /analysis/action-plan-pdf
  * Body: { data: AnalysisResult.data, patientName?, date? }
  * Generates the VRIL action plan PDF and streams it back as a download.
@@ -618,4 +694,4 @@ async function getBiohackerAnalysis(req, res) {
   return res.status(200).json(row);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, runFromSubmission, generatePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, baselineScan, runFromSubmission, generatePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };

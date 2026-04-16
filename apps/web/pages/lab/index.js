@@ -97,7 +97,7 @@ function LoadingState() {
     <div className="border border-white/10 bg-white/[0.02] px-8 py-10">
       <div className="flex items-center gap-4 mb-6">
         <span className="w-4 h-4 border border-white/40 border-t-white/80 rounded-full animate-spin" />
-        <p className="text-[11px] tracking-[0.25em] uppercase text-white/40">Running Deep Decode</p>
+        <p className="text-[11px] tracking-[0.25em] uppercase text-white/40">Analyzing</p>
       </div>
       <h2 className="text-2xl font-bold tracking-tight text-white mb-3">
         Engine is analyzing your markers
@@ -105,23 +105,6 @@ function LoadingState() {
       <p className="text-[13px] text-white/35 leading-relaxed">
         Scoring biomarkers, identifying issues, and building your personalized protocol.
         This can take up to 5 minutes.
-      </p>
-    </div>
-  );
-}
-
-function ScanLoadingState() {
-  return (
-    <div className="border border-white/10 bg-white/[0.02] px-8 py-10">
-      <div className="flex items-center gap-4 mb-6">
-        <span className="w-4 h-4 border border-white/40 border-t-white/80 rounded-full animate-spin" />
-        <p className="text-[11px] tracking-[0.25em] uppercase text-white/40">Uploading Baseline Scan</p>
-      </div>
-      <h2 className="text-2xl font-bold tracking-tight text-white mb-3">
-        Submitting your bloodwork
-      </h2>
-      <p className="text-[13px] text-white/35 leading-relaxed">
-        Your file is being securely uploaded for review.
       </p>
     </div>
   );
@@ -138,27 +121,6 @@ function ErrorState({ message, onRetry }) {
         className="text-[12px] tracking-[0.22em] uppercase text-white/50 hover:text-white border border-white/20 hover:border-white/50 px-6 py-2.5 transition-all duration-200"
       >
         Try Again
-      </button>
-    </div>
-  );
-}
-
-function ScanSuccessState({ submissionId, onReset }) {
-  return (
-    <div className="border border-white/10 bg-white/[0.02] px-8 py-10">
-      <p className="text-[10px] tracking-[0.3em] uppercase text-white/25 mb-3">Baseline Scan</p>
-      <h2 className="text-2xl font-bold tracking-tight text-white mb-3">Scan Submitted</h2>
-      <p className="text-[13px] text-white/40 leading-relaxed mb-6">
-        Your bloodwork has been received and queued for review. Our team will process it shortly.
-      </p>
-      <div className="bg-white/[0.04] border border-white/10 px-3 py-2 font-mono text-xs text-white/40 break-all mb-8">
-        <span className="text-white/20 mr-2">ID</span>{submissionId}
-      </div>
-      <button
-        onClick={onReset}
-        className="text-[12px] tracking-[0.22em] uppercase text-white/50 hover:text-white border border-white/20 hover:border-white/50 px-6 py-2.5 transition-all duration-200"
-      >
-        Submit Another
       </button>
     </div>
   );
@@ -526,7 +488,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
         <div>
           <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-2">Baseline Scan</p>
           <p className="text-[12px] text-white/30 leading-relaxed">
-            Secure upload and community-tier review. Your file is queued for admin processing and basic profile mapping.
+            Instant biomarker analysis using the VRIL engine. Results returned immediately. No follow-up tracking.
           </p>
         </div>
         <div>
@@ -554,10 +516,9 @@ export default function LabPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const [state, setState]         = useState('form'); // 'form' | 'loading-decode' | 'loading-scan' | 'scan-success' | 'results' | 'error'
+  const [state, setState]         = useState('form'); // 'form' | 'loading' | 'results' | 'error'
   const [result, setResult]       = useState(null);
   const [error, setError]         = useState(null);
-  const [scanId, setScanId]       = useState(null);
   const [hasInitialTest, setHasInitialTest] = useState(false);
 
   const username    = session?.user?.username || session?.user?.name || 'researcher';
@@ -577,25 +538,36 @@ export default function LabPage() {
 
   if (status === 'loading' || status === 'unauthenticated') return null;
 
-  async function handleBaselineScan({ file }) {
-    setState('loading-scan');
+  async function handleBaselineScan({ file, age, sex, goals }) {
+    setState('loading');
     try {
+      const patientContext = {};
+      if (age)          patientContext.age   = parseInt(age, 10);
+      if (sex)          patientContext.sex   = sex;
+      if (goals.length) patientContext.goals = goals.map(g => g.toLowerCase());
+
       const formData = new FormData();
       formData.append('file', file);
-      formData.append('peptide_stack_interest', 'false');
-      const res  = await apiFetch('/upload-bloodwork', { method: 'POST', body: formData });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
-      setScanId(data.submission_id);
-      setState('scan-success');
+      formData.append('patientContext', JSON.stringify(patientContext));
+
+      const res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData }, { direct: true });
+      let json;
+      try { json = await res.json(); }
+      catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
+      if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
+
+      setResult(normalizeBiohackerResult(json.data));
+      // Baseline Scan does NOT set hasInitialTest — Deep Decode remains available
+      setState('results');
     } catch (err) {
+      console.error('[baseline-scan] error:', err);
       setError(err.message);
       setState('error');
     }
   }
 
   async function handleDeepDecode({ file, age, sex, goals }) {
-    setState('loading-decode');
+    setState('loading');
     try {
       const patientContext = {};
       if (age)          patientContext.age   = parseInt(age, 10);
@@ -660,12 +632,10 @@ export default function LabPage() {
           </div>
 
           {/* ── States ────────────────────────────────────────────────────────── */}
-          {state === 'form'         && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} />}
-          {state === 'loading-decode' && <LoadingState />}
-          {state === 'loading-scan'   && <ScanLoadingState />}
-          {state === 'scan-success'   && <ScanSuccessState submissionId={scanId} onReset={() => setState('form')} />}
-          {state === 'results'        && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
-          {state === 'error'          && <ErrorState message={error} onRetry={() => setState('form')} />}
+          {state === 'form'    && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} />}
+          {state === 'loading' && <LoadingState />}
+          {state === 'results' && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
+          {state === 'error'   && <ErrorState message={error} onRetry={() => setState('form')} />}
 
         </main>
       </div>
