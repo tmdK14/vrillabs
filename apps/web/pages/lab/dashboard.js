@@ -527,24 +527,10 @@ export default function DashboardPage() {
               {username || 'Dashboard'}
             </h1>
           </div>
-          <Link
-            href="/lab"
-            style={{
-              display: 'inline-flex', alignItems: 'center', gap: '8px',
-              fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.22em', textTransform: 'uppercase',
-              color: 'rgba(255,255,255,0.45)', border: '1px solid rgba(255,255,255,0.12)',
-              padding: '10px 16px', textDecoration: 'none', transition: 'all 0.2s',
-            }}
-          >
-            New Scan
-            <svg width="10" height="10" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
-          </Link>
         </div>
 
         {/* ── Main ──────────────────────────────────────────────────────────── */}
-        <main style={{ padding: 'clamp(32px, 5vw, 56px) clamp(24px, 5vw, 56px)', maxWidth: '860px' }}>
+        <main style={{ padding: 'clamp(32px, 5vw, 56px) clamp(24px, 5vw, 56px)', maxWidth: '860px', margin: '0 auto' }}>
 
           {loading ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: 'rgba(255,255,255,0.40)', fontSize: '13px', padding: '48px 0' }}>

@@ -907,7 +907,7 @@ export default function LabPage() {
         <div style={{
           padding: 'clamp(100px, 12vw, 140px) clamp(24px, 5vw, 56px) 0',
           borderBottom: state === 'form' ? '1px solid rgba(255,255,255,0.08)' : 'none',
-          display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
+          display: state === 'loading' ? 'none' : 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
           paddingBottom: state === 'form' ? '0' : '32px',
         }}>
           <div style={{ paddingBottom: state === 'form' ? '24px' : '0' }}>
@@ -937,7 +937,7 @@ export default function LabPage() {
         </div>
 
         {/* ── Main content ──────────────────────────────────────────────────── */}
-        <main style={{ padding: state === 'form' ? '0' : 'clamp(32px, 5vw, 56px)', maxWidth: state === 'form' ? '100%' : '860px', display: state === 'loading' ? 'flex' : 'block', alignItems: 'center', justifyContent: 'center', minHeight: state === 'loading' ? 'calc(100vh - 120px)' : 'auto', width: '100%' }}>
+        <main style={{ padding: state === 'form' ? '0' : state === 'loading' ? '0' : 'clamp(32px, 5vw, 56px)', maxWidth: state === 'loading' ? '100%' : state === 'form' ? '100%' : '860px', margin: '0 auto', display: state === 'loading' ? 'flex' : 'block', alignItems: 'center', justifyContent: 'center', height: state === 'loading' ? '100vh' : 'auto', width: '100%', position: state === 'loading' ? 'fixed' : 'static', top: 0, left: 0 }}>
           {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} />}
           {state === 'loading' && <LoadingState type={loadingType} />}
           {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}

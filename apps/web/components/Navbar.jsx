@@ -23,6 +23,8 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const logoHref = session ? '/lab' : '/';
+
   const linkCls = 'text-[17px] tracking-[0.18em] uppercase text-white/55 hover:text-white transition-colors duration-200 no-underline';
 
   return (
@@ -55,7 +57,7 @@ export default function Navbar() {
 
           {/* Logo */}
           <Link
-            href="/"
+            href={logoHref}
             className="flex items-center gap-2 leading-none no-underline select-none hover:opacity-70 transition-opacity duration-200"
             aria-label="VRIL Labs — Home"
           >
