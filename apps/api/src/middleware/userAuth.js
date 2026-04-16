@@ -82,7 +82,8 @@ function requireAuthenticatedUser(req, res, next) {
   try {
     req.auth = verifyUserApiToken(token, process.env.USER_API_TOKEN_SECRET || '');
     return next();
-  } catch (_err) {
+  } catch (err) {
+    console.warn('[requireAuthenticatedUser] token rejected:', err.message, '| secret set:', !!process.env.USER_API_TOKEN_SECRET);
     return res.status(401).json({ error: 'Invalid or expired session.' });
   }
 }
