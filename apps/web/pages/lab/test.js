@@ -582,19 +582,12 @@ export default function TestPage() {
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
   const isFollowUp  = !!router.query.followUp;
 
-  // Auth gate — anyone logged in can use the test
+  // This page is for follow-up tests only. Initial tests go through /lab.
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session) return;
-    // If the user already has an initial test and isn't doing a follow-up,
-    // send them to the dashboard instead of the blank form.
-    if (!isFollowUp && state === 'form') {
-      apiFetch('/payment/access/me')
-        .then(r => r.ok ? r.json() : Promise.reject())
-        .then(data => { if (data.hasInitialTest) router.replace('/lab/dashboard'); })
-        .catch(() => {});
-    }
-  }, [session, status, isFollowUp, state, router]);
+    if (!isFollowUp) { router.replace('/lab'); }
+  }, [session, status, isFollowUp, router]);
 
   // Load prior analysis when ?followUp=id is in URL
   useEffect(() => {

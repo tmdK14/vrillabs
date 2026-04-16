@@ -124,8 +124,8 @@ function Dashboard({ secret, onLogout }) {
         <div className="border-b border-border px-4 md:px-6">
           <div className="flex gap-0 max-w-6xl mx-auto">
             {[
-              { key: 'bloodwork', label: 'Bloodwork Analysis' },
-              { key: 'biohacker', label: 'Biomarkers & Precision Medicine' },
+              { key: 'bloodwork', label: 'Baseline Scans' },
+              { key: 'biohacker', label: 'Deep Decode' },
               { key: 'waitlist',  label: 'Waitlist' },
               { key: 'access',    label: 'Access Control' },
             ].map(({ key, label }) => (
@@ -364,7 +364,7 @@ function BloodworkSection({ headers, secret }) {
 
       <div className="card overflow-hidden">
         <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-          <p className="section-label">Submissions {filter !== 'all' && `· ${filter}`}</p>
+          <p className="section-label">Baseline Scans {filter !== 'all' && `· ${filter}`}</p>
           <p className="font-mono text-[9px] text-faint">{filtered.length} records</p>
         </div>
 
@@ -610,7 +610,7 @@ function BiohackerSection({ headers }) {
 
       <div className="card overflow-hidden">
         <div className="px-5 py-3 border-b border-border flex items-center justify-between">
-          <p className="section-label">Biohacker Analyses</p>
+          <p className="section-label">Deep Decode Analyses</p>
           <p className="font-mono text-[9px] text-faint">{analyses.length} records</p>
         </div>
 
