@@ -13,7 +13,9 @@ const DISCORD_ID_RE = /^\d{17,19}$/;
  */
 async function uploadBloodwork(req, res) {
   const rawDiscordId         = (req.auth?.discordId || '').trim();
-  const rawEmail             = (req.auth?.email     || '').trim().toLowerCase();
+  // Email from auth token takes priority; fall back to form-submitted email
+  // (used by unauthenticated Baseline Scan submissions).
+  const rawEmail             = (req.auth?.email || req.body.email || '').trim().toLowerCase();
   const peptideStackInterest = req.body.peptide_stack_interest === 'true';
 
   // Must have either a valid Discord ID or an email
@@ -21,7 +23,7 @@ async function uploadBloodwork(req, res) {
   const hasEmail   = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail);
 
   if (!hasDiscord && !hasEmail) {
-    return res.status(400).json({ error: 'A valid discord_id or email is required.' });
+    return res.status(400).json({ error: 'An email address is required.' });
   }
 
   if (!req.file) {

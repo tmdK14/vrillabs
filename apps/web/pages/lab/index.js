@@ -349,17 +349,19 @@ function ResultsState({ result, onReset, patientName }) {
 
 // ── Form ──────────────────────────────────────────────────────────────────────
 
-function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
+function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, isAuthenticated }) {
   const [age, setAge]     = useState('');
   const [sex, setSex]     = useState('');
   const [goals, setGoals] = useState([]);
   const [file, setFile]   = useState(null);
+  const [email, setEmail] = useState('');
 
   function toggleGoal(goal) {
     setGoals(prev => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]);
   }
 
-  const canSubmit = !!file && goals.length > 0;
+  const emailValid  = isAuthenticated || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+  const canSubmit   = !!file && goals.length > 0 && emailValid;
 
   const arrowIcon = (
     <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -373,6 +375,22 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
       {/* ── Patient Context ────────────────────────────────────────────────── */}
       <div className="mb-8 pb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
         <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Patient Context</p>
+
+        {/* Email — only shown for unauthenticated users */}
+        {!isAuthenticated && (
+          <div className="mb-5">
+            <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Email</label>
+            <input
+              type="email"
+              placeholder="your@email.com"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/30 transition-colors"
+            />
+            <p className="mt-1.5 text-[11px] text-white/20">Used to send your results and track your submission.</p>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
           <div>
             <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Age</label>
@@ -458,6 +476,9 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
       </div>
 
       {/* ── Validation hints ───────────────────────────────────────────────── */}
+      {!isAuthenticated && !emailValid && email.length > 0 && (
+        <p className="mb-3 text-[11px] text-white/20">Enter a valid email address</p>
+      )}
       {!file && (
         <p className="mb-5 text-[11px] text-white/20">Upload a file to continue</p>
       )}
@@ -468,11 +489,11 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
       {/* ── CTA buttons ────────────────────────────────────────────────────── */}
       <div className="flex flex-wrap gap-4 items-center">
 
-        {/* Baseline Scan — secondary style */}
+        {/* Baseline Scan — secondary style, available to everyone */}
         <button
           type="button"
           disabled={!canSubmit}
-          onClick={() => onBaselineScan({ file, age, sex, goals })}
+          onClick={() => onBaselineScan({ file, age, sex, goals, email })}
           className="inline-flex items-center gap-3 text-[12px] tracking-[0.22em] uppercase
                      border border-white/20 text-white/55 px-7 py-3.5
                      hover:border-white/45 hover:text-white
@@ -483,8 +504,21 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
           {arrowIcon}
         </button>
 
-        {/* Deep Decode — primary style (or dashboard if initial done) */}
-        {hasInitialTest ? (
+        {/* Deep Decode — requires login */}
+        {!isAuthenticated ? (
+          <Link
+            href="/lab/login?callbackUrl=/lab"
+            className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
+                       border border-white/35 px-8 py-4
+                       hover:border-white hover:bg-white/[0.06]
+                       transition-all duration-300"
+          >
+            Sign In for Deep Decode
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+            </svg>
+          </Link>
+        ) : hasInitialTest ? (
           <Link
             href="/lab/dashboard"
             className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
@@ -514,9 +548,17 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
         )}
       </div>
 
-      {hasInitialTest && (
+      {hasInitialTest && isAuthenticated && (
         <p className="mt-3 text-[11px] text-white/20">
           Deep Decode complete — follow-up testing available from your dashboard.
+        </p>
+      )}
+      {!isAuthenticated && (
+        <p className="mt-3 text-[11px] text-white/20">
+          Deep Decode requires a free account.{' '}
+          <Link href="/lab/login?callbackUrl=/lab" className="text-white/40 hover:text-white/70 underline transition-colors">
+            Sign in →
+          </Link>
         </p>
       )}
 
@@ -562,9 +604,10 @@ export default function LabPage() {
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
+  const isAuthenticated = status === 'authenticated';
+
   const didCheckRef = useRef(false);
   useEffect(() => {
-    if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session || didCheckRef.current) return;
     didCheckRef.current = true;
     apiFetch('/payment/access/me')
@@ -573,15 +616,18 @@ export default function LabPage() {
       .catch(() => {});
   }, [session, status, router]);
 
-  if (status === 'loading' || status === 'unauthenticated') return null;
+  if (status === 'loading') return null;
 
-  async function handleBaselineScan({ file }) {
+  async function handleBaselineScan({ file, email }) {
     setState('loading-scan');
     try {
       const formData = new FormData();
       formData.append('file', file);
       formData.append('peptide_stack_interest', 'false');
-      const res  = await apiFetch('/upload-bloodwork', { method: 'POST', body: formData });
+      // For unauthenticated users the email comes from the form field.
+      // For authenticated users the API will use their session email from the token.
+      if (!isAuthenticated && email) formData.append('email', email.trim().toLowerCase());
+      const res  = await apiFetch('/upload-bloodwork', { method: 'POST', body: formData }, { auth: isAuthenticated });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Upload failed');
       setScanId(data.submission_id);
@@ -637,10 +683,16 @@ export default function LabPage() {
           <div className="anim-fade-up-1 mb-12 flex items-start justify-between gap-6 flex-wrap">
             <div>
               <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">The Lab</p>
-              <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
-                Welcome back,<br />
-                <span className="text-white/50">{username}</span>
-              </h1>
+              {isAuthenticated ? (
+                <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
+                  Welcome back,<br />
+                  <span className="text-white/50">{username}</span>
+                </h1>
+              ) : (
+                <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
+                  Upload Your<br />Bloodwork
+                </h1>
+              )}
             </div>
             {hasInitialTest && state === 'form' && (
               <Link
@@ -658,7 +710,7 @@ export default function LabPage() {
           </div>
 
           {/* ── States ────────────────────────────────────────────────────────── */}
-          {state === 'form'         && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} />}
+          {state === 'form'         && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} isAuthenticated={isAuthenticated} />}
           {state === 'loading-decode' && <LoadingState />}
           {state === 'loading-scan'   && <ScanLoadingState />}
           {state === 'scan-success'   && <ScanSuccessState submissionId={scanId} onReset={() => setState('form')} />}

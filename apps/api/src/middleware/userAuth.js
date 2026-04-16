@@ -98,7 +98,27 @@ function requireInternalApi(req, res, next) {
   return next();
 }
 
+/**
+ * Like requireAuthenticatedUser but never blocks — sets req.auth if the token
+ * is valid, leaves req.auth = null otherwise. Use for public endpoints that
+ * optionally benefit from knowing who the user is.
+ */
+function optionalUserAuth(req, _res, next) {
+  const token = parseBearerToken(req);
+  if (token) {
+    try {
+      req.auth = verifyUserApiToken(token, process.env.USER_API_TOKEN_SECRET || '');
+    } catch {
+      req.auth = null;
+    }
+  } else {
+    req.auth = null;
+  }
+  return next();
+}
+
 module.exports = {
   requireAuthenticatedUser,
+  optionalUserAuth,
   requireInternalApi,
 };
