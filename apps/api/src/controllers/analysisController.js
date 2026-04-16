@@ -7,8 +7,9 @@ const { sendAnalysisReady } = require('../services/emailService'); // eslint-dis
 const { analyzeBloodwork, analyzeBloodworkFromBuffer, extractBiomarkersFromBuffer } = require('../services/analysisService');
 const { normalizeBiohackerResult } = require('../utils/biohackerResult');
 const ENGINE_DIST = path.join(__dirname, '..', '..', 'vendor', 'vril-biohacker-engine', 'dist');
-const { analyzeBiohackerLab } = require(path.join(ENGINE_DIST, 'index.js'));
+const { analyzeBiohackerLab }  = require(path.join(ENGINE_DIST, 'index.js'));
 const { generateActionPlanPDF } = require(path.join(ENGINE_DIST, 'pdf', 'generate.js'));
+const { generateBloodworkPDF }  = require('../services/bloodworkPdf');
 
 // ─── Follow-up interval helper ────────────────────────────────────────────────
 
@@ -719,6 +720,37 @@ async function generatePDF(req, res) {
 }
 
 /**
+ * POST /analysis/baseline-pdf
+ * Body: { data: { biomarkers, overall_score, biological_age, insights, peptide_stack }, patientName?, date? }
+ * Generates a Baseline Scan PDF using the purpose-built bloodwork renderer.
+ */
+async function baselinePDF(req, res) {
+  const { data, patientName, date } = req.body;
+  if (!data) return res.status(400).json({ error: 'data is required' });
+
+  const tmpFile = path.join(os.tmpdir(), `vril-baseline-${Date.now()}.pdf`);
+  try {
+    await generateBloodworkPDF(data, {
+      patientName: patientName || 'VRIL Member',
+      date:        date        || new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      outputPath:  tmpFile,
+    });
+
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="vril-baseline-scan.pdf"');
+
+    const stream = fs.createReadStream(tmpFile);
+    stream.pipe(res);
+    stream.on('end',   () => fs.unlink(tmpFile, () => {}));
+    stream.on('error', () => fs.unlink(tmpFile, () => {}));
+  } catch (err) {
+    console.error('[baselinePDF] error:', err.message, err.stack);
+    fs.unlink(tmpFile, () => {});
+    throw err;
+  }
+}
+
+/**
  * GET /history/biohacker/:userKey
  * Returns all biohacker analyses for a user, newest first.
  */
@@ -769,4 +801,4 @@ async function getBiohackerAnalysis(req, res) {
   return res.status(200).json(row);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, baselineScan, runFromSubmission, generatePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, baselineScan, runFromSubmission, generatePDF, baselinePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };
