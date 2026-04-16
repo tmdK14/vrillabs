@@ -21,6 +21,51 @@ router.get('/user/context', requireAuthenticatedUser, asyncHandler(async (req, r
   return res.status(200).json({ context: rows[0] });
 }));
 
+// GET /user/last-bloodwork — metadata for the user's most recent uploaded
+// bloodwork file (across both baseline scans and biohacker analyses).
+// Returns { bloodwork: { type, id, file_name, created_at, status } | null }.
+router.get('/user/last-bloodwork', requireAuthenticatedUser, asyncHandler(async (req, res) => {
+  const { email, discordId } = req.auth;
+
+  const { rows } = await db.query(
+    `
+    SELECT * FROM (
+      SELECT
+        'bloodwork'::text                                AS type,
+        s.id::text                                       AS id,
+        s.file_name                                      AS file_name,
+        s.created_at                                     AS created_at,
+        COALESCE(a.status, s.status)                     AS status
+      FROM bloodwork_submissions s
+      LEFT JOIN bloodwork_analyses a ON a.submission_id = s.id
+      WHERE (s.discord_id IS NOT DISTINCT FROM $1)
+         OR (s.email      IS NOT DISTINCT FROM $2)
+
+      UNION ALL
+
+      SELECT
+        'biohacker'::text                                AS type,
+        b.id::text                                       AS id,
+        COALESCE(NULLIF(regexp_replace(b.input_file_path, '.*/', ''), ''), 'Biohacker upload') AS file_name,
+        b.created_at                                     AS created_at,
+        b.status                                         AS status
+      FROM biohacker_analyses b
+      WHERE (b.discord_id IS NOT DISTINCT FROM $1)
+         OR (b.email      IS NOT DISTINCT FROM $2)
+    ) combined
+    ORDER BY created_at DESC
+    LIMIT 1
+    `,
+    [discordId || null, email || null]
+  );
+
+  if (rows.length === 0) {
+    return res.status(200).json({ bloodwork: null });
+  }
+
+  return res.status(200).json({ bloodwork: rows[0] });
+}));
+
 // PUT /user/context — save/update patient context for the authenticated user
 router.put('/user/context', requireAuthenticatedUser, asyncHandler(async (req, res) => {
   const { email, discordId, userKey } = req.auth;

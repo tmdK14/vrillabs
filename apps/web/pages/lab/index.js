@@ -546,11 +546,20 @@ function Disclaimer({ text }) {
 
 // ── Form ──────────────────────────────────────────────────────────────────────
 
-function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext }) {
+function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext, lastBloodwork }) {
   const [age, setAge]     = useState(savedContext?.age  || '');
   const [sex, setSex]     = useState(savedContext?.sex  || '');
   const [goals, setGoals] = useState(savedContext?.goals || []);
   const [file, setFile]   = useState(null);
+
+  // Only bloodwork analyses have a viewable analysis page; biohacker entries
+  // are accessed via the history page for PDF download.
+  const lastHref = lastBloodwork?.type === 'bloodwork'
+    ? `/lab/analysis/${lastBloodwork.id}`
+    : '/lab/history';
+  const lastDate = lastBloodwork?.created_at
+    ? new Date(lastBloodwork.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    : null;
 
 
   function toggleGoal(g) {
@@ -591,6 +600,33 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext 
             <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '16px' }}>
               01 — Bloodwork File
             </p>
+            {lastBloodwork && (
+              <div style={{
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
+                padding: '10px 14px', marginBottom: '12px',
+                border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.02)',
+              }}>
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.70)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    On file: {lastBloodwork.file_name || 'Previous upload'}
+                  </p>
+                  {lastDate && (
+                    <p style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginTop: '3px' }}>
+                      {lastDate}
+                    </p>
+                  )}
+                </div>
+                <Link
+                  href={lastHref}
+                  style={{
+                    fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                    color: 'rgba(255,255,255,0.55)', textDecoration: 'none', flexShrink: 0,
+                  }}
+                >
+                  View →
+                </Link>
+              </div>
+            )}
             <label style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
               gap: '12px', height: '160px', cursor: 'pointer', transition: 'all 0.2s',
@@ -796,6 +832,7 @@ export default function LabPage() {
   const [hasInitialTest, setHasInitialTest] = useState(false);
   const [savedContext, setSavedContext]     = useState(null);
   const [contextReady, setContextReady]     = useState(false);
+  const [lastBloodwork, setLastBloodwork]   = useState(null);
 
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
@@ -838,6 +875,12 @@ export default function LabPage() {
     apiFetch('/payment/access/me')
       .then(async r => r.ok ? r.json() : Promise.reject())
       .then(data => { if (data.hasInitialTest) setHasInitialTest(true); })
+      .catch(() => {});
+
+    // Fetch metadata for the user's most recent uploaded bloodwork file.
+    apiFetch('/user/last-bloodwork')
+      .then(async r => r.ok ? r.json() : null)
+      .then(data => { if (data?.bloodwork) setLastBloodwork(data.bloodwork); })
       .catch(() => {});
   }, [session, userKey]);
 
@@ -950,7 +993,7 @@ export default function LabPage() {
 
         {/* ── Main content ──────────────────────────────────────────────────── */}
         <main style={{ padding: state === 'form' ? '0' : state === 'loading' ? '0' : 'clamp(32px, 5vw, 56px)', maxWidth: state === 'loading' ? '100%' : state === 'form' ? '100%' : '860px', margin: '0 auto', display: state === 'loading' ? 'flex' : 'block', alignItems: 'center', justifyContent: 'center', height: state === 'loading' ? '100vh' : 'auto', width: '100%', position: state === 'loading' ? 'fixed' : 'static', top: 0, left: 0 }}>
-          {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} />}
+          {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} lastBloodwork={lastBloodwork} />}
           {state === 'loading' && <LoadingState type={loadingType} />}
           {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
           {state === 'results' && resultType === 'decode'   && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
