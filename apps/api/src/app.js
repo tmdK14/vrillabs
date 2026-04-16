@@ -46,8 +46,19 @@ const allowedOrigins = process.env.CORS_ORIGIN
 app.use(cors({
   origin: allowedOrigins.length > 0 ? allowedOrigins : false,
   credentials: false,
-  methods: ['GET', 'POST'],
+  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
+  preflightContinue: false,
+  optionsSuccessStatus: 204,
+}));
+
+// Explicitly handle preflight for all routes so long-running direct calls
+// (analysis, PDF) get their CORS headers before the browser blocks them.
+app.options('*', cors({
+  origin: allowedOrigins.length > 0 ? allowedOrigins : false,
+  methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  optionsSuccessStatus: 204,
 }));
 
 app.use(express.json({ limit: '4mb' }));
