@@ -137,33 +137,11 @@ function BaselineResultsState({ result, onReset, patientName }) {
   async function handleDownloadPDF() {
     setPdfLoading(true);
     try {
-      // Send the raw baseline data directly to the dedicated baseline PDF endpoint.
-      // No translation needed — the server knows this format natively.
-      const res = await apiFetch('/api/analysis/baseline-pdf', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          data: { biomarkers, overall_score, biological_age, insights, peptide_stack },
-          patientName,
-          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-        }),
-      }, { apiRoute: true });
-
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}));
-        throw new Error(errJson.error || `PDF generation failed (${res.status})`);
-      }
-      const blob = await res.blob();
-      if (!blob.size) throw new Error('Server returned an empty PDF');
-      const url = URL.createObjectURL(blob);
-      const a   = document.createElement('a');
-      a.style.display = 'none';
-      a.href          = url;
-      a.download      = 'vril-baseline-scan.pdf';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const { generateBloodworkPDF } = await import('../../components/BloodworkPDFV2');
+      await generateBloodworkPDF({
+        data: { biomarkers, overall_score, biological_age, insights, peptide_stack },
+        username: patientName,
+      });
     } catch (err) {
       console.error('[baseline pdf]', err);
     } finally {
