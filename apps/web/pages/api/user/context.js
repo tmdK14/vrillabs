@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
 import { signUserApiToken } from '../../../lib/server/userApiToken';
@@ -11,6 +12,11 @@ export default async function handler(req, res) {
 
   const session = await getServerSession(req, res, authOptions);
   const email = session?.user?.email || null;
+
+  const rawSecret = process.env.USER_API_TOKEN_SECRET || '';
+  const secretLen = rawSecret.length;
+  const secretHash = crypto.createHash('sha256').update(rawSecret).digest('hex').slice(0, 8);
+  console.log('[user/context] email:', email, '| secret_len:', secretLen, '| secret_hash:', secretHash);
 
   if (!email) {
     return res.status(401).json({ error: 'Authentication required.' });

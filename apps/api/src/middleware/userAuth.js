@@ -83,7 +83,9 @@ function requireAuthenticatedUser(req, res, next) {
     req.auth = verifyUserApiToken(token, process.env.USER_API_TOKEN_SECRET || '');
     return next();
   } catch (err) {
-    console.warn('[requireAuthenticatedUser] token rejected:', err.message, '| secret set:', !!process.env.USER_API_TOKEN_SECRET);
+    const rawSecret = process.env.USER_API_TOKEN_SECRET || '';
+    const secretHash = require('crypto').createHash('sha256').update(rawSecret).digest('hex').slice(0, 8);
+    console.warn('[requireAuthenticatedUser] token rejected:', err.message, '| secret_len:', rawSecret.length, '| secret_hash:', secretHash);
     return res.status(401).json({ error: 'Invalid or expired session.' });
   }
 }
