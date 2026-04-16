@@ -437,15 +437,6 @@ export default function DashboardPage() {
 
     (async () => {
       try {
-        const accessRes = await apiFetch('/payment/access/me');
-        if (!accessRes.ok) throw new Error('Access check failed');
-
-        const access = await accessRes.json();
-        if (!access.hasAccess) {
-          router.replace('/lab/checkout');
-          return;
-        }
-
         const historyRes = await apiFetch('/history/biohacker/me');
         if (!historyRes.ok) throw new Error('History fetch failed');
 

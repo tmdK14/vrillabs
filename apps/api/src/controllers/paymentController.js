@@ -365,26 +365,18 @@ async function checkAccess(req, res) {
   const discordId = req.auth?.discordId || null;
   const email = req.auth?.email || null;
 
-  const { rows: payRows } = await db.query(
-    `SELECT id FROM crypto_payments
+  // Biomarker testing is now free for all authenticated users.
+  // hasAccess is always true — the payment gate has been removed.
+  const hasAccess = true;
+
+  const { rows: testRows } = await db.query(
+    `SELECT id FROM biohacker_analyses
      WHERE (($1::text IS NOT NULL AND discord_id = $1) OR ($2::text IS NOT NULL AND email = $2))
-       AND status = 'confirmed'
+       AND prior_analysis_id IS NULL
      LIMIT 1`,
     [discordId, email]
   );
-  const hasAccess = payRows.length > 0;
-
-  let hasInitialTest = false;
-  if (hasAccess) {
-    const { rows: testRows } = await db.query(
-      `SELECT id FROM biohacker_analyses
-       WHERE (($1::text IS NOT NULL AND discord_id = $1) OR ($2::text IS NOT NULL AND email = $2))
-         AND prior_analysis_id IS NULL
-       LIMIT 1`,
-      [discordId, email]
-    );
-    hasInitialTest = testRows.length > 0;
-  }
+  const hasInitialTest = testRows.length > 0;
 
   res.json({ hasAccess, hasInitialTest });
 }
