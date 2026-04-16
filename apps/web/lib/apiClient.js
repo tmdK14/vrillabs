@@ -37,19 +37,21 @@ async function getUserApiToken() {
 /**
  * @param {string} path  - API path, e.g. '/payment/access/me'
  * @param {RequestInit} options
- * @param {{ auth?: boolean, direct?: boolean }} config
- *   direct: true  → call the Express API URL directly (use for long-running requests
- *                   like analysis so the proxy timeout doesn't kill the connection)
- *   direct: false → route through the Next.js /backend proxy (default, avoids CORS)
+ * @param {{ auth?: boolean, direct?: boolean, apiRoute?: boolean }} config
+ *   apiRoute: true → call a Next.js /api/ route directly (same-origin, no CORS,
+ *                    no proxy timeout — use for long-running requests like analysis)
+ *   direct: true   → call the Express API URL directly (legacy, avoid — CORS issues)
+ *   default        → route through the Next.js /backend proxy (avoids CORS)
  */
-export async function apiFetch(path, options = {}, { auth = true, direct = false } = {}) {
+export async function apiFetch(path, options = {}, { auth = true, direct = false, apiRoute = false } = {}) {
   const headers = new Headers(options.headers || {});
 
   if (auth) {
     headers.set('Authorization', `Bearer ${await getUserApiToken()}`);
   }
 
-  const base = direct ? DIRECT_BASE : PROXY_BASE;
+  // apiRoute: path is already a full /api/... URL — use as-is (same-origin)
+  const base = apiRoute ? '' : direct ? DIRECT_BASE : PROXY_BASE;
   const response = await fetch(`${base}${path}`, {
     ...options,
     headers,

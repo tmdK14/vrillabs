@@ -142,7 +142,7 @@ function ResultsState({ result, onReset, patientName }) {
   async function handleDownloadPDF() {
     setPdfLoading(true);
     try {
-      const res = await apiFetch('/analysis/action-plan-pdf', {
+      const res = await apiFetch('/api/analysis/action-plan-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -150,7 +150,7 @@ function ResultsState({ result, onReset, patientName }) {
           patientName,
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         }),
-      }, { direct: true });
+      }, { apiRoute: true });
       if (!res.ok) throw new Error('PDF generation failed');
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);
@@ -608,10 +608,10 @@ export default function TestPage() {
       // take several minutes — the proxy infrastructure would time out and return 502.
       let res;
       if (mode === 'file') {
-        res = await apiFetch('/analysis/extract-and-run', {
+        res = await apiFetch('/api/analysis/extract-and-run', {
           method: 'POST',
           body: formData,
-        }, { direct: true });
+        }, { apiRoute: true });
       } else if (mode === 'submission') {
         res = await apiFetch('/analysis/from-submission', {
           method: 'POST',

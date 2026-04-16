@@ -294,7 +294,7 @@ function ResultsState({ result, onReset, patientName }) {
   async function handleDownloadPDF() {
     setPdfLoading(true);
     try {
-      const res = await apiFetch('/analysis/action-plan-pdf', {
+      const res = await apiFetch('/api/analysis/action-plan-pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -302,7 +302,7 @@ function ResultsState({ result, onReset, patientName }) {
           patientName,
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
         }),
-      }, { direct: true });
+      }, { apiRoute: true });
       if (!res.ok) throw new Error('PDF generation failed');
       const blob = await res.blob();
       const url  = URL.createObjectURL(blob);
@@ -739,7 +739,7 @@ export default function LabPage() {
       formData.append('file', file);
       formData.append('patientContext', JSON.stringify(patientContext));
 
-      const res = await apiFetch('/analysis/extract-and-run', { method: 'POST', body: formData }, { direct: true });
+      const res = await apiFetch('/api/analysis/extract-and-run', { method: 'POST', body: formData }, { apiRoute: true });
       let json;
       try { json = await res.json(); }
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
