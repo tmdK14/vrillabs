@@ -76,6 +76,8 @@ function parseBearerToken(req) {
 function requireAuthenticatedUser(req, res, next) {
   const token = parseBearerToken(req);
   if (!token) {
+    const authHeader = req.headers.authorization;
+    console.warn('[requireAuthenticatedUser] no bearer token | path:', req.path, '| auth header present:', !!authHeader, '| first 30 chars:', authHeader ? String(authHeader).slice(0, 30) : 'MISSING');
     return res.status(401).json({ error: 'Authentication required.' });
   }
 
@@ -85,7 +87,7 @@ function requireAuthenticatedUser(req, res, next) {
   } catch (err) {
     const rawSecret = process.env.USER_API_TOKEN_SECRET || '';
     const secretHash = require('crypto').createHash('sha256').update(rawSecret).digest('hex').slice(0, 8);
-    console.warn('[requireAuthenticatedUser] token rejected:', err.message, '| secret_len:', rawSecret.length, '| secret_hash:', secretHash);
+    console.warn('[requireAuthenticatedUser] token rejected:', err.message, '| path:', req.path, '| secret_len:', rawSecret.length, '| secret_hash:', secretHash, '| token first 20:', String(token).slice(0, 20));
     return res.status(401).json({ error: 'Invalid or expired session.' });
   }
 }
