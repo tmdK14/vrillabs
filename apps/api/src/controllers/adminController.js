@@ -145,23 +145,34 @@ async function downloadAll(req, res) {
   });
   archive.pipe(res);
 
-  for (const sub of rows) {
-    try {
-      const { data, error } = await supabase.storage.from(BUCKET).download(sub.file_url);
-      if (error || !data) { console.warn('[downloadAll] Skipping', sub.id, error?.message); continue; }
+  // Download files in parallel (bounded concurrency) so the zip streams
+  // continuously; serial downloads were taking ~1-2s per file and hitting
+  // proxy idle timeouts on large buckets.
+  const CONCURRENCY = 8;
+  let cursor = 0;
 
-      const ext      = (sub.file_url || '').split('.').pop() || 'bin';
-      const safeName = sub.file_name
-        ? sub.file_name.replace(/[^a-zA-Z0-9._-]/g, '_')
-        : `${sub.id}.${ext}`;
-      const entryName = `${sub.id.slice(0, 8)}_${safeName}`;
+  async function worker() {
+    while (cursor < rows.length) {
+      const sub = rows[cursor++];
+      try {
+        const { data, error } = await supabase.storage.from(BUCKET).download(sub.file_url);
+        if (error || !data) { console.warn('[downloadAll] Skipping', sub.id, error?.message); continue; }
 
-      const buf = Buffer.from(await data.arrayBuffer());
-      archive.append(buf, { name: entryName });
-    } catch (err) {
-      console.warn('[downloadAll] Failed to fetch', sub.id, err.message);
+        const ext      = (sub.file_url || '').split('.').pop() || 'bin';
+        const safeName = sub.file_name
+          ? sub.file_name.replace(/[^a-zA-Z0-9._-]/g, '_')
+          : `${sub.id}.${ext}`;
+        const entryName = `${sub.id.slice(0, 8)}_${safeName}`;
+
+        const buf = Buffer.from(await data.arrayBuffer());
+        archive.append(buf, { name: entryName });
+      } catch (err) {
+        console.warn('[downloadAll] Failed to fetch', sub.id, err.message);
+      }
     }
   }
+
+  await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
   await auditLog('admin_download_all', null, { ip: req.ip, count: rows.length });
   archive.finalize();
