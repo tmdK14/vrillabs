@@ -1,13 +1,17 @@
 const express = require('express');
 const db = require('../db');
 const { asyncHandler } = require('../middleware/errorHandler');
-const { requireAuthenticatedUser } = require('../middleware/userAuth');
+const { requireInternalApi } = require('../middleware/userAuth');
 
 const router = express.Router();
 
 // GET /user/context — fetch saved patient context for the authenticated user
-router.get('/user/context', requireAuthenticatedUser, asyncHandler(async (req, res) => {
-  const { email, discordId, userKey } = req.auth;
+// Called server-side from the Next.js API route with INTERNAL_API_SECRET + X-User-Email
+router.get('/user/context', requireInternalApi, asyncHandler(async (req, res) => {
+  const email = req.query.email || req.headers['x-user-email'] || null;
+  if (!email) return res.status(400).json({ error: 'Missing user email.' });
+
+  const userKey = email;
 
   const { rows } = await db.query(
     `SELECT age, sex, goals FROM user_profiles WHERE user_key = $1 LIMIT 1`,
@@ -22,9 +26,14 @@ router.get('/user/context', requireAuthenticatedUser, asyncHandler(async (req, r
 }));
 
 // PUT /user/context — save/update patient context for the authenticated user
-router.put('/user/context', requireAuthenticatedUser, asyncHandler(async (req, res) => {
-  const { email, discordId, userKey } = req.auth;
-  const { age, sex, goals } = req.body;
+// Called server-side from the Next.js API route with INTERNAL_API_SECRET + body.email
+router.put('/user/context', requireInternalApi, asyncHandler(async (req, res) => {
+  const email = req.body?.email || req.headers['x-user-email'] || null;
+  if (!email) return res.status(400).json({ error: 'Missing user email.' });
+
+  const discordId = null;
+  const userKey = email;
+  const { age, sex, goals } = req.body || {};
 
   await db.query(
     `INSERT INTO user_profiles (user_key, email, discord_id, age, sex, goals, updated_at)

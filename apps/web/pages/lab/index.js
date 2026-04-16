@@ -807,12 +807,12 @@ export default function LabPage() {
     const ctx = { age, sex, goals };
     setSavedContext(ctx);
     try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
-    // Server sync
-    apiFetch('/user/context', {
+    // Server sync via Next.js API route (avoids bearer-token issues)
+    apiFetch('/api/user/context', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ age, sex, goals }),
-    }).then(r => {
+    }, { auth: false, apiRoute: true }).then(r => {
       if (!r.ok) console.warn('[user/context PUT]', r.status, r.statusText);
     }).catch(err => console.warn('[user/context PUT]', err?.message));
   }
@@ -829,7 +829,7 @@ export default function LabPage() {
     } catch { /* ignore */ }
 
     // Then try server — overrides localStorage if available (cross-device sync)
-    apiFetch('/user/context')
+    apiFetch('/api/user/context', {}, { auth: false, apiRoute: true })
       .then(async r => r.ok ? r.json() : null)
       .then(data => { if (data?.context) setSavedContext(data.context); })
       .catch(() => {})
