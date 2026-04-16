@@ -35,7 +35,7 @@ router.get('/user/last-bloodwork', requireAuthenticatedUser, asyncHandler(async 
         s.id::text                                       AS id,
         s.file_name                                      AS file_name,
         s.created_at                                     AS created_at,
-        COALESCE(a.status, s.status)                     AS status
+        COALESCE(a.status::text, s.status::text)         AS status
       FROM bloodwork_submissions s
       LEFT JOIN bloodwork_analyses a ON a.submission_id = s.id
       WHERE (s.discord_id IS NOT DISTINCT FROM $1)
@@ -48,7 +48,7 @@ router.get('/user/last-bloodwork', requireAuthenticatedUser, asyncHandler(async 
         b.id::text                                       AS id,
         COALESCE(NULLIF(regexp_replace(b.input_file_path, '.*/', ''), ''), 'Biohacker upload') AS file_name,
         b.created_at                                     AS created_at,
-        b.status                                         AS status
+        b.status::text                                   AS status
       FROM biohacker_analyses b
       WHERE (b.discord_id IS NOT DISTINCT FROM $1)
          OR (b.email      IS NOT DISTINCT FROM $2)
