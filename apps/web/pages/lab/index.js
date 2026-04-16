@@ -800,14 +800,14 @@ export default function LabPage() {
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
-  const CONTEXT_KEY = `vril_ctx_${session?.user?.email || session?.user?.discordId || ''}`;
+  const userKey     = session?.user?.email || session?.user?.discordId || '';
+  const CONTEXT_KEY = `vril_ctx_${userKey}`;
 
   function savePatientContext({ age, sex, goals }) {
     const ctx = { age, sex, goals };
-    try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
     setSavedContext(ctx);
-
-    // Best-effort server sync — ignore failures silently
+    try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
+    // Best-effort server sync
     apiFetch('/user/context', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -817,35 +817,27 @@ export default function LabPage() {
 
   const didCheckRef = useRef(false);
   useEffect(() => {
-    if (!session || didCheckRef.current) return;
+    if (!session || !userKey || didCheckRef.current) return;
     didCheckRef.current = true;
 
-    // Load context: try server first, fall back to localStorage
+    // Load from localStorage immediately so the form is pre-filled on login
+    try {
+      const local = localStorage.getItem(CONTEXT_KEY);
+      if (local) setSavedContext(JSON.parse(local));
+    } catch { /* ignore */ }
+
+    // Then try server — overrides localStorage if available (cross-device sync)
     apiFetch('/user/context')
       .then(async r => r.ok ? r.json() : null)
-      .then(data => {
-        if (data?.context) {
-          setSavedContext(data.context);
-        } else {
-          try {
-            const local = localStorage.getItem(CONTEXT_KEY);
-            if (local) setSavedContext(JSON.parse(local));
-          } catch { /* ignore */ }
-        }
-      })
-      .catch(() => {
-        try {
-          const local = localStorage.getItem(CONTEXT_KEY);
-          if (local) setSavedContext(JSON.parse(local));
-        } catch { /* ignore */ }
-      })
+      .then(data => { if (data?.context) setSavedContext(data.context); })
+      .catch(() => {})
       .finally(() => setContextReady(true));
 
     apiFetch('/payment/access/me')
       .then(async r => r.ok ? r.json() : Promise.reject())
       .then(data => { if (data.hasInitialTest) setHasInitialTest(true); })
       .catch(() => {});
-  }, [session]);
+  }, [session, userKey]);
 
   if (status === 'loading') return null;
 
