@@ -547,13 +547,15 @@ function Disclaimer({ text }) {
 // ── Form ──────────────────────────────────────────────────────────────────────
 
 function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext, lastBloodwork }) {
-  const [age, setAge]     = useState(savedContext?.age  || '');
-  const [sex, setSex]     = useState(savedContext?.sex  || '');
-  const [goals, setGoals] = useState(savedContext?.goals || []);
-  const [file, setFile]   = useState(null);
+  const [age, setAge]         = useState(savedContext?.age  || '');
+  const [sex, setSex]         = useState(savedContext?.sex  || '');
+  const [goals, setGoals]     = useState(savedContext?.goals || []);
+  const [file, setFile]       = useState(null);
+  const [useSaved, setUseSaved] = useState(false);
 
-  // Only bloodwork analyses have a viewable analysis page; biohacker entries
-  // are accessed via the history page for PDF download.
+  // Only bloodwork-type uploads can be reused — biohacker uploads live under
+  // biohacker_uploads/ and there's no re-run endpoint for them yet.
+  const canReuse = lastBloodwork?.type === 'bloodwork' && !!lastBloodwork.id;
   const lastHref = lastBloodwork?.type === 'bloodwork'
     ? `/lab/analysis/${lastBloodwork.id}`
     : '/lab/history';
@@ -561,12 +563,17 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
     ? new Date(lastBloodwork.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : null;
 
+  function handleSelectFile(f) {
+    setFile(f);
+    if (f) setUseSaved(false); // a newly dropped file overrides the saved one
+  }
 
   function toggleGoal(g) {
     setGoals(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
   }
 
-  const canSubmit = !!file && goals.length > 0;
+  const hasBloodwork = !!file || useSaved;
+  const canSubmit    = hasBloodwork && goals.length > 0;
 
   const arrowIcon = (
     <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
@@ -604,7 +611,9 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               <div style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
                 padding: '10px 14px', marginBottom: '12px',
-                border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.02)',
+                border: useSaved ? '1px solid rgba(255,255,255,0.35)' : '1px solid rgba(255,255,255,0.10)',
+                background: useSaved ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.02)',
+                transition: 'all 0.15s',
               }}>
                 <div style={{ minWidth: 0 }}>
                   <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.70)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -616,15 +625,32 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
                     </p>
                   )}
                 </div>
-                <Link
-                  href={lastHref}
-                  style={{
-                    fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.22em', textTransform: 'uppercase',
-                    color: 'rgba(255,255,255,0.55)', textDecoration: 'none', flexShrink: 0,
-                  }}
-                >
-                  View →
-                </Link>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
+                  {canReuse && (
+                    <button
+                      type="button"
+                      onClick={() => { setUseSaved(v => !v); if (!useSaved) setFile(null); }}
+                      style={{
+                        fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                        color: useSaved ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.55)',
+                        border: useSaved ? '1px solid rgba(255,255,255,0.45)' : '1px solid rgba(255,255,255,0.18)',
+                        background: useSaved ? 'rgba(255,255,255,0.06)' : 'transparent',
+                        padding: '6px 12px', cursor: 'pointer', transition: 'all 0.15s',
+                      }}
+                    >
+                      {useSaved ? 'Selected' : 'Use this file'}
+                    </button>
+                  )}
+                  <Link
+                    href={lastHref}
+                    style={{
+                      fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                      color: 'rgba(255,255,255,0.55)', textDecoration: 'none',
+                    }}
+                  >
+                    View →
+                  </Link>
+                </div>
               </div>
             )}
             <label style={{
@@ -634,7 +660,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               background: file ? 'rgba(255,255,255,0.03)' : 'transparent',
             }}>
               <input type="file" accept=".pdf" style={{ display: 'none' }}
-                onChange={e => setFile(e.target.files?.[0] || null)} />
+                onChange={e => handleSelectFile(e.target.files?.[0] || null)} />
               {file ? (
                 <>
                   <svg width="18" height="18" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.5} viewBox="0 0 24 24">
@@ -644,7 +670,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
                     <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.82)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</p>
                     <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.45)', marginTop: '4px' }}>{(file.size / 1024).toFixed(0)} KB</p>
                   </div>
-                  <button type="button" onClick={e => { e.preventDefault(); setFile(null); }}
+                  <button type="button" onClick={e => { e.preventDefault(); handleSelectFile(null); }}
                     style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', background: 'none', border: 'none', cursor: 'pointer' }}>
                     Remove
                   </button>
@@ -742,7 +768,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
             </p>
             <div style={{ marginTop: '32px' }}>
               <button type="button" disabled={!canSubmit}
-                onClick={() => onBaselineScan({ file, age, sex, goals })}
+                onClick={() => onBaselineScan({ file, useSaved, submissionId: lastBloodwork?.id, age, sex, goals })}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: '10px',
                   fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.22em', textTransform: 'uppercase',
@@ -755,7 +781,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               </button>
               {!canSubmit && (
                 <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', marginTop: '10px' }}>
-                  {!file ? 'Upload bloodwork to continue' : 'Select at least one goal'}
+                  {!hasBloodwork ? 'Upload bloodwork or use your saved file to continue' : 'Select at least one goal'}
                 </p>
               )}
             </div>
@@ -791,7 +817,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               ) : (
                 <>
                   <button type="button" disabled={!canSubmit}
-                    onClick={() => onDeepDecode({ file, age, sex, goals })}
+                    onClick={() => onDeepDecode({ file, useSaved, submissionId: lastBloodwork?.id, age, sex, goals })}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: '10px',
                       fontFamily: 'var(--f--mono)', fontSize: '12px', letterSpacing: '0.22em', textTransform: 'uppercase',
@@ -804,7 +830,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
                   </button>
                   {!canSubmit && (
                     <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', marginTop: '10px' }}>
-                      {!file ? 'Upload bloodwork to continue' : 'Select at least one goal'}
+                      {!hasBloodwork ? 'Upload bloodwork or use your saved file to continue' : 'Select at least one goal'}
                     </p>
                   )}
                 </>
@@ -886,7 +912,7 @@ export default function LabPage() {
 
   if (status === 'loading') return null;
 
-  async function handleBaselineScan({ file, age, sex, goals }) {
+  async function handleBaselineScan({ file, useSaved, submissionId, age, sex, goals }) {
     setLoadingType('baseline');
     setState('loading');
     try {
@@ -895,11 +921,22 @@ export default function LabPage() {
       if (sex)          patientContext.sex   = sex;
       if (goals.length) patientContext.goals = goals.map(g => g.toLowerCase());
 
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('patientContext', JSON.stringify(patientContext));
+      let res;
+      if (file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('patientContext', JSON.stringify(patientContext));
+        res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData });
+      } else if (useSaved && submissionId) {
+        res = await apiFetch('/analysis/baseline-scan/from-submission', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ submissionId }),
+        });
+      } else {
+        throw new Error('No bloodwork file selected.');
+      }
 
-      const res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData });
       let json;
       try { json = await res.json(); }
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
@@ -916,7 +953,7 @@ export default function LabPage() {
     }
   }
 
-  async function handleDeepDecode({ file, age, sex, goals }) {
+  async function handleDeepDecode({ file, useSaved, submissionId, age, sex, goals }) {
     setLoadingType('decode');
     setState('loading');
     try {
@@ -925,11 +962,22 @@ export default function LabPage() {
       if (sex)          patientContext.sex   = sex;
       if (goals.length) patientContext.goals = goals.map(g => g.toLowerCase());
 
-      const formData = new FormData();
-      formData.append('file', file);
-      formData.append('patientContext', JSON.stringify(patientContext));
+      let res;
+      if (file) {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('patientContext', JSON.stringify(patientContext));
+        res = await apiFetch('/api/analysis/extract-and-run', { method: 'POST', body: formData }, { apiRoute: true });
+      } else if (useSaved && submissionId) {
+        res = await apiFetch('/analysis/from-submission', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ submissionId, patientContext }),
+        });
+      } else {
+        throw new Error('No bloodwork file selected.');
+      }
 
-      const res = await apiFetch('/api/analysis/extract-and-run', { method: 'POST', body: formData }, { apiRoute: true });
       let json;
       try { json = await res.json(); }
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }

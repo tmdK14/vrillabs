@@ -603,6 +603,96 @@ async function baselineScan(req, res) {
 }
 
 /**
+ * POST /analysis/baseline-scan/from-submission
+ * Body: { submissionId }
+ * Re-runs (or returns cached) Baseline Scan results for a previously uploaded
+ * bloodwork_submissions row. The submissionId must belong to the authenticated
+ * user. If a completed analysis already exists for this submission, returns
+ * the cached result instead of re-running.
+ */
+async function baselineScanFromSubmission(req, res) {
+  const auth = getAuthIdentity(req);
+  const { submissionId } = req.body;
+
+  assertUuid(submissionId, 'submissionId');
+
+  // Verify submission belongs to this user
+  const { rows: subRows } = await db.query(
+    `SELECT id, file_url, file_name
+     FROM bloodwork_submissions
+     WHERE id = $1
+       AND (($2::text IS NOT NULL AND discord_id = $2) OR ($3::text IS NOT NULL AND email = $3))`,
+    [submissionId, auth.discordId, auth.email]
+  );
+  if (subRows.length === 0) {
+    return res.status(404).json({ error: 'Submission not found or does not belong to your account.' });
+  }
+  const sub = subRows[0];
+
+  // Return cached analysis if one already exists
+  const { rows: existing } = await db.query(
+    `SELECT biomarkers, insights, peptide_stack, overall_score, biological_age
+     FROM bloodwork_analyses
+     WHERE submission_id = $1 AND status = 'complete'
+     ORDER BY created_at DESC
+     LIMIT 1`,
+    [submissionId]
+  );
+  if (existing.length > 0) {
+    const r = existing[0];
+    return res.status(200).json({
+      success: true,
+      data: {
+        biomarkers:     r.biomarkers    || [],
+        insights:       r.insights      || [],
+        peptide_stack:  r.peptide_stack || null,
+        overall_score:  r.overall_score,
+        biological_age: r.biological_age,
+      },
+      submissionId,
+    });
+  }
+
+  // Download file from storage and run analysis
+  const buffer = await storage.downloadFile(sub.file_url);
+  const ext      = (sub.file_name || '').split('.').pop().toLowerCase();
+  const MIME_MAP = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png' };
+  const mimetype = MIME_MAP[ext] || 'application/pdf';
+
+  const result = await analyzeBloodworkFromBuffer({
+    buffer,
+    mimetype,
+    peptideStack: true,
+  });
+
+  if (!result.biomarkers?.length) {
+    return res.status(422).json({ error: 'No biomarkers could be extracted from this file.' });
+  }
+
+  try {
+    await db.query(
+      `INSERT INTO bloodwork_analyses
+         (submission_id, discord_id, email, status, biomarkers, insights, peptide_stack, overall_score, biological_age, completed_at)
+       VALUES ($1, $2, $3, 'complete', $4, $5, $6, $7, $8, NOW())`,
+      [
+        submissionId,
+        auth.discordId || null,
+        auth.email     || null,
+        JSON.stringify(result.biomarkers),
+        JSON.stringify(result.insights),
+        result.peptide_stack ? JSON.stringify(result.peptide_stack) : null,
+        result.overall_score  ?? null,
+        result.biological_age ?? null,
+      ]
+    );
+  } catch (err) {
+    console.warn('[baselineScanFromSubmission] analysis insert failed:', err.message);
+  }
+
+  return res.status(200).json({ success: true, data: result, submissionId });
+}
+
+/**
  * POST /analysis/action-plan-pdf
  * Body: { data: AnalysisResult.data, patientName?, date? }
  * Generates the VRIL action plan PDF and streams it back as a download.
@@ -801,4 +891,4 @@ async function getBiohackerAnalysis(req, res) {
   return res.status(200).json(row);
 }
 
-module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, baselineScan, runFromSubmission, generatePDF, baselinePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };
+module.exports = { getAnalysis, runAnalysis, getHistory, runEngineAnalysis, extractAndRun, baselineScan, baselineScanFromSubmission, runFromSubmission, generatePDF, baselinePDF, getBiohackerHistory, getBiohackerAnalysis, storeBiohackerAnalysis };
