@@ -3,7 +3,7 @@ const multer   = require('multer');
 const { uploadBloodwork, uploadBloodworkForWaitlist } = require('../controllers/uploadController');
 const { asyncHandler }    = require('../middleware/errorHandler');
 const { uploadLimiter }   = require('../middleware/rateLimiter');
-const { optionalUserAuth } = require('../middleware/userAuth');
+const { requireAuthenticatedUser } = require('../middleware/userAuth');
 
 const router = express.Router();
 
@@ -30,11 +30,11 @@ function multerErrorHandler(err, _req, res, next) {
   next(err);
 }
 
-// Baseline Scan — public, no login required. Auth token is read if present
-// (to attach email) but never enforced. Anyone can submit bloodwork.
+// Baseline Scan — login required, but no admin approval needed.
+// The upload is processed automatically with no permission gate.
 router.post(
   '/upload-bloodwork',
-  optionalUserAuth,
+  requireAuthenticatedUser,
   uploadLimiter,
   upload.single('file'),
   multerErrorHandler,
