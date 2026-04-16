@@ -28,6 +28,14 @@ for (const key of REQUIRED_ENV) {
   }
 }
 
+// Diagnostic: log hash of USER_API_TOKEN_SECRET so we can compare with Vercel
+{
+  const crypto = require('crypto');
+  const s = process.env.USER_API_TOKEN_SECRET || '';
+  const h = crypto.createHash('sha256').update(s).digest('hex').slice(0, 8);
+  console.log(`[startup] USER_API_TOKEN_SECRET len: ${s.length} hash8: ${h}`);
+}
+
 if (!process.env.CORS_ORIGIN && process.env.NODE_ENV === 'production') {
   console.error('[startup] CORS_ORIGIN must be set in production');
   process.exit(1);
