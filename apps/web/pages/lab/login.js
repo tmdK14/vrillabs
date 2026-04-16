@@ -70,15 +70,17 @@ export default function LabLogin() {
           <div className="w-full max-w-sm">
 
             <div className="anim-fade-up-1 text-center mb-10">
-              <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">
-                Restricted Access
-              </p>
-              <h1 className="text-4xl font-bold tracking-tight text-white mb-4">
+              <h1
+                style={{
+                  fontFamily:    'var(--f-sans)',
+                  fontSize:      'clamp(32px, 5vw, 48px)',
+                  fontWeight:    900,
+                  letterSpacing: '-0.035em',
+                  color:         '#ffffff',
+                }}
+              >
                 Enter the Lab
               </h1>
-              <p className="text-[14px] text-white/40 leading-relaxed">
-                Sign in to access bloodwork analysis and your personalized peptide stack.
-              </p>
             </div>
 
             <div className="anim-fade-up-2">

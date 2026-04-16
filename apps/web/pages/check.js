@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import Layout from '../components/Layout';
+import Head from 'next/head';
+import Navbar from '../components/Navbar';
 
 const API = '/backend';
 
@@ -40,87 +41,203 @@ export default function CheckPage() {
   }
 
   return (
-    <Layout title="Check Status">
-      <div className="mb-10">
-        <p className="section-label mb-3">Submission Status</p>
-        <h1 className="font-mono text-2xl font-bold tracking-tight text-text mb-3">
-          Check Your Status
-        </h1>
-        <p className="text-muted text-sm max-w-lg">
-          Enter the submission ID you received when you uploaded your bloodwork.
-        </p>
-      </div>
+    <>
+      <Head>
+        <title>Check Status — VRIL Labs</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+      </Head>
 
-      <form onSubmit={handleCheck} className="space-y-4 max-w-lg">
-        <div>
-          <label className="section-label block mb-2" htmlFor="sub-id">
-            Submission ID
-          </label>
-          <input
-            id="sub-id"
-            type="text"
-            className="input-field font-mono text-xs"
-            placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
-            value={submissionId}
-            onChange={(e) => setSubmissionId(e.target.value)}
-            disabled={loading}
-            autoComplete="off"
-          />
-        </div>
+      <div className="min-h-screen bg-black text-white" style={{ fontFamily: 'var(--f-sans)' }}>
+        <Navbar />
 
-        {error && (
-          <p className="font-mono text-xs text-red-400 bg-[#1a0a0a] border border-red-900/40 rounded-sm px-3 py-2">
-            {error}
-          </p>
-        )}
+        <main className="flex flex-col items-center justify-center min-h-screen px-8">
+          <div className="w-full max-w-sm anim-fade-up-1">
 
-        <button type="submit" className="btn-primary" disabled={loading}>
-          {loading ? 'Looking up…' : 'Check Status'}
-        </button>
-      </form>
+            <div className="text-center mb-10">
+              <h1
+                style={{
+                  fontFamily:    'var(--f-sans)',
+                  fontSize:      'clamp(28px, 4vw, 40px)',
+                  fontWeight:    900,
+                  letterSpacing: '-0.03em',
+                  color:         '#ffffff',
+                  marginBottom:  '12px',
+                }}
+              >
+                Check Status
+              </h1>
+              <p
+                style={{
+                  fontFamily: 'var(--f-sans)',
+                  fontSize:   '14px',
+                  fontWeight: 300,
+                  color:      'rgba(255,255,255,0.35)',
+                  lineHeight: 1.55,
+                }}
+              >
+                Enter the submission ID from your bloodwork upload.
+              </p>
+            </div>
 
-      {submission && (
-        <div className="card px-5 py-5 mt-8 max-w-lg space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="section-label">Result</p>
-            <span className={`badge badge-${submission.status}`}>
-              {STATUS_LABELS[submission.status] || submission.status}
-            </span>
-          </div>
+            <form onSubmit={handleCheck} className="space-y-4 anim-fade-up-2">
+              <div>
+                <label
+                  className="block mb-2"
+                  htmlFor="sub-id"
+                  style={{
+                    fontFamily:    'var(--f--mono)',
+                    fontSize:      '10px',
+                    letterSpacing: '0.28em',
+                    textTransform: 'uppercase',
+                    color:         'rgba(255,255,255,0.30)',
+                  }}
+                >
+                  Submission ID
+                </label>
+                <input
+                  id="sub-id"
+                  type="text"
+                  placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                  value={submissionId}
+                  onChange={(e) => setSubmissionId(e.target.value)}
+                  disabled={loading}
+                  autoComplete="off"
+                  className="w-full bg-transparent border-b border-white/15 py-3
+                             text-[13px] text-white placeholder-white/20 font-mono
+                             focus:outline-none focus:border-white/40
+                             transition-colors duration-200"
+                />
+              </div>
 
-          <div className="space-y-2 text-sm">
-            <Row label="ID"          value={submission.id} mono />
-            <Row label="Submitted"   value={fmt(submission.created_at)} />
-            {submission.reviewed_at && (
-              <Row label="Reviewed"  value={fmt(submission.reviewed_at)} />
+              {error && (
+                <p className="text-[12px] text-red-400/80 border border-red-500/20 bg-red-500/[0.04] px-4 py-3">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading || !submissionId.trim()}
+                className="w-full inline-flex items-center justify-center gap-2
+                           text-[13px] tracking-[0.22em] uppercase text-white
+                           border border-white/35 px-8 py-3.5
+                           transition-all duration-300
+                           hover:border-white hover:bg-white/[0.06]
+                           disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                {loading ? (
+                  <span className="w-3.5 h-3.5 border border-white/30 border-t-white/80 rounded-full animate-spin" />
+                ) : 'Check Status'}
+              </button>
+            </form>
+
+            {submission && (
+              <div
+                className="mt-8 space-y-4 anim-fade-up-3"
+                style={{
+                  border:       '1px solid rgba(255,255,255,0.08)',
+                  padding:      '20px',
+                  background:   'rgba(255,255,255,0.02)',
+                }}
+              >
+                <div className="flex items-center justify-between">
+                  <p
+                    style={{
+                      fontFamily:    'var(--f--mono)',
+                      fontSize:      '10px',
+                      letterSpacing: '0.28em',
+                      textTransform: 'uppercase',
+                      color:         'rgba(255,255,255,0.25)',
+                    }}
+                  >
+                    Result
+                  </p>
+                  <span
+                    style={{
+                      fontFamily:    'var(--f--mono)',
+                      fontSize:      '10px',
+                      letterSpacing: '0.2em',
+                      textTransform: 'uppercase',
+                      color: submission.status === 'approved'
+                        ? 'rgba(134,239,172,0.8)'
+                        : submission.status === 'rejected'
+                        ? 'rgba(252,165,165,0.8)'
+                        : 'rgba(255,255,255,0.35)',
+                    }}
+                  >
+                    {STATUS_LABELS[submission.status] || submission.status}
+                  </span>
+                </div>
+
+                <div className="space-y-2">
+                  <Row label="ID"        value={submission.id} mono />
+                  <Row label="Submitted" value={fmt(submission.created_at)} />
+                  {submission.reviewed_at && (
+                    <Row label="Reviewed" value={fmt(submission.reviewed_at)} />
+                  )}
+                </div>
+
+                {submission.status === 'approved' && (
+                  <p style={{ fontFamily: 'var(--f--mono)', fontSize: '11px', color: 'rgba(134,239,172,0.65)', lineHeight: 1.5 }}>
+                    Your Discord role has been assigned. Welcome to VRIL.
+                  </p>
+                )}
+                {submission.status === 'rejected' && (
+                  <p style={{ fontFamily: 'var(--f--mono)', fontSize: '11px', color: 'rgba(252,165,165,0.65)', lineHeight: 1.5 }}>
+                    Your submission was not approved. You may resubmit with updated bloodwork.
+                  </p>
+                )}
+              </div>
             )}
-          </div>
 
-          {submission.status === 'approved' && (
-            <div className="bg-[#0a1a0a] border border-green-900/40 rounded-sm px-3 py-2">
-              <p className="font-mono text-xs text-green-400">
-                Your Discord role has been assigned. Welcome to VRIL.
-              </p>
-            </div>
-          )}
-          {submission.status === 'rejected' && (
-            <div className="bg-[#1a0a0a] border border-red-900/40 rounded-sm px-3 py-2">
-              <p className="font-mono text-xs text-red-400">
-                Your submission was not approved. You may resubmit with updated bloodwork.
-              </p>
-            </div>
-          )}
-        </div>
-      )}
-    </Layout>
+          </div>
+        </main>
+
+        <footer className="absolute bottom-8 w-full text-center">
+          <p
+            style={{
+              fontFamily:    'var(--f--mono)',
+              fontSize:      '10px',
+              letterSpacing: '0.22em',
+              textTransform: 'uppercase',
+              color:         'rgba(255,255,255,0.10)',
+              userSelect:    'none',
+            }}
+          >
+            VRIL LABS © {new Date().getFullYear()}
+          </p>
+        </footer>
+      </div>
+    </>
   );
 }
 
 function Row({ label, value, mono = false }) {
   return (
     <div className="flex gap-3">
-      <span className="text-faint w-24 flex-shrink-0 text-xs">{label}</span>
-      <span className={`text-text text-xs break-all ${mono ? 'font-mono' : ''}`}>{value}</span>
+      <span
+        style={{
+          fontFamily:    'var(--f--mono)',
+          fontSize:      '10px',
+          letterSpacing: '0.18em',
+          textTransform: 'uppercase',
+          color:         'rgba(255,255,255,0.20)',
+          width:         '72px',
+          flexShrink:    0,
+        }}
+      >
+        {label}
+      </span>
+      <span
+        style={{
+          fontFamily: mono ? 'var(--f--mono)' : 'var(--f-sans)',
+          fontSize:   '12px',
+          color:      'rgba(255,255,255,0.55)',
+          wordBreak:  'break-all',
+        }}
+      >
+        {value}
+      </span>
     </div>
   );
 }

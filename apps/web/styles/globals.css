@@ -132,5 +132,62 @@ body {
            transition-all duration-300
            hover:border-white hover:bg-white/[0.06];
     font-family: var(--f-sans);
+    cursor: pointer;
+    background: transparent;
   }
+}
+
+/* ── Hero scan / glow effects ───────────────────────────────────────────── */
+@keyframes glowPulse {
+  0%, 100% { opacity: 0.6; }
+  50%       { opacity: 1;   }
+}
+
+@keyframes scanSweep {
+  0%   { top: 15%; opacity: 0;   }
+  8%   { opacity: 1;             }
+  88%  { opacity: 0.4;           }
+  100% { top: 85%; opacity: 0;   }
+}
+
+@keyframes pageFadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* Radial glow on right side of hero — the "scan" accent */
+.hero-scan-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 38% 55% at 68% 48%,
+    rgba(139, 122, 255, 0.07) 0%,
+    transparent 70%
+  );
+  animation: glowPulse 5s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Subtle horizontal scan line that sweeps top→bottom */
+.hero-scan-line {
+  position: absolute;
+  left: 38%;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    transparent 0%,
+    rgba(139, 122, 255, 0.25) 30%,
+    rgba(139, 122, 255, 0.45) 60%,
+    transparent 100%
+  );
+  animation: scanSweep 8s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Flow page entrance */
+.page-fade-in {
+  animation: pageFadeIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

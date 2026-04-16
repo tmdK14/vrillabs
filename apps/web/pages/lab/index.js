@@ -15,28 +15,26 @@ const GOAL_OPTIONS = [
 
 // ── ScoreRing ─────────────────────────────────────────────────────────────────
 
-function ScoreRing({ score }) {
+function ScoreRing({ score, size = 110 }) {
   if (score == null) return null;
+  const r = size * 0.38;
   const color = score >= 75 ? '#4ade80' : score >= 50 ? '#facc15' : '#f87171';
-  const circumference = 2 * Math.PI * 40;
+  const circumference = 2 * Math.PI * r;
   const offset = circumference - (score / 100) * circumference;
   return (
-    <div className="flex flex-col items-center">
-      <svg width="100" height="100" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="8" />
-        <circle
-          cx="50" cy="50" r="40" fill="none"
-          stroke={color} strokeWidth="8"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          strokeLinecap="round"
-          transform="rotate(-90 50 50)"
-          style={{ transition: 'stroke-dashoffset 1s ease' }}
-        />
-        <text x="50" y="54" textAnchor="middle" fill="white" fontSize="18" fontWeight="bold">{score}</text>
-      </svg>
-      <p className="text-[10px] tracking-[0.25em] uppercase text-white/30 mt-1">Health Score</p>
-    </div>
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+      <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,0.10)" strokeWidth="6" />
+      <circle
+        cx={size/2} cy={size/2} r={r} fill="none"
+        stroke={color} strokeWidth="6"
+        strokeDasharray={circumference}
+        strokeDashoffset={offset}
+        strokeLinecap="round"
+        transform={`rotate(-90 ${size/2} ${size/2})`}
+        style={{ transition: 'stroke-dashoffset 1.2s ease' }}
+      />
+      <text x={size/2} y={size/2 + 6} textAnchor="middle" fill="white" fontSize={size * 0.18} fontWeight="bold">{score}</text>
+    </svg>
   );
 }
 
@@ -66,18 +64,18 @@ function ProtocolList({ title, items }) {
   if (!items?.length) return null;
   return (
     <div>
-      <p className="text-[10px] tracking-[0.25em] uppercase text-white/25 mb-2">{title}</p>
-      <div className="space-y-1">
+      <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.28em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.48)', marginBottom: '12px' }}>{title}</p>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
         {items.map((item, i) => {
           const { primary, details } = resolveText(item);
           return (
-            <div key={i} className="flex gap-3 px-4 py-2.5" style={{ background: 'rgba(255,255,255,0.03)' }}>
-              <span className="text-white/20 text-[11px] font-mono mt-0.5 flex-shrink-0">{String(i + 1).padStart(2, '0')}</span>
+            <div key={i} style={{ display: 'flex', gap: '16px', padding: '12px 16px', background: 'rgba(255,255,255,0.03)' }}>
+              <span style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.35)', marginTop: '2px', flexShrink: 0 }}>{String(i + 1).padStart(2, '0')}</span>
               <div>
-                <p className="text-[12px] text-white/55 leading-relaxed">{primary}</p>
+                <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.76)', lineHeight: 1.6 }}>{primary}</p>
                 {details.map(([label, value]) => (
-                  <p key={label} className="text-[11px] text-white/30 mt-1 leading-relaxed">
-                    <span className="text-white/20 uppercase tracking-[0.16em] text-[9px] mr-2">{label}</span>
+                  <p key={label} style={{ fontSize: '11px', color: 'rgba(255,255,255,0.55)', marginTop: '6px', lineHeight: 1.55 }}>
+                    <span style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginRight: '8px' }}>{label}</span>
                     {value}
                   </p>
                 ))}
@@ -92,43 +90,106 @@ function ProtocolList({ title, items }) {
 
 // ── Sub-states ────────────────────────────────────────────────────────────────
 
+const LOADING_PHRASES = {
+  baseline: ['Reading biomarkers', 'Cross-referencing panels', 'Building insights', 'Compiling stack'],
+  decode:   ['Parsing bloodwork', 'Mapping patterns', 'Scoring categories', 'Building protocol'],
+};
+
 function LoadingState({ type }) {
-  const sub = type === 'baseline'
-    ? 'Results in under 60 seconds'
-    : 'This can take a few minutes — please keep this tab open';
+  const phrases = LOADING_PHRASES[type] || LOADING_PHRASES.baseline;
+  const [idx, setIdx] = useState(0);
+  const [fade, setFade] = useState(true);
+
+  useEffect(() => {
+    const t = setInterval(() => {
+      setFade(false);
+      setTimeout(() => { setIdx(i => (i + 1) % phrases.length); setFade(true); }, 260);
+    }, 1800);
+    return () => clearInterval(t);
+  }, [phrases.length]);
+
   return (
-    <div className="flex items-center gap-4 py-8">
-      <span className="w-3.5 h-3.5 border border-white/30 border-t-white/70 rounded-full animate-spin flex-shrink-0" />
-      <div>
-        <p className="text-[13px] text-white/55">Analyzing your bloodwork</p>
-        <p className="text-[11px] text-white/22 mt-0.5">{sub}</p>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '55vh', gap: '28px' }}>
+      <div style={{ display: 'flex', gap: '8px' }}>
+        {[0, 1, 2].map(i => (
+          <span key={i} style={{
+            display: 'block', width: '5px', height: '5px', borderRadius: '50%',
+            background: 'rgba(255,255,255,0.6)',
+            animation: `flowDot 1.4s ease-in-out ${i * 0.22}s infinite`,
+          }} />
+        ))}
       </div>
+      <p style={{
+        fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.3em',
+        textTransform: 'uppercase', color: 'rgba(255,255,255,0.60)',
+        transition: 'opacity 0.26s ease',
+        opacity: fade ? 1 : 0,
+      }}>
+        {phrases[idx]}
+      </p>
+      <p style={{ fontFamily: 'var(--f-sans)', fontSize: '12px', color: 'rgba(255,255,255,0.38)' }}>
+        {type === 'baseline' ? 'Results in under 60 seconds' : 'Please keep this tab open'}
+      </p>
     </div>
   );
 }
 
 function ErrorState({ message, onRetry }) {
   return (
-    <div className="py-6">
-      <p className="text-[13px] text-red-400/70 mb-4">{message || 'Something went wrong. Please try again.'}</p>
+    <div style={{ padding: '48px 0' }}>
+      <p style={{ fontSize: '13px', color: 'rgba(248,113,113,0.85)', marginBottom: '20px', lineHeight: 1.6 }}>
+        {message || 'Something went wrong. Please try again.'}
+      </p>
       <button onClick={onRetry}
-        className="text-[11px] tracking-[0.2em] uppercase text-white/40 hover:text-white border border-white/15 hover:border-white/35 px-5 py-2 transition-all duration-200">
+        style={{
+          fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.22em', textTransform: 'uppercase',
+          color: 'rgba(255,255,255,0.65)', border: '1px solid rgba(255,255,255,0.25)',
+          padding: '10px 20px', background: 'transparent', cursor: 'pointer',
+          transition: 'all 0.2s',
+        }}>
         Try Again
       </button>
     </div>
   );
 }
 
-// ── Baseline results (old Claude extraction format) ───────────────────────────
+// ── Baseline results ──────────────────────────────────────────────────────────
 
 const STATUS_COLOR = {
-  low:      { bg: 'rgba(251,191,36,0.08)',  border: 'rgba(251,191,36,0.25)',  text: '#fbbf24' },
-  high:     { bg: 'rgba(248,113,113,0.08)', border: 'rgba(248,113,113,0.25)', text: '#f87171' },
-  critical: { bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.35)',   text: '#ef4444' },
-  normal:   { bg: 'rgba(74,222,128,0.06)',  border: 'rgba(74,222,128,0.15)',  text: '#4ade80' },
+  low:      { bg: 'rgba(251,191,36,0.08)',  border: 'rgba(251,191,36,0.30)',  text: '#fbbf24' },
+  high:     { bg: 'rgba(248,113,113,0.08)', border: 'rgba(248,113,113,0.30)', text: '#f87171' },
+  critical: { bg: 'rgba(239,68,68,0.12)',   border: 'rgba(239,68,68,0.40)',   text: '#ef4444' },
+  normal:   { bg: 'rgba(74,222,128,0.08)',  border: 'rgba(74,222,128,0.22)',  text: '#4ade80' },
 };
 
 const CATEGORY_ORDER = ['hormones', 'lipids', 'cbc', 'metabolic', 'inflammation', 'liver', 'kidney', 'other'];
+
+function SectionLabel({ children }) {
+  return (
+    <p style={{
+      fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.35em',
+      textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '24px',
+    }}>
+      {children}
+    </p>
+  );
+}
+
+function BackButton({ onClick }) {
+  return (
+    <button onClick={onClick} style={{
+      fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.25em',
+      textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)',
+      background: 'transparent', border: 'none', cursor: 'pointer',
+      marginBottom: '48px', display: 'inline-block', transition: 'color 0.2s',
+    }}
+    onMouseEnter={e => e.target.style.color = 'rgba(255,255,255,0.80)'}
+    onMouseLeave={e => e.target.style.color = 'rgba(255,255,255,0.45)'}
+    >
+      ← Back
+    </button>
+  );
+}
 
 function BaselineResultsState({ result, onReset, patientName }) {
   const { biomarkers = [], overall_score, biological_age, insights = [], peptide_stack } = result;
@@ -149,7 +210,6 @@ function BaselineResultsState({ result, onReset, patientName }) {
     }
   }
 
-  // Group biomarkers by category
   const grouped = {};
   for (const b of biomarkers) {
     const cat = b.category || 'other';
@@ -160,85 +220,84 @@ function BaselineResultsState({ result, onReset, patientName }) {
 
   return (
     <div>
-      <button
-        onClick={onReset}
-        className="text-[11px] tracking-[0.25em] uppercase text-white/25 hover:text-white/50 transition-colors duration-200 mb-10 inline-block"
-      >
-        ← Back
-      </button>
+      <BackButton onClick={onReset} />
 
       {/* Header */}
-      <div className="anim-fade-up-1 flex flex-wrap items-start justify-between gap-8 mb-14">
+      <div className="anim-fade-up-1" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '40px', marginBottom: '72px' }}>
         <div>
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-3">Baseline Scan</p>
-          <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
-            Your Bloodwork<br />Results
+          <SectionLabel>Baseline Scan</SectionLabel>
+          <h1 style={{
+            fontFamily: 'var(--f-sans)', fontSize: 'clamp(32px, 5vw, 56px)',
+            fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 0.95,
+            color: '#ffffff', marginBottom: '16px',
+          }}>
+            Your Bloodwork<br />
+            <span style={{ color: 'rgba(255,255,255,0.60)' }}>Results</span>
           </h1>
           {biological_age != null && (
-            <p className="text-[13px] text-white/40 mt-3">
-              Biological age estimate: <span className="text-white/70">{biological_age}</span>
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', marginTop: '12px' }}>
+              Biological age estimate: <span style={{ color: 'rgba(255,255,255,0.88)' }}>{biological_age}</span>
             </p>
           )}
         </div>
+
         {overall_score != null && (
-          <div className="flex flex-col items-center gap-4">
-            <ScoreRing score={overall_score} />
-            <p className="text-[11px] text-white/30">{biomarkers.length} markers analyzed</p>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+            <ScoreRing score={overall_score} size={120} />
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.25em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)' }}>
+              Health Score
+            </p>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.42)' }}>
+              {biomarkers.length} markers
+            </p>
             <button
               onClick={handleDownloadPDF}
               disabled={pdfLoading}
-              className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase
-                         text-white/50 border border-white/20 px-5 py-2.5
-                         hover:border-white/50 hover:text-white
-                         transition-all duration-200 disabled:opacity-30"
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '8px',
+                fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase',
+                color: 'rgba(255,255,255,0.68)', border: '1px solid rgba(255,255,255,0.30)',
+                padding: '10px 18px', background: 'transparent', cursor: 'pointer',
+                transition: 'all 0.2s', opacity: pdfLoading ? 0.4 : 1,
+              }}
             >
               {pdfLoading ? (
-                <>
-                  <span className="w-3 h-3 border border-white/30 border-t-white/70 rounded-full animate-spin" />
-                  Generating…
-                </>
-              ) : (
-                <>
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                  Download PDF
-                </>
-              )}
+                <span style={{ width: '12px', height: '12px', border: '1px solid rgba(255,255,255,0.4)', borderTop: '1px solid rgba(255,255,255,0.85)', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+              ) : '↓'} {pdfLoading ? 'Generating…' : 'Download PDF'}
             </button>
           </div>
         )}
       </div>
 
-      {/* Biomarkers by category */}
+      {/* Biomarkers */}
       {categories.length > 0 && (
-        <div className="anim-fade-up-2 mb-14">
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Biomarker Panel</p>
-          <div className="space-y-8">
+        <div className="anim-fade-up-2" style={{ marginBottom: '72px' }}>
+          <SectionLabel>Biomarker Panel</SectionLabel>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
             {categories.map(cat => (
               <div key={cat}>
-                <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-3">{cat}</p>
-                <div className="space-y-px">
+                <p style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.28em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.40)', marginBottom: '8px' }}>{cat}</p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                   {grouped[cat].map((b, i) => {
                     const sc = STATUS_COLOR[b.status] || STATUS_COLOR.normal;
                     return (
-                      <div key={i} className="flex items-center justify-between gap-4 px-5 py-3 border border-white/[0.06] bg-white/[0.02]">
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[13px] text-white/70 font-medium">{b.name}</p>
+                      <div key={i} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', padding: '14px 20px', border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.025)' }}>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.88)', fontWeight: 500 }}>{b.name}</p>
                           {b.reference_min != null && b.reference_max != null && (
-                            <p className="text-[11px] text-white/20 mt-0.5">
-                              Ref: {b.reference_min}–{b.reference_max} {b.unit}
+                            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', marginTop: '2px' }}>
+                              Ref {b.reference_min}–{b.reference_max} {b.unit}
                             </p>
                           )}
                         </div>
-                        <div className="flex items-center gap-3 flex-shrink-0">
-                          <span className="text-[13px] font-mono text-white/60">
-                            {b.value} <span className="text-white/25 text-[11px]">{b.unit}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+                          <span style={{ fontFamily: 'var(--f--mono)', fontSize: '13px', color: 'rgba(255,255,255,0.78)' }}>
+                            {b.value} <span style={{ fontSize: '10px', color: 'rgba(255,255,255,0.45)' }}>{b.unit}</span>
                           </span>
-                          <span
-                            className="text-[9px] font-mono font-bold tracking-[0.12em] uppercase px-2 py-0.5"
-                            style={{ background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text }}
-                          >
+                          <span style={{
+                            fontFamily: 'var(--f--mono)', fontSize: '9px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase',
+                            padding: '3px 8px', background: sc.bg, border: `1px solid ${sc.border}`, color: sc.text,
+                          }}>
                             {b.status}
                           </span>
                         </div>
@@ -254,13 +313,13 @@ function BaselineResultsState({ result, onReset, patientName }) {
 
       {/* Insights */}
       {insights.length > 0 && (
-        <div className="anim-fade-up-3 mb-14">
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Insights</p>
-          <div className="space-y-px">
+        <div className="anim-fade-up-3" style={{ marginBottom: '72px' }}>
+          <SectionLabel>Insights</SectionLabel>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
             {insights.map((insight, i) => (
-              <div key={i} className="flex gap-4 px-5 py-4 border border-white/[0.06] bg-white/[0.02]">
-                <span className="text-[11px] font-mono text-white/20 flex-shrink-0 mt-0.5">{String(i + 1).padStart(2, '0')}</span>
-                <p className="text-[13px] text-white/55 leading-relaxed">{insight}</p>
+              <div key={i} style={{ display: 'flex', gap: '20px', padding: '18px 20px', border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.025)' }}>
+                <span style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', flexShrink: 0, marginTop: '2px' }}>{String(i + 1).padStart(2, '0')}</span>
+                <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.74)', lineHeight: 1.65 }}>{insight}</p>
               </div>
             ))}
           </div>
@@ -269,28 +328,26 @@ function BaselineResultsState({ result, onReset, patientName }) {
 
       {/* Peptide Stack */}
       {peptide_stack?.stack?.length > 0 && (
-        <div className="anim-fade-up-3 mb-14">
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-3">Peptide Stack</p>
+        <div className="anim-fade-up-3" style={{ marginBottom: '72px' }}>
+          <SectionLabel>Peptide Stack</SectionLabel>
           {peptide_stack.summary && (
-            <p className="text-[13px] text-white/35 leading-relaxed mb-6 max-w-2xl">{peptide_stack.summary}</p>
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', lineHeight: 1.65, marginBottom: '24px', maxWidth: '560px' }}>{peptide_stack.summary}</p>
           )}
-          <div className="space-y-px">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
             {peptide_stack.stack.map((item, i) => {
-              const priorityColor = item.priority === 'high' ? '#4ade80' : item.priority === 'medium' ? '#fbbf24' : '#94a3b8';
+              const pc = item.priority === 'high' ? '#4ade80' : item.priority === 'medium' ? '#fbbf24' : '#94a3b8';
               return (
-                <div key={i} className="px-5 py-5 border border-white/[0.06] bg-white/[0.02]">
-                  <div className="flex items-center gap-3 mb-2">
-                    <p className="text-[14px] font-semibold text-white/80">{item.compound}</p>
-                    <span className="text-[9px] font-mono uppercase tracking-widest px-2 py-0.5" style={{ color: priorityColor, background: `${priorityColor}14`, border: `1px solid ${priorityColor}40` }}>
+                <div key={i} style={{ padding: '20px', border: '1px solid rgba(255,255,255,0.09)', background: 'rgba(255,255,255,0.025)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+                    <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>{item.compound}</p>
+                    <span style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.14em', padding: '3px 8px', color: pc, background: `${pc}18`, border: `1px solid ${pc}50` }}>
                       {item.priority}
                     </span>
                   </div>
-                  {item.rationale && (
-                    <p className="text-[12px] text-white/40 leading-relaxed mb-2">{item.rationale}</p>
-                  )}
+                  {item.rationale && <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.62)', lineHeight: 1.6, marginBottom: '6px' }}>{item.rationale}</p>}
                   {item.dosing && (
-                    <p className="text-[11px] text-white/25">
-                      <span className="text-white/15 uppercase tracking-widest text-[9px] mr-2">Dosing</span>
+                    <p style={{ fontFamily: 'var(--f--mono)', fontSize: '11px', color: 'rgba(255,255,255,0.48)' }}>
+                      <span style={{ fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginRight: '8px' }}>Dosing</span>
                       {item.dosing}
                     </p>
                   )}
@@ -301,19 +358,12 @@ function BaselineResultsState({ result, onReset, patientName }) {
         </div>
       )}
 
-      {/* Disclaimer */}
-      <div className="border-l border-white/10 pl-5">
-        <p className="text-[11px] text-white/20 leading-relaxed max-w-xl">
-          This analysis is generated by AI for informational and research purposes only.
-          Peptide recommendations are for research use only. Consult a licensed physician
-          before making any health or supplementation decisions.
-        </p>
-      </div>
+      <Disclaimer />
     </div>
   );
 }
 
-// ── Deep Decode results (biohacker engine format) ─────────────────────────────
+// ── Deep Decode results ───────────────────────────────────────────────────────
 
 function ResultsState({ result, onReset, patientName }) {
   const normalizedResult = normalizeBiohackerResult(result);
@@ -351,80 +401,77 @@ function ResultsState({ result, onReset, patientName }) {
 
   return (
     <div>
-      <button
-        onClick={onReset}
-        className="text-[11px] tracking-[0.25em] uppercase text-white/25 hover:text-white/50 transition-colors duration-200 mb-10 inline-block"
-      >
-        ← Back
-      </button>
+      <BackButton onClick={onReset} />
 
       {/* Header */}
-      <div className="anim-fade-up-1 flex flex-wrap items-start justify-between gap-8 mb-14">
+      <div className="anim-fade-up-1" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '40px', marginBottom: '72px' }}>
         <div>
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-3">Deep Decode</p>
-          <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
-            Your Biomarker<br />Results
+          <SectionLabel>Deep Decode</SectionLabel>
+          <h1 style={{
+            fontFamily: 'var(--f-sans)', fontSize: 'clamp(32px, 5vw, 56px)',
+            fontWeight: 900, letterSpacing: '-0.03em', lineHeight: 0.95,
+            color: '#ffffff', marginBottom: '16px',
+          }}>
+            Your Biomarker<br />
+            <span style={{ color: 'rgba(255,255,255,0.60)' }}>Results</span>
           </h1>
           {healthReport.scoreLabel && (
-            <p className="text-[13px] text-white/35 mt-3 max-w-sm leading-relaxed">{healthReport.scoreLabel}</p>
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', marginTop: '12px', maxWidth: '340px', lineHeight: 1.6 }}>{healthReport.scoreLabel}</p>
           )}
           {bioAge && (
-            <p className="text-[13px] text-white/40 mt-2">
-              Biological age: <span className="text-white/70">{bioAge.estimate ?? bioAge}</span>
-              {bioAge.comparison && <span className="text-white/25 ml-2">— {bioAge.comparison}</span>}
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.62)', marginTop: '8px' }}>
+              Biological age: <span style={{ color: 'rgba(255,255,255,0.88)' }}>{bioAge.estimate ?? bioAge}</span>
+              {bioAge.comparison && <span style={{ color: 'rgba(255,255,255,0.42)', marginLeft: '8px' }}>— {bioAge.comparison}</span>}
             </p>
           )}
         </div>
-        <div className="flex flex-col items-center gap-4">
-          <ScoreRing score={healthReport.score} />
-          <button
-            onClick={handleDownloadPDF}
-            disabled={pdfLoading}
-            className="inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase
-                       text-white/50 border border-white/20 px-5 py-2.5
-                       hover:border-white/50 hover:text-white
-                       transition-all duration-200 disabled:opacity-30"
-          >
-            {pdfLoading ? (
-              <>
-                <span className="w-3 h-3 border border-white/30 border-t-white/70 rounded-full animate-spin" />
-                Generating…
-              </>
-            ) : (
-              <>
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                </svg>
-                Download PDF
-              </>
-            )}
-          </button>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+          <ScoreRing score={healthReport.score} size={120} />
+          <p style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.25em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)' }}>
+            Health Score
+          </p>
           {healthReport.biomarkerSummary && (
-            <div className="flex gap-4 text-center">
+            <div style={{ display: 'flex', gap: '20px', textAlign: 'center' }}>
               {[
                 { label: 'Optimal',      val: healthReport.biomarkerSummary.optimal },
                 { label: 'In Range',     val: healthReport.biomarkerSummary.inRange },
                 { label: 'Out of Range', val: healthReport.biomarkerSummary.outOfRange },
-              ].map(({ label, val }) => val != null && (
+              ].filter(x => x.val != null).map(({ label, val }) => (
                 <div key={label}>
-                  <p className="text-[15px] font-bold text-white/80">{val}</p>
-                  <p className="text-[9px] tracking-widest uppercase text-white/20">{label}</p>
+                  <p style={{ fontSize: '16px', fontWeight: 700, color: 'rgba(255,255,255,0.92)' }}>{val}</p>
+                  <p style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.42)' }}>{label}</p>
                 </div>
               ))}
             </div>
           )}
+          <button
+            onClick={handleDownloadPDF}
+            disabled={pdfLoading}
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '8px',
+              fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase',
+              color: 'rgba(255,255,255,0.68)', border: '1px solid rgba(255,255,255,0.30)',
+              padding: '10px 18px', background: 'transparent', cursor: 'pointer',
+              transition: 'all 0.2s', opacity: pdfLoading ? 0.4 : 1,
+            }}
+          >
+            {pdfLoading ? (
+              <span style={{ width: '12px', height: '12px', border: '1px solid rgba(255,255,255,0.4)', borderTop: '1px solid rgba(255,255,255,0.85)', borderRadius: '50%', display: 'inline-block', animation: 'spin 0.8s linear infinite' }} />
+            ) : '↓'} {pdfLoading ? 'Generating…' : 'Download PDF'}
+          </button>
         </div>
       </div>
 
-      {/* Category grades */}
+      {/* Category Grades */}
       {healthReport.categoryGrades?.length > 0 && (
-        <div className="anim-fade-up-1 mb-12">
-          <p className="text-[10px] tracking-[0.3em] uppercase text-white/25 mb-3">Category Grades</p>
-          <div className="flex flex-wrap gap-2">
+        <div className="anim-fade-up-1" style={{ marginBottom: '56px' }}>
+          <SectionLabel>Category Grades</SectionLabel>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
             {healthReport.categoryGrades.map(({ name, grade }) => (
-              <div key={name} className="flex items-center gap-2 px-4 py-2 border border-white/10 bg-white/[0.02]">
-                <span className="text-[13px] font-bold text-white/70">{grade}</span>
-                <span className="text-[11px] text-white/35">{name}</span>
+              <div key={name} style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 16px', border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.03)' }}>
+                <span style={{ fontSize: '14px', fontWeight: 700, color: 'rgba(255,255,255,0.90)' }}>{grade}</span>
+                <span style={{ fontSize: '11px', color: 'rgba(255,255,255,0.58)' }}>{name}</span>
               </div>
             ))}
           </div>
@@ -433,31 +480,31 @@ function ResultsState({ result, onReset, patientName }) {
 
       {/* Monitored Issues */}
       {monitoredIssues.length > 0 && (
-        <div className="anim-fade-up-2 mb-14">
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Monitored Issues</p>
-          <div className="space-y-px">
+        <div className="anim-fade-up-2" style={{ marginBottom: '72px' }}>
+          <SectionLabel>Monitored Issues</SectionLabel>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
             {monitoredIssues.map((issue, i) => (
-              <div key={i} className="border border-white/10 bg-white/[0.02] px-6 py-5">
-                <div className="flex items-start justify-between gap-4 mb-3">
-                  <h3 className="text-[14px] font-semibold text-white/80 tracking-wide">
+              <div key={i} style={{ border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.025)', padding: '24px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '16px', marginBottom: '10px' }}>
+                  <h3 style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.92)', letterSpacing: '-0.01em' }}>
                     {issue.issue || issue.name || issue.title || issue.label || `Issue ${i + 1}`}
                   </h3>
-                  <span className="text-[9px] font-mono text-white/20 flex-shrink-0 mt-0.5">
+                  <span style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', flexShrink: 0 }}>
                     {String(i + 1).padStart(2, '0')}
                   </span>
                 </div>
                 {(issue.rootCause || issue.cause || issue.description) && (
-                  <p className="text-[12px] text-white/40 leading-relaxed mb-3">
-                    <span className="text-white/20 uppercase tracking-widest text-[9px] mr-2">Root cause</span>
+                  <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.62)', lineHeight: 1.65, marginBottom: '10px' }}>
+                    <span style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.42)', marginRight: '8px' }}>Root cause</span>
                     {issue.rootCause || issue.cause || issue.description}
                   </p>
                 )}
                 {(issue.recommendedActions || issue.actions || issue.recommendations)?.length > 0 && (
-                  <div className="mt-3 space-y-1">
+                  <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     {(issue.recommendedActions || issue.actions || issue.recommendations).map((action, j) => (
-                      <div key={j} className="flex items-start gap-2">
-                        <span className="text-white/25 mt-1 flex-shrink-0">→</span>
-                        <p className="text-[12px] text-white/45 leading-relaxed">
+                      <div key={j} style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                        <span style={{ color: 'rgba(255,255,255,0.42)', marginTop: '2px', flexShrink: 0, fontSize: '12px' }}>→</span>
+                        <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.68)', lineHeight: 1.6 }}>
                           {typeof action === 'string' ? action : action.label || action.text || JSON.stringify(action)}
                         </p>
                       </div>
@@ -472,9 +519,9 @@ function ResultsState({ result, onReset, patientName }) {
 
       {/* Protocol */}
       {protocolSections.length > 0 && (
-        <div className="anim-fade-up-3 mb-14">
-          <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-6">Your Protocol</p>
-          <div className="space-y-6">
+        <div className="anim-fade-up-3" style={{ marginBottom: '72px' }}>
+          <SectionLabel>Your Protocol</SectionLabel>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {protocolSections.map(section => (
               <ProtocolList key={section.title} title={section.title} items={section.items} />
             ))}
@@ -482,18 +529,17 @@ function ResultsState({ result, onReset, patientName }) {
         </div>
       )}
 
-      {/* Disclaimer */}
-      <div className="border-l border-white/10 pl-5">
-        <p className="text-[11px] text-white/20 leading-relaxed max-w-xl">
-          {disclaimer || (
-            <>
-              This analysis is generated by AI for informational and research purposes only.
-              It does not constitute medical advice. Consult a licensed physician before
-              making any health or supplementation decisions.
-            </>
-          )}
-        </p>
-      </div>
+      <Disclaimer text={disclaimer} />
+    </div>
+  );
+}
+
+function Disclaimer({ text }) {
+  return (
+    <div style={{ borderLeft: '1px solid rgba(255,255,255,0.12)', paddingLeft: '20px', marginTop: '48px' }}>
+      <p style={{ fontFamily: 'var(--f-sans)', fontSize: '11px', color: 'rgba(255,255,255,0.38)', lineHeight: 1.7, maxWidth: '520px' }}>
+        {text || 'This analysis is generated by AI for informational and research purposes only. It does not constitute medical advice. Consult a licensed physician before making any health or supplementation decisions.'}
+      </p>
     </div>
   );
 }
@@ -506,7 +552,6 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext 
   const [goals, setGoals] = useState(savedContext?.goals || []);
   const [file, setFile]   = useState(null);
 
-  // Reconstruct the previously uploaded file from stored base64
   useEffect(() => {
     if (!savedContext?.fileData || !savedContext?.fileName) return;
     try {
@@ -523,170 +568,225 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext 
   }
 
   const canSubmit = !!file && goals.length > 0;
-  const arrow = (
-    <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+
+  const arrowIcon = (
+    <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
     </svg>
   );
 
+  const inputStyle = {
+    background: 'transparent',
+    border: 'none',
+    borderBottom: '1px solid rgba(255,255,255,0.18)',
+    padding: '10px 0',
+    fontSize: '13px',
+    color: 'rgba(255,255,255,0.85)',
+    outline: 'none',
+    transition: 'border-color 0.2s',
+    width: '100%',
+    fontFamily: 'var(--f-sans)',
+  };
+
   return (
-    <div className="anim-fade-up-2 grid grid-cols-1 lg:grid-cols-2 gap-px bg-white/[0.06]">
+    <div className="anim-fade-up-2">
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 'calc(100vh - 200px)', borderTop: '1px solid rgba(255,255,255,0.08)' }}
+           className="grid-cols-1 lg:grid-cols-2">
 
-      {/* ── LEFT: inputs ──────────────────────────────────────────────────── */}
-      <div className="bg-black p-8 lg:p-10 flex flex-col gap-8">
+        {/* ── LEFT: inputs ────────────────────────────────────────────────── */}
+        <div style={{ borderRight: '1px solid rgba(255,255,255,0.08)', padding: 'clamp(32px, 5vw, 56px)', display: 'flex', flexDirection: 'column', gap: '40px' }}>
 
-        {/* File drop zone */}
-        <div>
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-3">Bloodwork File</p>
-          <label className={`flex flex-col items-center justify-center gap-3 h-36 border cursor-pointer transition-all duration-200 ${
-            file
-              ? 'border-white/25 bg-white/[0.03]'
-              : 'border-white/[0.08] border-dashed hover:border-white/20 hover:bg-white/[0.02]'
-          }`}>
-            <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden"
-              onChange={e => setFile(e.target.files?.[0] || null)} />
-            {file ? (
-              <>
-                <svg className="w-5 h-5 text-white/30" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                </svg>
-                <div className="text-center">
-                  <p className="text-[13px] text-white/65 truncate max-w-[220px]">{file.name}</p>
-                  <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
-                </div>
-                <button type="button" onClick={e => { e.preventDefault(); setFile(null); }}
-                  className="text-[10px] tracking-widest uppercase text-white/20 hover:text-white/45 transition-colors">
-                  Remove
-                </button>
-              </>
-            ) : (
-              <>
-                <svg className="w-6 h-6 text-white/15" fill="none" stroke="currentColor" strokeWidth={1.2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-                </svg>
-                <p className="text-[12px] text-white/25">Drop file or click to upload</p>
-                <p className="text-[10px] text-white/15">PDF · JPG · PNG</p>
-              </>
-            )}
-          </label>
-        </div>
-
-        {/* Age + Sex */}
-        <div>
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-3">Patient</p>
-          <div className="flex gap-3">
-            <input
-              type="number" min="1" max="120" placeholder="Age"
-              value={age} onChange={e => setAge(e.target.value)}
-              className="w-28 bg-transparent border border-white/10 px-3 py-2.5 text-[13px] text-white/65 placeholder-white/18 focus:outline-none focus:border-white/28 transition-colors"
-            />
-            <select
-              value={sex} onChange={e => setSex(e.target.value)}
-              className="flex-1 bg-black border border-white/10 px-3 py-2.5 text-[13px] text-white/65 focus:outline-none focus:border-white/28 transition-colors"
-            >
-              <option value="">Sex</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-            </select>
+          {/* File */}
+          <div>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '16px' }}>
+              01 — Bloodwork File
+            </p>
+            <label style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+              gap: '12px', height: '160px', cursor: 'pointer', transition: 'all 0.2s',
+              border: file ? '1px solid rgba(255,255,255,0.30)' : '1px dashed rgba(255,255,255,0.14)',
+              background: file ? 'rgba(255,255,255,0.03)' : 'transparent',
+            }}>
+              <input type="file" accept=".pdf" style={{ display: 'none' }}
+                onChange={e => setFile(e.target.files?.[0] || null)} />
+              {file ? (
+                <>
+                  <svg width="18" height="18" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth={1.5} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+                  </svg>
+                  <div style={{ textAlign: 'center' }}>
+                    <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.82)', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{file.name}</p>
+                    <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.45)', marginTop: '4px' }}>{(file.size / 1024).toFixed(0)} KB</p>
+                  </div>
+                  <button type="button" onClick={e => { e.preventDefault(); setFile(null); }}
+                    style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', background: 'none', border: 'none', cursor: 'pointer' }}>
+                    Remove
+                  </button>
+                </>
+              ) : (
+                <>
+                  <svg width="22" height="22" fill="none" stroke="rgba(255,255,255,0.28)" strokeWidth={1.2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                  </svg>
+                  <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.50)' }}>Drop file or click to upload</p>
+                  <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.32)' }}>PDF only</p>
+                </>
+              )}
+            </label>
           </div>
+
+          {/* Spec link */}
+          <a
+            href="/sample-bloodwork-spec.pdf"
+            download
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: '8px',
+              fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.20em', textTransform: 'uppercase',
+              color: 'rgba(255,255,255,0.40)', textDecoration: 'none',
+              transition: 'color 0.2s', marginTop: '-16px',
+            }}
+          >
+            <svg width="11" height="11" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Download sample spec
+          </a>
+
+          {/* Patient */}
+          <div>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '16px' }}>
+              02 — Patient Info
+            </p>
+            <div style={{ display: 'flex', gap: '16px' }}>
+              <input
+                type="number" min="1" max="120" placeholder="Age"
+                value={age} onChange={e => setAge(e.target.value)}
+                style={{ ...inputStyle, width: '90px', flexShrink: 0 }}
+              />
+              <select
+                value={sex} onChange={e => setSex(e.target.value)}
+                style={{ ...inputStyle, flex: 1, cursor: 'pointer' }}
+              >
+                <option value="">Sex</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Goals */}
+          <div style={{ flex: 1 }}>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '16px' }}>
+              03 — Goals <span style={{ color: 'rgba(255,255,255,0.28)', textTransform: 'none', letterSpacing: 'normal', fontFamily: 'var(--f-sans)' }}>— select at least one</span>
+            </p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+              {GOAL_OPTIONS.map(g => (
+                <button key={g} type="button" onClick={() => toggleGoal(g)}
+                  style={{
+                    fontSize: '11px', padding: '7px 14px', cursor: 'pointer',
+                    border: goals.includes(g) ? '1px solid rgba(255,255,255,0.50)' : '1px solid rgba(255,255,255,0.16)',
+                    color: goals.includes(g) ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.52)',
+                    transition: 'all 0.15s', fontFamily: 'var(--f-sans)',
+                    background: goals.includes(g) ? 'rgba(255,255,255,0.06)' : 'transparent',
+                  }}>
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <p style={{ fontSize: '10px', color: 'rgba(255,255,255,0.30)', fontFamily: 'var(--f-sans)' }}>
+            For informational purposes only — not medical advice.
+          </p>
         </div>
 
-        {/* Goals */}
-        <div className="flex-1">
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-3">
-            Goals <span className="text-white/12 normal-case tracking-normal">— select at least one</span>
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {GOAL_OPTIONS.map(g => (
-              <button key={g} type="button" onClick={() => toggleGoal(g)}
-                className={`text-[11px] px-3 py-1.5 border transition-all duration-150 ${
-                  goals.includes(g)
-                    ? 'border-white/40 text-white/80 bg-white/[0.05]'
-                    : 'border-white/10 text-white/30 hover:border-white/22 hover:text-white/50'
-                }`}>
-                {g}
+        {/* ── RIGHT: scan modes ────────────────────────────────────────────── */}
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+
+          {/* Baseline Scan */}
+          <div style={{ flex: 1, padding: 'clamp(32px, 5vw, 56px)', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '20px' }}>
+              Mode 01
+            </p>
+            <h2 style={{ fontFamily: 'var(--f-sans)', fontSize: 'clamp(22px, 2.8vw, 34px)', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', lineHeight: 1, marginBottom: '16px' }}>
+              Baseline Scan
+            </h2>
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', lineHeight: 1.65, flex: 1, maxWidth: '300px' }}>
+              Instant biomarker extraction across all panels, personalised health insights, and a curated peptide stack. Ready in under 60 seconds.
+            </p>
+            <div style={{ marginTop: '32px' }}>
+              <button type="button" disabled={!canSubmit}
+                onClick={() => onBaselineScan({ file, age, sex, goals })}
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '10px',
+                  fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                  color: canSubmit ? 'rgba(255,255,255,0.80)' : 'rgba(255,255,255,0.30)',
+                  border: canSubmit ? '1px solid rgba(255,255,255,0.35)' : '1px solid rgba(255,255,255,0.12)',
+                  padding: '12px 24px', background: 'transparent', cursor: canSubmit ? 'pointer' : 'not-allowed',
+                  transition: 'all 0.2s',
+                }}>
+                Run Baseline Scan {arrowIcon}
               </button>
-            ))}
+              {!canSubmit && (
+                <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', marginTop: '10px' }}>
+                  {!file ? 'Upload bloodwork to continue' : 'Select at least one goal'}
+                </p>
+              )}
+            </div>
           </div>
-        </div>
 
-        <p className="text-[10px] text-white/15 mt-auto">
-          For informational purposes only — not medical advice.
-        </p>
-      </div>
-
-      {/* ── RIGHT: scan options ────────────────────────────────────────────── */}
-      <div className="bg-black flex flex-col">
-
-        {/* Baseline Scan card */}
-        <div className="flex-1 p-8 lg:p-10 flex flex-col border-b border-white/[0.06]">
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-4">Baseline Scan</p>
-          <h2 className="text-xl font-semibold text-white/80 mb-3 leading-snug">
-            Instant bloodwork<br />analysis
-          </h2>
-          <p className="text-[12px] text-white/35 leading-relaxed flex-1">
-            Biomarker extraction across all panels in your report, personalised health insights, and a curated peptide stack. Results in under 60 seconds.
-          </p>
-          <div className="mt-6">
-            <button type="button" disabled={!canSubmit}
-              onClick={() => onBaselineScan({ file, age, sex, goals })}
-              className="inline-flex items-center gap-2.5 text-[11px] tracking-[0.22em] uppercase
-                         border border-white/20 text-white/50 px-6 py-3
-                         hover:border-white/40 hover:text-white/85
-                         transition-all duration-200
-                         disabled:opacity-25 disabled:cursor-not-allowed">
-              Run Baseline Scan {arrow}
-            </button>
-            {!canSubmit && (
-              <p className="mt-2 text-[10px] text-white/20">
-                {!file ? 'Upload your bloodwork to continue' : 'Select at least one goal'}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Deep Decode card */}
-        <div className="flex-1 p-8 lg:p-10 flex flex-col">
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-4">Deep Decode</p>
-          <h2 className="text-xl font-semibold text-white/80 mb-3 leading-snug">
-            Precision medicine<br />protocol
-          </h2>
-          <p className="text-[12px] text-white/35 leading-relaxed flex-1">
-            32 biomarkers across 8 panels. Full health report, scored by category, with a personalised optimisation protocol. Includes 4 complimentary follow-ups over 12 months.
-          </p>
-          <div className="mt-6">
-            {hasInitialTest ? (
-              <>
-                <Link href="/lab/dashboard"
-                  className="inline-flex items-center gap-2.5 text-[12px] tracking-[0.22em] uppercase text-white
-                             border border-white/30 px-7 py-3
-                             hover:border-white/55 hover:bg-white/[0.04]
-                             transition-all duration-200">
-                  View Dashboard {arrow}
-                </Link>
-                <p className="mt-2 text-[10px] text-white/20">Deep Decode complete — follow-ups available.</p>
-              </>
-            ) : (
-              <>
-                <button type="button" disabled={!canSubmit}
-                  onClick={() => onDeepDecode({ file, age, sex, goals })}
-                  className="inline-flex items-center gap-2.5 text-[12px] tracking-[0.22em] uppercase text-white
-                             border border-white/30 px-7 py-3
-                             hover:border-white/55 hover:bg-white/[0.04]
-                             transition-all duration-200
-                             disabled:opacity-25 disabled:cursor-not-allowed">
-                  Run Deep Decode {arrow}
-                </button>
-                {!canSubmit && (
-                  <p className="mt-2 text-[10px] text-white/20">
-                    {!file ? 'Upload your bloodwork to continue' : 'Select at least one goal'}
+          {/* Deep Decode */}
+          <div style={{ flex: 1, padding: 'clamp(32px, 5vw, 56px)', display: 'flex', flexDirection: 'column' }}>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '20px' }}>
+              Mode 02
+            </p>
+            <h2 style={{ fontFamily: 'var(--f-sans)', fontSize: 'clamp(22px, 2.8vw, 34px)', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', lineHeight: 1, marginBottom: '16px' }}>
+              Deep Decode
+            </h2>
+            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', lineHeight: 1.65, flex: 1, maxWidth: '300px' }}>
+              32 biomarkers across 8 panels. Full health report scored by category, with a personalised optimisation protocol. Includes 4 follow-ups over 12 months.
+            </p>
+            <div style={{ marginTop: '32px' }}>
+              {hasInitialTest ? (
+                <>
+                  <Link href="/lab/dashboard"
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '10px',
+                      fontFamily: 'var(--f--mono)', fontSize: '12px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                      color: '#ffffff', border: '1px solid rgba(255,255,255,0.45)',
+                      padding: '13px 28px', textDecoration: 'none', transition: 'all 0.2s',
+                    }}>
+                    View Dashboard {arrowIcon}
+                  </Link>
+                  <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', marginTop: '10px' }}>
+                    Deep Decode complete — follow-ups available.
                   </p>
-                )}
-              </>
-            )}
+                </>
+              ) : (
+                <>
+                  <button type="button" disabled={!canSubmit}
+                    onClick={() => onDeepDecode({ file, age, sex, goals })}
+                    style={{
+                      display: 'inline-flex', alignItems: 'center', gap: '10px',
+                      fontFamily: 'var(--f--mono)', fontSize: '12px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                      color: canSubmit ? '#ffffff' : 'rgba(255,255,255,0.35)',
+                      border: canSubmit ? '1px solid rgba(255,255,255,0.45)' : '1px solid rgba(255,255,255,0.14)',
+                      padding: '13px 28px', background: 'transparent', cursor: canSubmit ? 'pointer' : 'not-allowed',
+                      transition: 'all 0.2s',
+                    }}>
+                    Run Deep Decode {arrowIcon}
+                  </button>
+                  {!canSubmit && (
+                    <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', color: 'rgba(255,255,255,0.38)', marginTop: '10px' }}>
+                      {!file ? 'Upload bloodwork to continue' : 'Select at least one goal'}
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        </div>
 
+        </div>
       </div>
     </div>
   );
@@ -698,19 +798,18 @@ export default function LabPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
 
-  const [state, setState]           = useState('form'); // 'form' | 'loading' | 'results' | 'error'
-  const [loadingType, setLoadingType] = useState(null); // 'baseline' | 'decode'
-  const [result, setResult]         = useState(null);
-  const [resultType, setResultType] = useState(null);  // 'baseline' | 'decode'
-  const [error, setError]           = useState(null);
+  const [state, setState]               = useState('form');
+  const [loadingType, setLoadingType]   = useState(null);
+  const [result, setResult]             = useState(null);
+  const [resultType, setResultType]     = useState(null);
+  const [error, setError]               = useState(null);
   const [hasInitialTest, setHasInitialTest] = useState(false);
-  const [savedContext, setSavedContext]     = useState(null); // { age, sex, goals }
+  const [savedContext, setSavedContext]     = useState(null);
   const [contextReady, setContextReady]     = useState(false);
 
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
-  // localStorage key scoped to user so context doesn't bleed between accounts
   const contextKey = session?.user?.email
     ? `vril_patient_context_${session.user.email}`
     : null;
@@ -719,7 +818,6 @@ export default function LabPage() {
     if (!contextKey) return;
     try {
       const ctx = { age, sex, goals };
-      // Store file as base64 if it's small enough for localStorage (~3 MB limit)
       if (file && file.size < 3 * 1024 * 1024) {
         const buffer = await file.arrayBuffer();
         const bytes  = new Uint8Array(buffer);
@@ -743,7 +841,6 @@ export default function LabPage() {
     if (!session || didCheckRef.current) return;
     didCheckRef.current = true;
 
-    // Load persisted patient context then mark ready so FormState initialises with correct values
     if (contextKey) {
       try {
         const stored = localStorage.getItem(contextKey);
@@ -773,19 +870,15 @@ export default function LabPage() {
       formData.append('file', file);
       formData.append('patientContext', JSON.stringify(patientContext));
 
-      // Baseline scan goes through the Next.js proxy (no direct) — it's fast
-      // enough that the proxy won't time out, and avoids CORS issues.
       const res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData });
       let json;
       try { json = await res.json(); }
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
-      // Persist patient context (including file) so form is pre-filled next visit
       savePatientContext({ age, sex, goals, file });
-
-      setResult(json.data);      // raw old format — not normalized through biohacker normalizer
-      setResultType('baseline'); // Baseline Scan does NOT set hasInitialTest
+      setResult(json.data);
+      setResultType('baseline');
       setState('results');
     } catch (err) {
       console.error('[baseline-scan] error:', err);
@@ -813,9 +906,7 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
 
-      // Persist patient context (including file) so form is pre-filled next visit
       savePatientContext({ age, sex, goals, file });
-
       setResult(normalizeBiohackerResult(json.data));
       setResultType('decode');
       setHasInitialTest(true);
@@ -838,26 +929,41 @@ export default function LabPage() {
       <div className="min-h-screen bg-black text-white" style={{ fontFamily: 'var(--f-sans)' }}>
         <Navbar />
 
-        {/* ── Top bar (always visible) ───────────────────────────────────── */}
-        <div className="px-8 md:px-12 pt-28 pb-6 flex items-end justify-between border-b border-white/[0.06]">
-          <div>
-            <p className="text-[10px] tracking-[0.3em] uppercase text-white/20 mb-1">The Lab</p>
-            <h1 className="text-xl font-semibold tracking-tight text-white/75">{username}</h1>
+        {/* ── Page header ───────────────────────────────────────────────────── */}
+        <div style={{
+          padding: 'clamp(100px, 12vw, 140px) clamp(24px, 5vw, 56px) 0',
+          borderBottom: state === 'form' ? '1px solid rgba(255,255,255,0.08)' : 'none',
+          display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
+          paddingBottom: state === 'form' ? '0' : '32px',
+        }}>
+          <div style={{ paddingBottom: state === 'form' ? '24px' : '0' }}>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.35em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '6px' }}>
+              The Lab
+            </p>
+            <h1 style={{ fontFamily: 'var(--f-sans)', fontSize: 'clamp(20px, 2.5vw, 28px)', fontWeight: 700, letterSpacing: '-0.02em', color: 'rgba(255,255,255,0.88)' }}>
+              {username}
+            </h1>
           </div>
           {hasInitialTest && state === 'form' && (
-            <Link href="/lab/dashboard"
-              className="inline-flex items-center gap-2 text-[10px] tracking-[0.22em] uppercase
-                         text-white/30 hover:text-white/60 border border-white/10 hover:border-white/25
-                         px-4 py-2 transition-all duration-200">
-              Dashboard
-              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-              </svg>
-            </Link>
+            <div style={{ paddingBottom: '24px' }}>
+              <Link href="/lab/dashboard"
+                style={{
+                  display: 'inline-flex', alignItems: 'center', gap: '8px',
+                  fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                  color: 'rgba(255,255,255,0.55)', border: '1px solid rgba(255,255,255,0.18)',
+                  padding: '10px 16px', textDecoration: 'none', transition: 'all 0.2s',
+                }}>
+                Dashboard
+                <svg width="10" height="10" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+                </svg>
+              </Link>
+            </div>
           )}
         </div>
 
-        <main className="px-8 md:px-12 py-10 max-w-5xl">
+        {/* ── Main content ──────────────────────────────────────────────────── */}
+        <main style={{ padding: state === 'form' ? '0' : 'clamp(32px, 5vw, 56px)', maxWidth: state === 'form' ? '100%' : '860px' }}>
           {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} />}
           {state === 'loading' && <LoadingState type={loadingType} />}
           {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
