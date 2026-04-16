@@ -555,10 +555,10 @@ function ResultsState({ result, onReset, patientName }) {
 
 // ── Form ──────────────────────────────────────────────────────────────────────
 
-function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
-  const [age, setAge]     = useState('');
-  const [sex, setSex]     = useState('');
-  const [goals, setGoals] = useState([]);
+function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext }) {
+  const [age, setAge]     = useState(savedContext?.age  || '');
+  const [sex, setSex]     = useState(savedContext?.sex  || '');
+  const [goals, setGoals] = useState(savedContext?.goals || []);
   const [file, setFile]   = useState(null);
 
   function toggleGoal(goal) {
@@ -765,16 +765,40 @@ export default function LabPage() {
   const [resultType, setResultType] = useState(null);  // 'baseline' | 'decode'
   const [error, setError]           = useState(null);
   const [hasInitialTest, setHasInitialTest] = useState(false);
+  const [savedContext, setSavedContext]     = useState(null); // { age, sex, goals }
+  const [contextReady, setContextReady]     = useState(false);
 
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
+  // localStorage key scoped to user so context doesn't bleed between accounts
+  const contextKey = session?.user?.email
+    ? `vril_patient_context_${session.user.email}`
+    : null;
+
+  function savePatientContext({ age, sex, goals }) {
+    if (!contextKey) return;
+    try {
+      localStorage.setItem(contextKey, JSON.stringify({ age, sex, goals }));
+      setSavedContext({ age, sex, goals });
+    } catch { /* storage quota / private mode */ }
+  }
 
   const didCheckRef = useRef(false);
   useEffect(() => {
     if (status === 'unauthenticated') { router.replace('/lab/login'); return; }
     if (!session || didCheckRef.current) return;
     didCheckRef.current = true;
+
+    // Load persisted patient context then mark ready so FormState initialises with correct values
+    if (contextKey) {
+      try {
+        const stored = localStorage.getItem(contextKey);
+        if (stored) setSavedContext(JSON.parse(stored));
+      } catch { /* ignore */ }
+    }
+    setContextReady(true);
+
     apiFetch('/payment/access/me')
       .then(async r => r.ok ? r.json() : Promise.reject())
       .then(data => { if (data.hasInitialTest) setHasInitialTest(true); })
@@ -803,6 +827,9 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
+      // Persist patient context so form is pre-filled next visit
+      savePatientContext({ age, sex, goals });
+
       setResult(json.data);      // raw old format — not normalized through biohacker normalizer
       setResultType('baseline'); // Baseline Scan does NOT set hasInitialTest
       setState('results');
@@ -830,6 +857,9 @@ export default function LabPage() {
       try { json = await res.json(); }
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
+
+      // Persist patient context so form is pre-filled next visit
+      savePatientContext({ age, sex, goals });
 
       setResult(normalizeBiohackerResult(json.data));
       setResultType('decode');
@@ -880,7 +910,7 @@ export default function LabPage() {
           </div>
 
           {/* ── States ────────────────────────────────────────────────────────── */}
-          {state === 'form'    && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} />}
+          {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} />}
           {state === 'loading' && <LoadingState />}
           {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
           {state === 'results' && resultType === 'decode'   && <ResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
