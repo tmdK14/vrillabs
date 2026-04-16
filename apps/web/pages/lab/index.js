@@ -807,12 +807,14 @@ export default function LabPage() {
     const ctx = { age, sex, goals };
     setSavedContext(ctx);
     try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
-    // Best-effort server sync
+    // Server sync
     apiFetch('/user/context', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ age, sex, goals }),
-    }).catch(() => {});
+    }).then(r => {
+      if (!r.ok) console.warn('[user/context PUT]', r.status, r.statusText);
+    }).catch(err => console.warn('[user/context PUT]', err?.message));
   }
 
   const didCheckRef = useRef(false);
