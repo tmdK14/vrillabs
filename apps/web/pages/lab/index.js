@@ -800,15 +800,19 @@ export default function LabPage() {
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
-  async function savePatientContext({ age, sex, goals }) {
-    try {
-      await apiFetch('/user/context', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ age, sex, goals }),
-      });
-      setSavedContext({ age, sex, goals });
-    } catch { /* fail silently */ }
+  const CONTEXT_KEY = `vril_ctx_${session?.user?.email || session?.user?.discordId || ''}`;
+
+  function savePatientContext({ age, sex, goals }) {
+    const ctx = { age, sex, goals };
+    try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
+    setSavedContext(ctx);
+
+    // Best-effort server sync — ignore failures silently
+    apiFetch('/user/context', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ age, sex, goals }),
+    }).catch(() => {});
   }
 
   const didCheckRef = useRef(false);
@@ -816,17 +820,32 @@ export default function LabPage() {
     if (!session || didCheckRef.current) return;
     didCheckRef.current = true;
 
+    // Load context: try server first, fall back to localStorage
     apiFetch('/user/context')
       .then(async r => r.ok ? r.json() : null)
-      .then(data => { if (data?.context) setSavedContext(data.context); })
-      .catch(() => {})
+      .then(data => {
+        if (data?.context) {
+          setSavedContext(data.context);
+        } else {
+          try {
+            const local = localStorage.getItem(CONTEXT_KEY);
+            if (local) setSavedContext(JSON.parse(local));
+          } catch { /* ignore */ }
+        }
+      })
+      .catch(() => {
+        try {
+          const local = localStorage.getItem(CONTEXT_KEY);
+          if (local) setSavedContext(JSON.parse(local));
+        } catch { /* ignore */ }
+      })
       .finally(() => setContextReady(true));
 
     apiFetch('/payment/access/me')
       .then(async r => r.ok ? r.json() : Promise.reject())
       .then(data => { if (data.hasInitialTest) setHasInitialTest(true); })
       .catch(() => {});
-  }, [session, status, router]);
+  }, [session]);
 
   if (status === 'loading') return null;
 
