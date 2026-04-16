@@ -738,7 +738,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest }) {
         <div>
           <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-2">Deep Decode</p>
           <p className="text-[12px] text-white/30 leading-relaxed">
-            Full AI analysis across ~32 precision biomarkers. Personalised optimisation protocol, health score, and downloadable PDF report.
+            32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
           </p>
         </div>
       </div>
