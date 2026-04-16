@@ -109,7 +109,7 @@ function LoadingState({ type }) {
   }, [phrases.length]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '55vh', gap: '28px' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '28px' }}>
       <div style={{ display: 'flex', gap: '8px' }}>
         {[0, 1, 2].map(i => (
           <span key={i} style={{
@@ -963,7 +963,7 @@ export default function LabPage() {
         </div>
 
         {/* ── Main content ──────────────────────────────────────────────────── */}
-        <main style={{ padding: state === 'form' ? '0' : 'clamp(32px, 5vw, 56px)', maxWidth: state === 'form' ? '100%' : '860px' }}>
+        <main style={{ padding: state === 'form' ? '0' : 'clamp(32px, 5vw, 56px)', maxWidth: state === 'form' ? '100%' : '860px', display: state === 'loading' ? 'flex' : 'block', alignItems: 'center', justifyContent: 'center', minHeight: state === 'loading' ? 'calc(100vh - 120px)' : 'auto', width: '100%' }}>
           {state === 'form'    && contextReady && <FormState onBaselineScan={handleBaselineScan} onDeepDecode={handleDeepDecode} hasInitialTest={hasInitialTest} savedContext={savedContext} />}
           {state === 'loading' && <LoadingState type={loadingType} />}
           {state === 'results' && resultType === 'baseline' && <BaselineResultsState result={result} onReset={() => setState('form')} patientName={patientName} />}
