@@ -1,5 +1,6 @@
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]';
+import { signUserApiToken } from '../../../lib/server/userApiToken';
 
 const API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
@@ -15,18 +16,17 @@ export default async function handler(req, res) {
     return res.status(401).json({ error: 'Authentication required.' });
   }
 
+  // Generate a fresh server-side token — avoids any client-side caching issues.
+  const { token } = signUserApiToken({ email });
+
   const headers = {
     'Content-Type': 'application/json',
-    'X-Internal-Api-Secret': process.env.INTERNAL_API_SECRET || '',
-    'X-User-Email': email,
+    'Authorization': `Bearer ${token}`,
   };
 
   try {
     if (req.method === 'GET') {
-      const apiRes = await fetch(`${API}/user/context?email=${encodeURIComponent(email)}`, {
-        method: 'GET',
-        headers,
-      });
+      const apiRes = await fetch(`${API}/user/context`, { method: 'GET', headers });
       const data = await apiRes.json().catch(() => ({}));
       return res.status(apiRes.status).json(data);
     }
@@ -36,7 +36,7 @@ export default async function handler(req, res) {
     const apiRes = await fetch(`${API}/user/context`, {
       method: 'PUT',
       headers,
-      body: JSON.stringify({ email, age, sex, goals }),
+      body: JSON.stringify({ age, sex, goals }),
     });
     const data = await apiRes.json().catch(() => ({}));
     return res.status(apiRes.status).json(data);
