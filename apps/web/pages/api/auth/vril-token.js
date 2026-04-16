@@ -10,8 +10,6 @@ export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
   const email   = session?.user?.email || null;
 
-  console.log('[vril-token] session found:', !!session, '| email:', email);
-
   if (!email) {
     return res.status(401).json({ error: 'Authentication required.' });
   }
