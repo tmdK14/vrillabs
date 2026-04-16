@@ -8,18 +8,13 @@ export default async function handler(req, res) {
   }
 
   const session = await getServerSession(req, res, authOptions);
-  const discordId = session?.user?.discordId || null;
-  const email = session?.user?.email || null;
+  const email   = session?.user?.email || null;
 
-  if (!session?.user || (!discordId && !email)) {
+  if (!email) {
     return res.status(401).json({ error: 'Authentication required.' });
   }
 
-  const signed = signUserApiToken({
-    discordId,
-    email,
-    authMethod: session.user.authMethod,
-  });
+  const signed = signUserApiToken({ email });
 
   return res.status(200).json(signed);
 }

@@ -10,22 +10,22 @@ function getRequiredSecret() {
   if (!process.env.USER_API_TOKEN_SECRET) {
     throw new Error('Missing required environment variable: USER_API_TOKEN_SECRET');
   }
-
   return process.env.USER_API_TOKEN_SECRET;
 }
 
-export function signUserApiToken({ discordId, email, authMethod }) {
-  if (!discordId && !email) {
-    throw new Error('Cannot sign API token without a user identity');
+export function signUserApiToken({ email }) {
+  if (!email) {
+    throw new Error('Cannot sign API token without a user email');
   }
 
-  const issuedAt = Math.floor(Date.now() / 1000);
+  const issuedAt  = Math.floor(Date.now() / 1000);
   const expiresAt = issuedAt + TOKEN_TTL_SECONDS;
-  const headerSegment = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'VRIL' }));
+
+  const headerSegment  = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'VRIL' }));
   const payloadSegment = base64UrlEncode(JSON.stringify({
-    discordId: discordId || null,
-    email: email || null,
-    authMethod: authMethod || (discordId ? 'discord' : 'email'),
+    discordId:  null,
+    email,
+    authMethod: 'email',
     iat: issuedAt,
     exp: expiresAt,
   }));
@@ -35,7 +35,7 @@ export function signUserApiToken({ discordId, email, authMethod }) {
     .digest('base64url');
 
   return {
-    token: `${headerSegment}.${payloadSegment}.${signature}`,
+    token:     `${headerSegment}.${payloadSegment}.${signature}`,
     expiresAt: expiresAt * 1000,
   };
 }
