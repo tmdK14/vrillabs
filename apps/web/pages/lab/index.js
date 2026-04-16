@@ -147,8 +147,13 @@ function BaselineResultsState({ result, onReset, patientName }) {
       // Map baseline format → biohacker envelope so the shared PDF engine can render it
       const pdfData = {
         healthReport: {
-          score: overall_score,
-          biologicalAge: biological_age,
+          score: overall_score ?? 0,
+          // PDF engine expects { estimate, comparison } — never a plain primitive or null
+          biologicalAge: biological_age != null
+            ? (typeof biological_age === 'object'
+                ? biological_age
+                : { estimate: biological_age, comparison: null })
+            : { estimate: null, comparison: null },
           scoreLabel: `Baseline scan — ${biomarkers.length} markers analyzed.`,
           biomarkerSummary: {
             optimal:    biomarkers.filter(b => b.status === 'normal').length,
