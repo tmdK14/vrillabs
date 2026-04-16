@@ -80,7 +80,7 @@ export default function Hero() {
           className="mb-6"
           style={{
             fontFamily:    'var(--f-sans)',
-            fontSize:      'clamp(42px, 6.5vw, 96px)',
+            fontSize:      'clamp(28px, 4.2vw, 62px)',
             fontWeight:    700,
             letterSpacing: '-0.035em',
             lineHeight:    0.95,
