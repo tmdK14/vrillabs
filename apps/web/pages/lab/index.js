@@ -94,32 +94,22 @@ function ProtocolList({ title, items }) {
 
 function LoadingState() {
   return (
-    <div className="border border-white/10 bg-white/[0.02] px-8 py-10">
-      <div className="flex items-center gap-4 mb-6">
-        <span className="w-4 h-4 border border-white/40 border-t-white/80 rounded-full animate-spin" />
-        <p className="text-[11px] tracking-[0.25em] uppercase text-white/40">Analyzing</p>
+    <div className="flex items-center gap-4 py-8">
+      <span className="w-3.5 h-3.5 border border-white/30 border-t-white/70 rounded-full animate-spin flex-shrink-0" />
+      <div>
+        <p className="text-[13px] text-white/55">Analyzing your bloodwork</p>
+        <p className="text-[11px] text-white/22 mt-0.5">This can take a few minutes — please keep this tab open</p>
       </div>
-      <h2 className="text-2xl font-bold tracking-tight text-white mb-3">
-        Engine is analyzing your markers
-      </h2>
-      <p className="text-[13px] text-white/35 leading-relaxed">
-        Scoring biomarkers, identifying issues, and building your personalized protocol.
-        This can take up to 5 minutes.
-      </p>
     </div>
   );
 }
 
 function ErrorState({ message, onRetry }) {
   return (
-    <div className="border border-red-500/20 bg-red-500/[0.04] px-8 py-8">
-      <p className="text-[10px] tracking-[0.3em] uppercase text-red-400/60 mb-3">Failed</p>
-      <h2 className="text-2xl font-bold text-white mb-3">Something went wrong</h2>
-      <p className="text-[13px] text-white/40 leading-relaxed mb-6">{message || 'An unexpected error occurred. Please try again.'}</p>
-      <button
-        onClick={onRetry}
-        className="text-[12px] tracking-[0.22em] uppercase text-white/50 hover:text-white border border-white/20 hover:border-white/50 px-6 py-2.5 transition-all duration-200"
-      >
+    <div className="py-6">
+      <p className="text-[13px] text-red-400/70 mb-4">{message || 'Something went wrong. Please try again.'}</p>
+      <button onClick={onRetry}
+        className="text-[11px] tracking-[0.2em] uppercase text-white/40 hover:text-white border border-white/15 hover:border-white/35 px-5 py-2 transition-all duration-200">
         Try Again
       </button>
     </div>
@@ -600,195 +590,111 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext 
     } catch { /* corrupt stored data — ignore */ }
   }, []);
 
-  function toggleGoal(goal) {
-    setGoals(prev => prev.includes(goal) ? prev.filter(g => g !== goal) : [...prev, goal]);
+  function toggleGoal(g) {
+    setGoals(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
   }
 
   const canSubmit = !!file && goals.length > 0;
-
-  const arrowIcon = (
+  const arrow = (
     <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
       <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
     </svg>
   );
 
   return (
-    <div className="anim-fade-up-2">
+    <div className="anim-fade-up-2 space-y-6">
 
-      {/* ── Patient Context ────────────────────────────────────────────────── */}
-      <div className="mb-8 pb-8" style={{ borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-        <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Patient Context</p>
+      {/* File upload */}
+      <label className={`flex items-center gap-4 px-5 py-4 border cursor-pointer transition-all duration-200 ${
+        file ? 'border-white/25 bg-white/[0.03]' : 'border-white/[0.08] border-dashed hover:border-white/18'
+      }`}>
+        <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="hidden"
+          onChange={e => setFile(e.target.files?.[0] || null)} />
+        <svg className="w-4 h-4 text-white/20 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+        </svg>
+        <span className="flex-1 min-w-0 text-[13px] truncate">
+          {file
+            ? <><span className="text-white/65">{file.name}</span><span className="text-white/25 ml-2 text-[11px]">{(file.size/1024).toFixed(0)} KB</span></>
+            : <span className="text-white/25">Upload bloodwork — PDF, JPG or PNG</span>
+          }
+        </span>
+        {file && (
+          <button type="button" onClick={e => { e.preventDefault(); setFile(null); }}
+            className="text-[11px] text-white/20 hover:text-white/45 transition-colors flex-shrink-0">
+            ✕
+          </button>
+        )}
+      </label>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-5">
-          <div>
-            <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Age</label>
-            <input
-              type="number" min="1" max="120" placeholder="e.g. 33"
-              value={age} onChange={e => setAge(e.target.value)}
-              className="w-full bg-white/[0.04] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 placeholder-white/15 focus:outline-none focus:border-white/30 transition-colors"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] text-white/30 mb-1.5 tracking-wide">Sex</label>
-            <select
-              value={sex} onChange={e => setSex(e.target.value)}
-              className="w-full bg-[#0a0a0a] border border-white/10 px-3 py-2.5 text-[13px] text-white/70 focus:outline-none focus:border-white/30 transition-colors"
-            >
-              <option value="">Select</option>
-              <option value="male">Male</option>
-              <option value="female">Female</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label className="block text-[11px] text-white/30 mb-2 tracking-wide">
-            Goals <span className="text-white/20">(required)</span>
-          </label>
-          <div className="flex flex-wrap gap-2">
-            {GOAL_OPTIONS.map(goal => (
-              <button
-                key={goal} type="button"
-                onClick={() => toggleGoal(goal)}
-                className={`text-[11px] tracking-wide px-3 py-1.5 border transition-all duration-200 ${
-                  goals.includes(goal)
-                    ? 'border-white/50 text-white bg-white/[0.06]'
-                    : 'border-white/10 text-white/30 hover:border-white/25 hover:text-white/50'
-                }`}
-              >
-                {goal}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* ── Bloodwork File ─────────────────────────────────────────────────── */}
-      <div className="mb-10">
-        <p className="text-[10px] tracking-[0.2em] uppercase text-white/20 mb-4">Bloodwork File</p>
-        <label
-          className={`flex items-center gap-4 px-6 py-5 border cursor-pointer transition-all duration-200 ${
-            file
-              ? 'border-white/30 bg-white/[0.04]'
-              : 'border-white/[0.08] border-dashed hover:border-white/20'
-          }`}
+      {/* Age + Sex */}
+      <div className="flex gap-3">
+        <input
+          type="number" min="1" max="120" placeholder="Age"
+          value={age} onChange={e => setAge(e.target.value)}
+          className="w-24 bg-transparent border border-white/10 px-3 py-2 text-[13px] text-white/65 placeholder-white/18 focus:outline-none focus:border-white/28 transition-colors"
+        />
+        <select
+          value={sex} onChange={e => setSex(e.target.value)}
+          className="bg-black border border-white/10 px-3 py-2 text-[13px] text-white/65 focus:outline-none focus:border-white/28 transition-colors"
         >
-          <input
-            type="file"
-            accept=".pdf,.jpg,.jpeg,.png"
-            className="hidden"
-            onChange={e => setFile(e.target.files?.[0] || null)}
-          />
-          <svg className="w-4 h-4 text-white/25 flex-shrink-0" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
-          </svg>
-          <div className="flex-1 min-w-0">
-            {file ? (
-              <>
-                <p className="text-[13px] text-white/70 truncate">{file.name}</p>
-                <p className="text-[11px] text-white/25 mt-0.5">{(file.size / 1024).toFixed(0)} KB</p>
-              </>
-            ) : (
-              <p className="text-[13px] text-white/30">Click to upload — PDF, JPG, or PNG</p>
-            )}
-          </div>
-          {file && (
-            <button
-              type="button"
-              onClick={e => { e.preventDefault(); setFile(null); }}
-              className="text-white/20 hover:text-white/50 transition-colors text-[11px] tracking-wide"
-            >
-              Remove
-            </button>
-          )}
-        </label>
+          <option value="">Sex</option>
+          <option value="male">Male</option>
+          <option value="female">Female</option>
+        </select>
       </div>
 
-      {/* ── Validation hints ───────────────────────────────────────────────── */}
-      {!file && (
-        <p className="mb-5 text-[11px] text-white/20">Upload a file to continue</p>
-      )}
-      {file && goals.length === 0 && (
-        <p className="mb-5 text-[11px] text-white/20">Select at least one goal to continue</p>
-      )}
+      {/* Goals */}
+      <div className="flex flex-wrap gap-2">
+        {GOAL_OPTIONS.map(g => (
+          <button key={g} type="button" onClick={() => toggleGoal(g)}
+            className={`text-[11px] px-3 py-1.5 border transition-all duration-150 ${
+              goals.includes(g)
+                ? 'border-white/40 text-white/80 bg-white/[0.05]'
+                : 'border-white/10 text-white/28 hover:border-white/22 hover:text-white/45'
+            }`}>
+            {g}
+          </button>
+        ))}
+      </div>
 
-      {/* ── CTA buttons ────────────────────────────────────────────────────── */}
-      <div className="flex flex-wrap gap-4 items-center">
-
-        {/* Baseline Scan — secondary style */}
-        <button
-          type="button"
-          disabled={!canSubmit}
+      {/* Actions */}
+      <div className="flex flex-wrap items-center gap-3 pt-2">
+        <button type="button" disabled={!canSubmit}
           onClick={() => onBaselineScan({ file, age, sex, goals })}
-          className="inline-flex items-center gap-3 text-[12px] tracking-[0.22em] uppercase
-                     border border-white/20 text-white/55 px-7 py-3.5
-                     hover:border-white/45 hover:text-white
-                     transition-all duration-300
-                     disabled:opacity-30 disabled:cursor-not-allowed"
-        >
-          Baseline Scan
-          {arrowIcon}
+          className="inline-flex items-center gap-2.5 text-[11px] tracking-[0.2em] uppercase
+                     border border-white/18 text-white/45 px-6 py-3
+                     hover:border-white/38 hover:text-white/80
+                     transition-all duration-200
+                     disabled:opacity-25 disabled:cursor-not-allowed">
+          Baseline Scan {arrow}
         </button>
 
-        {/* Deep Decode — primary style (or dashboard if initial test done) */}
         {hasInitialTest ? (
-          <Link
-            href="/lab/dashboard"
-            className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
-                       border border-white/35 px-8 py-4
-                       hover:border-white hover:bg-white/[0.06]
-                       transition-all duration-300"
-          >
-            View Dashboard
-            {arrowIcon}
+          <Link href="/lab/dashboard"
+            className="inline-flex items-center gap-2.5 text-[12px] tracking-[0.2em] uppercase text-white
+                       border border-white/28 px-7 py-3
+                       hover:border-white/60 hover:bg-white/[0.04]
+                       transition-all duration-200">
+            Dashboard {arrow}
           </Link>
         ) : (
-          <button
-            type="button"
-            disabled={!canSubmit}
+          <button type="button" disabled={!canSubmit}
             onClick={() => onDeepDecode({ file, age, sex, goals })}
-            className="inline-flex items-center gap-3 text-[13px] tracking-[0.22em] uppercase text-white
-                       border border-white/35 px-8 py-4
-                       hover:border-white hover:bg-white/[0.06]
-                       transition-all duration-300
-                       disabled:opacity-30 disabled:cursor-not-allowed"
-          >
-            Deep Decode
-            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-            </svg>
+            className="inline-flex items-center gap-2.5 text-[12px] tracking-[0.2em] uppercase text-white
+                       border border-white/28 px-7 py-3
+                       hover:border-white/60 hover:bg-white/[0.04]
+                       transition-all duration-200
+                       disabled:opacity-25 disabled:cursor-not-allowed">
+            Deep Decode {arrow}
           </button>
         )}
       </div>
 
-      {hasInitialTest && (
-        <p className="mt-3 text-[11px] text-white/20">
-          Deep Decode complete — follow-up testing available from your dashboard.
-        </p>
-      )}
-
-      {/* ── Mode descriptions ──────────────────────────────────────────────── */}
-      <div className="mt-10 pt-8 border-t border-white/[0.06] grid grid-cols-1 sm:grid-cols-2 gap-6">
-        <div>
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-2">Baseline Scan</p>
-          <p className="text-[12px] text-white/30 leading-relaxed">
-            Biomarker extraction, health insights, and a personalised peptide stack. Results returned immediately.
-          </p>
-        </div>
-        <div>
-          <p className="text-[10px] tracking-[0.25em] uppercase text-white/20 mb-2">Deep Decode</p>
-          <p className="text-[12px] text-white/30 leading-relaxed">
-            32 precision biomarkers across 8 panels. You'll receive a comprehensive health report with a personalised optimisation protocol, plus 4 complimentary follow-ups over 12 months.
-          </p>
-        </div>
-      </div>
-
-      {/* ── Disclaimer ────────────────────────────────────────────────────── */}
-      <div className="mt-10 border-l border-white/10 pl-5">
-        <p className="text-[11px] text-white/20 leading-relaxed max-w-xl">
-          VRIL Labs does not provide medical advice. All analyses are for informational and
-          research purposes only. Consult a licensed physician before making any health decisions.
-        </p>
-      </div>
+      <p className="text-[10px] text-white/18 leading-relaxed max-w-md pt-1">
+        For informational purposes only. Not medical advice.
+        {hasInitialTest && <span className="ml-3 text-white/15">Deep Decode complete — follow-ups via dashboard.</span>}
+      </p>
     </div>
   );
 }
@@ -939,27 +845,11 @@ export default function LabPage() {
         <main className="pt-32 pb-28 px-8 md:px-16 lg:px-24 max-w-4xl">
 
           {/* ── Header ──────────────────────────────────────────────────────── */}
-          <div className="anim-fade-up-1 mb-12 flex items-start justify-between gap-6 flex-wrap">
-            <div>
-              <p className="text-[11px] tracking-[0.35em] uppercase text-white/30 mb-4">The Lab</p>
-              <h1 className="text-4xl font-bold tracking-tight text-white leading-tight">
-                Welcome back,<br />
-                <span className="text-white/50">{username}</span>
-              </h1>
-            </div>
-            {hasInitialTest && state === 'form' && (
-              <Link
-                href="/lab/dashboard"
-                className="mt-2 inline-flex items-center gap-2 text-[11px] tracking-[0.22em] uppercase
-                           text-white/40 hover:text-white border border-white/10 hover:border-white/30
-                           px-5 py-2.5 transition-all duration-200"
-              >
-                Dashboard
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
-                </svg>
-              </Link>
-            )}
+          <div className="anim-fade-up-1 mb-10">
+            <p className="text-[10px] tracking-[0.3em] uppercase text-white/20 mb-2">The Lab</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white/80">
+              {username}
+            </h1>
           </div>
 
           {/* ── States ────────────────────────────────────────────────────────── */}
