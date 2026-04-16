@@ -107,7 +107,7 @@ function LoadingState() {
         </h2>
         <p className="text-[13px] text-white/35 leading-relaxed">
           Scoring biomarkers, identifying issues, and building your personalized protocol.
-          This can take up to 5 minutes.
+          This can take up to 30 seconds.
         </p>
       </div>
     </main>
