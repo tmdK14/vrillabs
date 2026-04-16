@@ -38,8 +38,8 @@ router.get('/user/last-bloodwork', requireAuthenticatedUser, asyncHandler(async 
         COALESCE(a.status::text, s.status::text)         AS status
       FROM bloodwork_submissions s
       LEFT JOIN bloodwork_analyses a ON a.submission_id = s.id
-      WHERE (s.discord_id IS NOT DISTINCT FROM $1)
-         OR (s.email      IS NOT DISTINCT FROM $2)
+      WHERE ($1::text IS NOT NULL AND s.discord_id = $1)
+         OR ($2::text IS NOT NULL AND s.email      = $2)
 
       UNION ALL
 
@@ -50,8 +50,8 @@ router.get('/user/last-bloodwork', requireAuthenticatedUser, asyncHandler(async 
         b.created_at                                     AS created_at,
         b.status::text                                   AS status
       FROM biohacker_analyses b
-      WHERE (b.discord_id IS NOT DISTINCT FROM $1)
-         OR (b.email      IS NOT DISTINCT FROM $2)
+      WHERE ($1::text IS NOT NULL AND b.discord_id = $1)
+         OR ($2::text IS NOT NULL AND b.email      = $2)
     ) combined
     ORDER BY created_at DESC
     LIMIT 1
