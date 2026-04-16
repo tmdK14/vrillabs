@@ -709,7 +709,9 @@ export default function LabPage() {
       formData.append('file', file);
       formData.append('patientContext', JSON.stringify(patientContext));
 
-      const res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData }, { direct: true });
+      // Baseline scan goes through the Next.js proxy (no direct) — it's fast
+      // enough that the proxy won't time out, and avoids CORS issues.
+      const res = await apiFetch('/analysis/baseline-scan', { method: 'POST', body: formData });
       let json;
       try { json = await res.json(); }
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }

@@ -81,7 +81,15 @@ Rules:
 function parseJSON(text) {
   // Strip any accidental markdown code fences Claude might add
   const cleaned = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-  return JSON.parse(cleaned);
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Claude returned prose instead of JSON — surface a clean error
+    const preview = cleaned.slice(0, 120);
+    const err = new Error(`Could not parse analysis response. Please ensure the file is a valid bloodwork document. (Raw: ${preview})`);
+    err.statusCode = 422;
+    throw err;
+  }
 }
 
 async function downloadFileAsBase64(s3Key) {
