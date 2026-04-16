@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
+import { useSession } from 'next-auth/react';
 
 export default function Hero() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [exiting, setExiting] = useState(false);
   const [visible, setVisible] = useState(false);
   const ref = useRef(null);
@@ -16,7 +18,7 @@ export default function Hero() {
   function handleEnter(e) {
     e.preventDefault();
     setExiting(true);
-    setTimeout(() => router.push('/flow'), 460);
+    setTimeout(() => router.push(session ? '/lab' : '/flow'), 460);
   }
 
   return (

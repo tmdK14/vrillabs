@@ -1,6 +1,7 @@
 import Head from 'next/head';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
+import { useSession } from 'next-auth/react';
 import Navbar from '../components/Navbar';
 import Hero from '../components/Hero';
 
@@ -74,6 +75,7 @@ function Step({ number, title, body, delay = 0, visible }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function LandingPage() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [processRef, processVisible] = useReveal(0.15);
   const [ctaRef, ctaVisible]         = useReveal(0.2);
   const [exiting, setExiting]        = useState(false);
@@ -81,7 +83,7 @@ export default function LandingPage() {
   function handleEnter(e) {
     e.preventDefault();
     setExiting(true);
-    setTimeout(() => router.push('/flow'), 460);
+    setTimeout(() => router.push(session ? '/lab' : '/flow'), 460);
   }
 
   return (

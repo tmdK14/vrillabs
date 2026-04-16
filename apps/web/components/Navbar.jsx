@@ -23,7 +23,7 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const logoHref = session ? '/lab' : '/';
+  const logoHref = '/';
   const alwaysVisible = !!session;
 
   const linkCls = 'text-[17px] tracking-[0.18em] uppercase text-white/55 hover:text-white transition-colors duration-200 no-underline';
