@@ -208,6 +208,24 @@ const migrations = [
         ADD COLUMN IF NOT EXISTS goals   TEXT[];
     `,
   },
+  {
+    name: '011_user_profiles',
+    sql: `
+      CREATE TABLE IF NOT EXISTS user_profiles (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_key   TEXT NOT NULL UNIQUE,
+        email      VARCHAR(255),
+        discord_id VARCHAR(20),
+        age        SMALLINT,
+        sex        VARCHAR(10),
+        goals      TEXT[],
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_user_profiles_email     ON user_profiles(email);
+      CREATE INDEX IF NOT EXISTS idx_user_profiles_discord   ON user_profiles(discord_id);
+    `,
+  },
 ];
 
 const orderedMigrations = [...migrations].sort((a, b) => a.name.localeCompare(b.name));

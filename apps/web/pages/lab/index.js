@@ -552,16 +552,6 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext 
   const [goals, setGoals] = useState(savedContext?.goals || []);
   const [file, setFile]   = useState(null);
 
-  useEffect(() => {
-    if (!savedContext?.fileData || !savedContext?.fileName) return;
-    try {
-      const binary  = atob(savedContext.fileData);
-      const bytes   = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const blob    = new Blob([bytes], { type: savedContext.fileType });
-      setFile(new File([blob], savedContext.fileName, { type: savedContext.fileType }));
-    } catch { /* corrupt stored data — ignore */ }
-  }, []);
 
   function toggleGoal(g) {
     setGoals(prev => prev.includes(g) ? prev.filter(x => x !== g) : [...prev, g]);
@@ -810,29 +800,15 @@ export default function LabPage() {
   const username    = session?.user?.username || session?.user?.name || 'researcher';
   const patientName = session?.user?.username || session?.user?.name || 'VRIL Member';
 
-  const contextKey = session?.user?.email
-    ? `vril_patient_context_${session.user.email}`
-    : null;
-
-  async function savePatientContext({ age, sex, goals, file }) {
-    if (!contextKey) return;
+  async function savePatientContext({ age, sex, goals }) {
     try {
-      const ctx = { age, sex, goals };
-      if (file && file.size < 3 * 1024 * 1024) {
-        const buffer = await file.arrayBuffer();
-        const bytes  = new Uint8Array(buffer);
-        let binary   = '';
-        const chunk  = 8192;
-        for (let i = 0; i < bytes.length; i += chunk) {
-          binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
-        }
-        ctx.fileData = btoa(binary);
-        ctx.fileName = file.name;
-        ctx.fileType = file.type || 'application/octet-stream';
-      }
-      localStorage.setItem(contextKey, JSON.stringify(ctx));
-      setSavedContext(ctx);
-    } catch { /* storage quota / private mode — fail silently */ }
+      await apiFetch('/user/context', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ age, sex, goals }),
+      });
+      setSavedContext({ age, sex, goals });
+    } catch { /* fail silently */ }
   }
 
   const didCheckRef = useRef(false);
@@ -841,13 +817,11 @@ export default function LabPage() {
     if (!session || didCheckRef.current) return;
     didCheckRef.current = true;
 
-    if (contextKey) {
-      try {
-        const stored = localStorage.getItem(contextKey);
-        if (stored) setSavedContext(JSON.parse(stored));
-      } catch { /* ignore */ }
-    }
-    setContextReady(true);
+    apiFetch('/user/context')
+      .then(async r => r.ok ? r.json() : null)
+      .then(data => { if (data?.context) setSavedContext(data.context); })
+      .catch(() => {})
+      .finally(() => setContextReady(true));
 
     apiFetch('/payment/access/me')
       .then(async r => r.ok ? r.json() : Promise.reject())
@@ -876,7 +850,7 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
-      savePatientContext({ age, sex, goals, file });
+      savePatientContext({ age, sex, goals });
       setResult(json.data);
       setResultType('baseline');
       setState('results');
@@ -906,7 +880,7 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
 
-      savePatientContext({ age, sex, goals, file });
+      savePatientContext({ age, sex, goals });
       setResult(normalizeBiohackerResult(json.data));
       setResultType('decode');
       setHasInitialTest(true);
