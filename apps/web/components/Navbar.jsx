@@ -7,7 +7,7 @@ const NAV_LINKS = [
   { label: 'LAB',          href: '/flow',                            external: false },
   { label: 'SHOP',         href: 'https://vrilpeptides.shop',        external: true  },
   { label: 'GITHUB',       href: 'https://github.com/devrilled/vril-ai', external: true },
-  { label: 'CONTACT',      href: 'https://discord.gg/SYcbTDRf',     external: true  },
+  { label: 'CONTACT',      href: 'https://discord.gg/W2f4wnnSwF',     external: true  },
 ];
 
 export default function Navbar() {
