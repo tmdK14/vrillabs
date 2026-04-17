@@ -43,16 +43,6 @@ function BloodworkRow({ row, onDownload, downloading }) {
         <ScoreBar score={row.overall_score} />
       </div>
 
-      <div className="sm:w-24 flex-shrink-0">
-        {row.biological_age ? (
-          <p className="text-[12px] text-white/40">
-            Bio age <span className="text-white/65">{row.biological_age}</span>
-          </p>
-        ) : (
-          <span className="text-white/20 text-[12px]">—</span>
-        )}
-      </div>
-
       <div className="sm:w-24 flex-shrink-0 flex items-center gap-2">
         <span className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${st.dot}`} />
         <span className="text-[11px] tracking-[0.15em] uppercase text-white/35">{st.label}</span>

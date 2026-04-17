@@ -2,6 +2,7 @@ import Head from 'next/head';
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/router';
+import { useSession } from 'next-auth/react';
 import Navbar from '../components/Navbar';
 
 // ── Scroll-reveal hook ────────────────────────────────────────────────────────
@@ -175,6 +176,7 @@ function CompRow({ label, standard, vril, delay = 0, visible }) {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function HowItWorks() {
   const router = useRouter();
+  const { data: session } = useSession();
   const [exiting, setExiting] = useState(false);
 
   const [stepsRef, stepsVisible]   = useReveal(0.10);
@@ -185,7 +187,7 @@ export default function HowItWorks() {
   function handleEnter(e) {
     e.preventDefault();
     setExiting(true);
-    setTimeout(() => router.push('/flow'), 460);
+    setTimeout(() => router.push(session ? '/lab' : '/flow'), 460);
   }
 
   return (
