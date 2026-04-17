@@ -8,7 +8,16 @@ export default function App({ Component, pageProps: { session, ...pageProps } })
   const [opacity, setOpacity] = useState(1);
 
   useEffect(() => {
-    function onStart() { setOpacity(0); }
+    function onStart(url) {
+      // Force a hard reload when navigating to /lab so the page always
+      // loads fresh (session, bloodwork banner, patient context).
+      // Throw to cancel the SPA transition; window.location takes over.
+      if ((url === '/lab' || url.startsWith('/lab?')) && router.pathname !== '/lab') {
+        window.location.href = url;
+        throw 'hard-reload-to-lab';
+      }
+      setOpacity(0);
+    }
     function onDone()  { setOpacity(1); }
 
     router.events.on('routeChangeStart',    onStart);
