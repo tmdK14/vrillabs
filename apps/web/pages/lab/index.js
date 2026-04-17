@@ -780,11 +780,11 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               />
               <select
                 value={sex} onChange={e => setSex(e.target.value)}
-                style={{ ...inputStyle, flex: 1, cursor: 'pointer' }}
+                style={{ ...inputStyle, flex: 1, cursor: 'pointer', colorScheme: 'dark' }}
               >
-                <option value="">Sex</option>
-                <option value="male">Male</option>
-                <option value="female">Female</option>
+                <option value="" style={{ color: '#111', background: '#fff' }}>Sex</option>
+                <option value="male" style={{ color: '#111', background: '#fff' }}>Male</option>
+                <option value="female" style={{ color: '#111', background: '#fff' }}>Female</option>
               </select>
             </div>
           </div>
