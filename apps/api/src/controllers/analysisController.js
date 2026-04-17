@@ -375,7 +375,8 @@ async function extractAndRun(req, res) {
   });
 
   if (!extracted.biomarkers.length) {
-    return res.status(422).json({ error: 'No biomarkers could be extracted from this file' });
+    const reason = extracted.insights?.[0] || 'No biomarkers could be extracted from this file.';
+    return res.status(422).json({ error: reason });
   }
 
   // Step 2: convert to key-value labData for the engine
@@ -493,7 +494,8 @@ async function runFromSubmission(req, res) {
   // Extract biomarkers
   const extracted = await extractBiomarkersFromBuffer({ buffer, mimetype });
   if (!extracted.biomarkers || !extracted.biomarkers.length) {
-    return res.status(422).json({ error: 'No biomarkers could be extracted from this file' });
+    const reason = extracted.insights?.[0] || 'No biomarkers could be extracted from this file.';
+    return res.status(422).json({ error: reason });
   }
 
   const labData = {};
@@ -575,7 +577,8 @@ async function baselineScan(req, res) {
   });
 
   if (!result.biomarkers?.length) {
-    return res.status(422).json({ error: 'No biomarkers could be extracted from this file.' });
+    const reason = result.insights?.[0] || 'No biomarkers could be extracted from this file.';
+    return res.status(422).json({ error: reason });
   }
 
   // Step 3: persist analysis results to bloodwork_analyses
@@ -666,7 +669,8 @@ async function baselineScanFromSubmission(req, res) {
   });
 
   if (!result.biomarkers?.length) {
-    return res.status(422).json({ error: 'No biomarkers could be extracted from this file.' });
+    const reason = result.insights?.[0] || 'No biomarkers could be extracted from this file.';
+    return res.status(422).json({ error: reason });
   }
 
   try {
