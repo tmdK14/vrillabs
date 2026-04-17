@@ -127,23 +127,6 @@ export default function Hero() {
           </a>
         </div>
 
-        {/* Claims strip */}
-        <div
-          className="mt-14 flex flex-wrap items-center justify-center gap-x-10 gap-y-3"
-          style={{
-            fontFamily:    'var(--f--mono)',
-            fontSize:      '10px',
-            letterSpacing: '0.28em',
-            textTransform: 'uppercase',
-            color:         'rgba(255,255,255,0.18)',
-          }}
-        >
-          <span>Full system build</span>
-          <span style={{ opacity: 0.3 }}>·</span>
-          <span>Ongoing updates</span>
-          <span style={{ opacity: 0.3 }}>·</span>
-          <span>Private + secure</span>
-        </div>
       </div>
 
     </section>
