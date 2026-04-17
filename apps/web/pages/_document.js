@@ -8,6 +8,9 @@ export default function Document() {
         <link rel="icon"             type="image/png" href="/logo.png" />
         <link rel="apple-touch-icon"                  href="/logo.png" />
 
+        {/* Default viewport — individual pages can override via next/head */}
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+
         {/* Default Open Graph — individual pages override via next/head */}
         <meta property="og:site_name"   content="VRIL Labs" />
         <meta property="og:type"        content="website" />

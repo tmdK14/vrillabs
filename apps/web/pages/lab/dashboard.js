@@ -510,10 +510,11 @@ export default function DashboardPage() {
 
         {/* ── Page header ───────────────────────────────────────────────────── */}
         <div style={{
-          padding: 'clamp(100px, 12vw, 140px) clamp(24px, 5vw, 56px) 0',
+          padding: 'clamp(100px, 12vw, 140px) clamp(20px, 5vw, 56px) 0',
           borderBottom: '1px solid rgba(255,255,255,0.08)',
           display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
           paddingBottom: '24px',
+          flexWrap: 'wrap', gap: '16px',
         }}>
           <div>
             <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.35em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '6px' }}>
@@ -540,7 +541,14 @@ export default function DashboardPage() {
         </div>
 
         {/* ── Main ──────────────────────────────────────────────────────────── */}
-        <main style={{ padding: 'clamp(32px, 5vw, 56px) clamp(24px, 5vw, 56px)', maxWidth: '860px', margin: '0 auto' }}>
+        <main style={{ padding: 'clamp(24px, 5vw, 56px) clamp(20px, 5vw, 56px)', maxWidth: '860px', margin: '0 auto' }}>
+          <style jsx>{`
+            @media (max-width: 480px) {
+              :global(.dash-stats-grid) {
+                grid-template-columns: 1fr !important;
+              }
+            }
+          `}</style>
 
           {loading ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '12px', color: 'rgba(255,255,255,0.40)', fontSize: '13px', padding: '48px 0' }}>
@@ -574,7 +582,7 @@ export default function DashboardPage() {
                   </p>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1px', background: 'rgba(255,255,255,0.08)' }}>
+                <div className="dash-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1px', background: 'rgba(255,255,255,0.08)' }}>
                   {[
                     { label: 'Biological Age', value: latest?.biological_age_estimate ?? '—' },
                     { label: 'Total Scans',    value: totalTests },

@@ -6,6 +6,7 @@ import { useRouter } from 'next/router';
 import Navbar from '../../components/Navbar';
 import { getProtocolSections, normalizeBiohackerResult } from '../../lib/biohackerResult';
 import { apiFetch } from '../../lib/apiClient';
+import useIsMobile from '../../lib/useIsMobile';
 
 const GOAL_OPTIONS = [
   'Longevity', 'Performance', 'Cardiovascular Health',
@@ -547,6 +548,7 @@ function Disclaimer({ text }) {
 // ── Form ──────────────────────────────────────────────────────────────────────
 
 function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext, lastBloodwork }) {
+  const isMobile              = useIsMobile(1024); // stack below `lg` to match previous lg:grid-cols-2 hint
   const [age, setAge]         = useState(savedContext?.age  || '');
   const [sex, setSex]         = useState(savedContext?.sex  || '');
   const [goals, setGoals]     = useState(savedContext?.goals || []);
@@ -596,11 +598,10 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
 
   return (
     <div className="anim-fade-up-2">
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 'calc(100vh - 200px)', borderTop: '1px solid rgba(255,255,255,0.08)' }}
-           className="grid-cols-1 lg:grid-cols-2">
+      <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', minHeight: isMobile ? 'auto' : 'calc(100vh - 200px)', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
 
         {/* ── LEFT: inputs ────────────────────────────────────────────────── */}
-        <div style={{ borderRight: '1px solid rgba(255,255,255,0.08)', padding: 'clamp(32px, 5vw, 56px)', display: 'flex', flexDirection: 'column', gap: '40px' }}>
+        <div style={{ borderRight: isMobile ? 'none' : '1px solid rgba(255,255,255,0.08)', borderBottom: isMobile ? '1px solid rgba(255,255,255,0.08)' : 'none', padding: 'clamp(24px, 6vw, 56px)', display: 'flex', flexDirection: 'column', gap: '40px', minWidth: 0 }}>
 
           {/* File */}
           <div>
@@ -753,10 +754,10 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
         </div>
 
         {/* ── RIGHT: scan modes ────────────────────────────────────────────── */}
-        <div style={{ display: 'flex', flexDirection: 'column' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
 
           {/* Baseline Scan */}
-          <div style={{ flex: 1, padding: 'clamp(32px, 5vw, 56px)', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, padding: 'clamp(24px, 6vw, 56px)', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
             <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '20px' }}>
               Mode 01
             </p>
@@ -788,7 +789,7 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
           </div>
 
           {/* Deep Decode */}
-          <div style={{ flex: 1, padding: 'clamp(32px, 5vw, 56px)', display: 'flex', flexDirection: 'column' }}>
+          <div style={{ flex: 1, padding: 'clamp(24px, 6vw, 56px)', display: 'flex', flexDirection: 'column' }}>
             <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '20px' }}>
               Mode 02
             </p>
@@ -1008,10 +1009,11 @@ export default function LabPage() {
 
         {/* ── Page header ───────────────────────────────────────────────────── */}
         <div style={{
-          padding: 'clamp(100px, 12vw, 140px) clamp(24px, 5vw, 56px) 0',
+          padding: 'clamp(100px, 12vw, 140px) clamp(20px, 5vw, 56px) 0',
           borderBottom: state === 'form' ? '1px solid rgba(255,255,255,0.08)' : 'none',
           display: state === 'loading' ? 'none' : 'flex', alignItems: 'flex-end', justifyContent: 'space-between',
           paddingBottom: state === 'form' ? '0' : '32px',
+          flexWrap: 'wrap', gap: '16px',
         }}>
           <div style={{ paddingBottom: state === 'form' ? '24px' : '0' }}>
             <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.35em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '6px' }}>
