@@ -105,7 +105,7 @@ export default function Hero() {
             lineHeight: 1.55,
           }}
         >
-          Your system, built instantly.
+          Your protocol, built instantly.
         </p>
 
         {/* CTAs */}
