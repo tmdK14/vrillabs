@@ -45,7 +45,7 @@ function Spinner() {
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function FlowPage() {
   const router = useRouter();
-  const callbackUrl = (typeof router.query.callbackUrl === 'string' && router.query.callbackUrl) || '/lab/dashboard';
+  const callbackUrl = (typeof router.query.callbackUrl === 'string' && router.query.callbackUrl) || '/lab';
 
   const [step, setStep]               = useState(1);
   const [email, setEmail]             = useState('');
