@@ -65,7 +65,7 @@ export default function Navbar() {
             <img src="/logo.png" alt="VRIL logo" className="w-5 h-5 object-contain" />
             <span
               className="tracking-[0.06em] uppercase text-white"
-              style={{ fontFamily: 'var(--f-sans)', fontSize: '1.9rem', lineHeight: 1 }}
+              style={{ fontFamily: 'var(--f-sans)', fontSize: '1.4rem', lineHeight: 1 }}
             >
               VRIL
             </span>
@@ -83,6 +83,7 @@ export default function Navbar() {
           >
             {session ? (
               <>
+                <Link href="/how-it-works" className={linkCls}>HOW IT WORKS</Link>
                 <Link href="/lab/history" className={linkCls}>HISTORY</Link>
                 {session.user.avatar ? (
                   <img src={session.user.avatar} alt={session.user.username || session.user.name} className="w-5 h-5 rounded-full opacity-70" />
@@ -125,6 +126,7 @@ export default function Navbar() {
         <nav className="px-6 pt-5 pb-6 flex flex-col gap-5" aria-label="Mobile navigation">
           {session ? (
             <>
+              <Link href="/how-it-works" className="text-[16px] tracking-[0.14em] uppercase text-white/60 hover:text-white transition-colors no-underline" onClick={() => setMenuOpen(false)}>HOW IT WORKS</Link>
               <Link href="/lab/history" className="text-[16px] tracking-[0.14em] uppercase text-white/60 hover:text-white transition-colors no-underline" onClick={() => setMenuOpen(false)}>HISTORY</Link>
               <button onClick={() => { setMenuOpen(false); signOut({ callbackUrl: '/' }); }} className="text-left text-[16px] tracking-[0.14em] uppercase text-white/60 hover:text-white transition-colors">SIGN OUT</button>
             </>

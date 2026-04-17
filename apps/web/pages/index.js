@@ -90,16 +90,16 @@ export default function LandingPage() {
     <>
       <Head>
         <title>VRIL Labs</title>
-        <meta name="description" content="Autonomous health intelligence. Your system, built instantly." />
+        <meta name="description" content="Autonomous health intelligence. Your protocol, built instantly." />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <meta property="og:type"        content="website" />
         <meta property="og:url"         content="https://vrillabs.com" />
         <meta property="og:title"       content="VRIL Labs" />
-        <meta property="og:description" content="Autonomous health intelligence. Your system, built instantly." />
+        <meta property="og:description" content="Autonomous health intelligence. Your protocol, built instantly." />
         <meta property="og:image"       content="https://vrillabs.com/og.png" />
         <meta name="twitter:card"        content="summary_large_image" />
         <meta name="twitter:title"       content="VRIL Labs" />
-        <meta name="twitter:description" content="Autonomous health intelligence. Your system, built instantly." />
+        <meta name="twitter:description" content="Autonomous health intelligence. Your protocol, built instantly." />
         <meta name="twitter:image"       content="https://vrillabs.com/og.png" />
       </Head>
 
@@ -214,7 +214,7 @@ export default function LandingPage() {
               transform:     ctaVisible ? 'translateY(0)' : 'translateY(20px)',
             }}
           >
-            Your system<br />
+            Your protocol<br />
             <span style={{ color: 'rgba(255,255,255,0.45)' }}>awaits.</span>
           </h2>
 

@@ -613,7 +613,9 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               }}>
                 <div style={{ minWidth: 0 }}>
                   <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.70)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    On file: {lastBloodwork.file_name || 'Previous upload'}
+                    {lastBloodwork.status === 'complete'
+                      ? 'Already analyzed'
+                      : `Last uploaded: ${lastBloodwork.file_name || 'bloodwork file'}`}
                   </p>
                   {lastDate && (
                     <p style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginTop: '3px' }}>
@@ -939,6 +941,7 @@ export default function LabPage() {
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
       savePatientContext({ age, sex, goals });
+      if (useSaved) setLastBloodwork(prev => prev ? { ...prev, status: 'complete' } : prev);
       setResult(json.data);
       setResultType('baseline');
       setState('results');
@@ -980,6 +983,7 @@ export default function LabPage() {
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
 
       savePatientContext({ age, sex, goals });
+      if (useSaved) setLastBloodwork(prev => prev ? { ...prev, status: 'complete' } : prev);
       setResult(normalizeBiohackerResult(json.data));
       setResultType('decode');
       setHasInitialTest(true);
