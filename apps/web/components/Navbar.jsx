@@ -67,7 +67,7 @@ export default function Navbar() {
               className="tracking-[0.06em] uppercase text-white"
               style={{ fontFamily: 'var(--f-sans)', fontSize: '1.4rem', lineHeight: 1 }}
             >
-              VRIL
+              vril
             </span>
           </Link>
 
