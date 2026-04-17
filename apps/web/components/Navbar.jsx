@@ -64,7 +64,7 @@ export default function Navbar() {
           >
             <img src="/logo.png" alt="VRIL logo" className="w-5 h-5 object-contain" />
             <span
-              className="tracking-[0.06em] uppercase text-white"
+              className="tracking-[0.06em] text-white"
               style={{ fontFamily: 'var(--f-sans)', fontSize: '1.4rem', lineHeight: 1 }}
             >
               vril
