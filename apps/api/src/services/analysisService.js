@@ -152,11 +152,34 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
     }],
   });
 
-  const extractText = extractResponse.content.find(b => b.type === 'text')?.text || '';
+  let extractText = extractResponse.content.find(b => b.type === 'text')?.text || '';
   console.log('[analysis] Claude raw response (first 500 chars):', extractText.slice(0, 500));
 
-  const extracted = parseJSON(extractText);
+  let extracted = parseJSON(extractText);
   console.log('[analysis] Parsed biomarkers count:', extracted.biomarkers?.length ?? 0);
+
+  // If zero biomarkers on the first pass, retry with an explicit image-scan hint.
+  // This helps with password-unlocked PDFs that lost their text layer and are
+  // now image-only — Claude sometimes needs the nudge to use vision instead.
+  if (!extracted.biomarkers?.length) {
+    console.log('[analysis] Zero biomarkers on first pass — retrying with image-scan hint');
+    const retryResponse = await client.messages.create({
+      model:      'claude-opus-4-5',
+      max_tokens: 8192,
+      system:     EXTRACT_SYSTEM,
+      messages: [{
+        role:    'user',
+        content: [
+          fileBlock,
+          { type: 'text', text: 'This document may be a scanned image. Carefully examine every visible value, test name, and reference range in the image and extract all biomarkers as JSON.' },
+        ],
+      }],
+    });
+    const retryText = retryResponse.content.find(b => b.type === 'text')?.text || '';
+    console.log('[analysis] Retry response (first 500 chars):', retryText.slice(0, 500));
+    extracted = parseJSON(retryText);
+    console.log('[analysis] Retry biomarkers count:', extracted.biomarkers?.length ?? 0);
+  }
 
   let peptideResult = null;
 
@@ -229,7 +252,27 @@ async function extractBiomarkersFromBuffer({ buffer, mimetype }) {
 
   const text = response.content.find(b => b.type === 'text')?.text || '';
   console.log('[extract] stop_reason:', response.stop_reason, '| response length:', text.length);
-  const extracted = parseJSON(text);
+  let extracted = parseJSON(text);
+
+  if (!extracted.biomarkers?.length) {
+    console.log('[extract] Zero biomarkers on first pass — retrying with image-scan hint');
+    const retryResponse = await client.messages.create({
+      model:      'claude-opus-4-5',
+      max_tokens: 8192,
+      system:     EXTRACT_SYSTEM,
+      messages: [{
+        role:    'user',
+        content: [
+          fileBlock,
+          { type: 'text', text: 'This document may be a scanned image. Carefully examine every visible value, test name, and reference range in the image and extract all biomarkers as JSON.' },
+        ],
+      }],
+    });
+    const retryText = retryResponse.content.find(b => b.type === 'text')?.text || '';
+    console.log('[extract] Retry response (first 500 chars):', retryText.slice(0, 500));
+    extracted = parseJSON(retryText);
+    console.log('[extract] Retry biomarkers count:', extracted.biomarkers?.length ?? 0);
+  }
 
   return {
     biomarkers:     extracted.biomarkers     || [],
@@ -269,7 +312,22 @@ async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack }) {
   });
 
   const extractText = extractResponse.content.find(b => b.type === 'text')?.text || '';
-  const extracted   = parseJSON(extractText);
+  let extracted     = parseJSON(extractText);
+
+  // If zero biomarkers on first pass, retry with an explicit image-scan hint
+  if (!extracted.biomarkers?.length) {
+    console.log('[analyzeBuffer] Zero biomarkers on first pass — retrying with image-scan hint');
+    const retryResponse = await client.messages.create({
+      model:      'claude-opus-4-5',
+      max_tokens: 8192,
+      system:     EXTRACT_SYSTEM,
+      messages: [{ role: 'user', content: [fileBlock, { type: 'text', text: 'This document may be a scanned image. Carefully examine every visible value, test name, and reference range in the image and extract all biomarkers as JSON.' }] }],
+    });
+    const retryText = retryResponse.content.find(b => b.type === 'text')?.text || '';
+    console.log('[analyzeBuffer] Retry response (first 500 chars):', retryText.slice(0, 500));
+    extracted = parseJSON(retryText);
+    console.log('[analyzeBuffer] Retry biomarkers count:', extracted.biomarkers?.length ?? 0);
+  }
 
   let peptideResult = null;
 
