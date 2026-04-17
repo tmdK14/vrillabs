@@ -30,7 +30,11 @@
       "Bash(curl -s -w '\\\\n---STATUS:%{http_code}---' -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@/tmp/test.pdf;type=application/pdf')",
       "Bash(node -e \"require\\('fs'\\).writeFileSync\\('/tmp/test.pdf', Buffer.from\\('255044462d312e340a312030206f626a0a3c3c2f547970652f436174616c6f673e3e0a656e646f626a0a', 'hex'\\)\\)\")",
       "Bash(node -e \"require\\('fs'\\).writeFileSync\\('C:/vril/test.pdf', '%PDF-1.4 test'\\)\")",
-      "Bash(curl -s -w '\\\\n---STATUS:%{http_code}---' -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@C:/vril/test.pdf;type=application/pdf')"
+      "Bash(curl -s -w '\\\\n---STATUS:%{http_code}---' -X POST https://bio.vrillabs.com/upload-bloodwork -H 'Origin: http://localhost:3000' -F discord_id=450333310384603137 -F 'file=@C:/vril/test.pdf;type=application/pdf')",
+      "Bash(git add:*)",
+      "Bash(git commit -m ':*)",
+      "Bash(node -e \"const c = require\\('./src/data/peptideCatalog'\\); console.log\\('BPC 157 ->', c.findInCatalog\\('BPC 157'\\)?.slug\\); console.log\\('bpc-157 ->', c.findInCatalog\\('bpc-157'\\)?.slug\\); console.log\\('BPC-157 ->', c.findInCatalog\\('BPC-157'\\)?.slug\\); console.log\\('Semaglutide ->', c.findInCatalog\\('Semaglutide'\\)\\); console.log\\('CJC-1295 ->', c.findInCatalog\\('CJC-1295'\\)?.slug\\); console.log\\('Ipamorelin ->', c.findInCatalog\\('Ipamorelin'\\)?.slug\\); console.log\\('cart ->', c.buildCartUrl\\(['bpc-157-tb-500','nad','ghk-cu']\\)\\); console.log\\('cart empty ->', c.buildCartUrl\\([]\\)\\);\")",
+      "Bash(node -e \"const s = require\\('./src/services/analysisService'\\); console.log\\('exports:', Object.keys\\(s\\)\\);\")"
     ]
   }
 }

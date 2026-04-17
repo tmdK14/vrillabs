@@ -329,23 +329,85 @@ function BaselineResultsState({ result, onReset, patientName }) {
           {peptide_stack.summary && (
             <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', lineHeight: 1.65, marginBottom: '24px', maxWidth: '560px' }}>{peptide_stack.summary}</p>
           )}
+          {peptide_stack.cart_url && (
+            <a
+              href={peptide_stack.cart_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: '10px',
+                fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.22em', textTransform: 'uppercase',
+                color: '#ffffff', border: '1px solid rgba(255,255,255,0.45)',
+                padding: '13px 24px', marginBottom: '20px', textDecoration: 'none',
+                background: 'rgba(255,255,255,0.04)', transition: 'all 0.2s',
+              }}
+            >
+              Buy this stack on vrilpeptides.shop
+              <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+              </svg>
+            </a>
+          )}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
             {peptide_stack.stack.map((item, i) => {
               const pc = item.priority === 'high' ? '#4ade80' : item.priority === 'medium' ? '#fbbf24' : '#94a3b8';
+              const unavailable = item.available === false;
               return (
-                <div key={i} style={{ padding: '20px', border: '1px solid rgba(255,255,255,0.09)', background: 'rgba(255,255,255,0.025)' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+                <div key={i} style={{
+                  padding: '20px',
+                  border: unavailable ? '1px dashed rgba(255,255,255,0.10)' : '1px solid rgba(255,255,255,0.09)',
+                  background: unavailable ? 'rgba(255,255,255,0.015)' : 'rgba(255,255,255,0.025)',
+                  opacity: unavailable ? 0.78 : 1,
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px', flexWrap: 'wrap' }}>
                     <p style={{ fontSize: '14px', fontWeight: 600, color: 'rgba(255,255,255,0.92)' }}>{item.compound}</p>
                     <span style={{ fontFamily: 'var(--f--mono)', fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.14em', padding: '3px 8px', color: pc, background: `${pc}18`, border: `1px solid ${pc}50` }}>
                       {item.priority}
                     </span>
+                    {unavailable && (
+                      <span style={{
+                        fontFamily: 'var(--f--mono)', fontSize: '9px', textTransform: 'uppercase', letterSpacing: '0.14em',
+                        padding: '3px 8px', color: 'rgba(255,255,255,0.55)',
+                        background: 'rgba(255,255,255,0.04)', border: '1px dashed rgba(255,255,255,0.25)',
+                      }}>
+                        Not carried
+                      </span>
+                    )}
                   </div>
+                  {Array.isArray(item.goal_alignment) && item.goal_alignment.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '10px' }}>
+                      {item.goal_alignment.map((g, gi) => (
+                        <span key={gi} style={{
+                          fontFamily: 'var(--f--mono)', fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase',
+                          padding: '2px 7px', color: 'rgba(255,255,255,0.62)',
+                          background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.14)',
+                        }}>
+                          {g}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   {item.rationale && <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.62)', lineHeight: 1.6, marginBottom: '6px' }}>{item.rationale}</p>}
                   {item.dosing && (
                     <p style={{ fontFamily: 'var(--f--mono)', fontSize: '11px', color: 'rgba(255,255,255,0.48)' }}>
                       <span style={{ fontSize: '9px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginRight: '8px' }}>Dosing</span>
                       {item.dosing}
                     </p>
+                  )}
+                  {item.available && item.product_url && (
+                    <a
+                      href={item.product_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        display: 'inline-block', marginTop: '10px',
+                        fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.20em', textTransform: 'uppercase',
+                        color: 'rgba(255,255,255,0.55)', textDecoration: 'none',
+                        borderBottom: '1px solid rgba(255,255,255,0.18)', paddingBottom: '2px',
+                      }}
+                    >
+                      View on shop →
+                    </a>
                   )}
                 </div>
               );
@@ -547,6 +609,9 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
   const [age, setAge]         = useState(savedContext?.age  || '');
   const [sex, setSex]         = useState(savedContext?.sex  || '');
   const [goals, setGoals]     = useState(savedContext?.goals || []);
+  const savedPriorPeptides    = typeof savedContext?.priorPeptides === 'string' ? savedContext.priorPeptides : '';
+  const [usedPeptidesBefore, setUsedPeptidesBefore] = useState(!!savedPriorPeptides);
+  const [priorPeptidesText,   setPriorPeptidesText] = useState(savedPriorPeptides);
   const [file, setFile]       = useState(null);
   const [useSaved, setUseSaved] = useState(false);
 
@@ -745,6 +810,48 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
             </div>
           </div>
 
+          {/* Peptide History */}
+          <div>
+            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.45)', marginBottom: '16px' }}>
+              04 — Peptide History <span style={{ color: 'rgba(255,255,255,0.28)', textTransform: 'none', letterSpacing: 'normal', fontFamily: 'var(--f-sans)' }}>— have you used peptides before?</span>
+            </p>
+            <div style={{ display: 'flex', gap: '8px', marginBottom: usedPeptidesBefore ? '12px' : '0' }}>
+              {[
+                { key: true,  label: 'Yes' },
+                { key: false, label: 'No'  },
+              ].map(opt => (
+                <button key={String(opt.key)} type="button"
+                  onClick={() => setUsedPeptidesBefore(opt.key)}
+                  style={{
+                    fontSize: '11px', padding: '7px 18px', cursor: 'pointer',
+                    border: usedPeptidesBefore === opt.key ? '1px solid rgba(255,255,255,0.50)' : '1px solid rgba(255,255,255,0.16)',
+                    color:  usedPeptidesBefore === opt.key ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.52)',
+                    background: usedPeptidesBefore === opt.key ? 'rgba(255,255,255,0.06)' : 'transparent',
+                    transition: 'all 0.15s', fontFamily: 'var(--f-sans)',
+                  }}>
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            {usedPeptidesBefore && (
+              <textarea
+                value={priorPeptidesText}
+                onChange={e => setPriorPeptidesText(e.target.value)}
+                placeholder="Which peptides, roughly how long, any notes?"
+                rows={3}
+                style={{
+                  ...inputStyle,
+                  borderBottom: 'none',
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  padding: '10px 12px',
+                  resize: 'vertical',
+                  minHeight: '72px',
+                  fontFamily: 'var(--f-sans)',
+                }}
+              />
+            )}
+          </div>
+
           <p style={{ fontSize: '10px', color: 'rgba(255,255,255,0.30)', fontFamily: 'var(--f-sans)' }}>
             For informational purposes only — not medical advice.
           </p>
@@ -766,7 +873,11 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
             </p>
             <div style={{ marginTop: '32px' }}>
               <button type="button" disabled={!canSubmit}
-                onClick={() => onBaselineScan({ file, useSaved, submissionId: lastBloodwork?.id, age, sex, goals })}
+                onClick={() => onBaselineScan({
+                  file, useSaved, submissionId: lastBloodwork?.id,
+                  age, sex, goals,
+                  priorPeptides: usedPeptidesBefore ? priorPeptidesText.trim() : null,
+                })}
                 style={{
                   display: 'inline-flex', alignItems: 'center', gap: '10px',
                   fontFamily: 'var(--f--mono)', fontSize: '11px', letterSpacing: '0.22em', textTransform: 'uppercase',
@@ -815,7 +926,11 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
               ) : (
                 <>
                   <button type="button" disabled={!canSubmit}
-                    onClick={() => onDeepDecode({ file, useSaved, submissionId: lastBloodwork?.id, age, sex, goals })}
+                    onClick={() => onDeepDecode({
+                      file, useSaved, submissionId: lastBloodwork?.id,
+                      age, sex, goals,
+                      priorPeptides: usedPeptidesBefore ? priorPeptidesText.trim() : null,
+                    })}
                     style={{
                       display: 'inline-flex', alignItems: 'center', gap: '10px',
                       fontFamily: 'var(--f--mono)', fontSize: '12px', letterSpacing: '0.22em', textTransform: 'uppercase',
@@ -864,15 +979,15 @@ export default function LabPage() {
   const userKey     = session?.user?.email || session?.user?.discordId || '';
   const CONTEXT_KEY = `vril_ctx_${userKey}`;
 
-  function savePatientContext({ age, sex, goals }) {
-    const ctx = { age, sex, goals };
+  function savePatientContext({ age, sex, goals, priorPeptides }) {
+    const ctx = { age, sex, goals, priorPeptides: priorPeptides || '' };
     setSavedContext(ctx);
     try { localStorage.setItem(CONTEXT_KEY, JSON.stringify(ctx)); } catch { /* ignore */ }
     // Server sync via Next.js API route (avoids bearer-token issues)
     apiFetch('/api/user/context', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ age, sex, goals }),
+      body: JSON.stringify({ age, sex, goals, priorPeptides: priorPeptides || null }),
     }, { auth: false, apiRoute: true }).then(r => {
       if (!r.ok) console.warn('[user/context PUT]', r.status, r.statusText);
     }).catch(err => console.warn('[user/context PUT]', err?.message));
@@ -910,14 +1025,15 @@ export default function LabPage() {
 
   if (status === 'loading') return null;
 
-  async function handleBaselineScan({ file, useSaved, submissionId, age, sex, goals }) {
+  async function handleBaselineScan({ file, useSaved, submissionId, age, sex, goals, priorPeptides }) {
     setLoadingType('baseline');
     setState('loading');
     try {
       const patientContext = {};
       if (age)          patientContext.age   = parseInt(age, 10);
       if (sex)          patientContext.sex   = sex;
-      if (goals.length) patientContext.goals = goals.map(g => g.toLowerCase());
+      if (goals.length) patientContext.goals = goals;
+      if (priorPeptides) patientContext.priorPeptides = priorPeptides;
 
       let res;
       if (file) {
@@ -929,7 +1045,7 @@ export default function LabPage() {
         res = await apiFetch('/api/analysis/baseline-scan/from-submission', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ submissionId }),
+          body: JSON.stringify({ submissionId, patientContext }),
         }, { apiRoute: true });
       } else {
         throw new Error('No bloodwork file selected.');
@@ -940,7 +1056,7 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Scan failed (${res.status})`);
 
-      savePatientContext({ age, sex, goals });
+      savePatientContext({ age, sex, goals, priorPeptides });
       if (useSaved) setLastBloodwork(prev => prev ? { ...prev, status: 'complete' } : prev);
       setResult(json.data);
       setResultType('baseline');
@@ -952,14 +1068,15 @@ export default function LabPage() {
     }
   }
 
-  async function handleDeepDecode({ file, useSaved, submissionId, age, sex, goals }) {
+  async function handleDeepDecode({ file, useSaved, submissionId, age, sex, goals, priorPeptides }) {
     setLoadingType('decode');
     setState('loading');
     try {
       const patientContext = {};
       if (age)          patientContext.age   = parseInt(age, 10);
       if (sex)          patientContext.sex   = sex;
-      if (goals.length) patientContext.goals = goals.map(g => g.toLowerCase());
+      if (goals.length) patientContext.goals = goals;
+      if (priorPeptides) patientContext.priorPeptides = priorPeptides;
 
       let res;
       if (file) {
@@ -982,7 +1099,7 @@ export default function LabPage() {
       catch { throw new Error(`Server returned non-JSON response (status ${res.status})`); }
       if (!res.ok || !json.success) throw new Error(json.error || `Analysis failed (${res.status})`);
 
-      savePatientContext({ age, sex, goals });
+      savePatientContext({ age, sex, goals, priorPeptides });
       if (useSaved) setLastBloodwork(prev => prev ? { ...prev, status: 'complete' } : prev);
       setResult(normalizeBiohackerResult(json.data));
       setResultType('decode');

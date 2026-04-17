@@ -10,7 +10,8 @@ router.get('/user/context', requireAuthenticatedUser, asyncHandler(async (req, r
   const { email, discordId, userKey } = req.auth;
 
   const { rows } = await db.query(
-    `SELECT age, sex, goals FROM user_profiles WHERE user_key = $1 LIMIT 1`,
+    `SELECT age, sex, goals, prior_peptides AS "priorPeptides"
+     FROM user_profiles WHERE user_key = $1 LIMIT 1`,
     [userKey]
   );
 
@@ -69,17 +70,23 @@ router.get('/user/last-bloodwork', requireAuthenticatedUser, asyncHandler(async 
 // PUT /user/context — save/update patient context for the authenticated user
 router.put('/user/context', requireAuthenticatedUser, asyncHandler(async (req, res) => {
   const { email, discordId, userKey } = req.auth;
-  const { age, sex, goals } = req.body;
+  const { age, sex, goals, priorPeptides } = req.body;
+
+  const priorPeptidesValue =
+    typeof priorPeptides === 'string' && priorPeptides.trim()
+      ? priorPeptides.trim()
+      : null;
 
   await db.query(
-    `INSERT INTO user_profiles (user_key, email, discord_id, age, sex, goals, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, NOW())
+    `INSERT INTO user_profiles (user_key, email, discord_id, age, sex, goals, prior_peptides, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, NOW())
      ON CONFLICT (user_key) DO UPDATE SET
-       age        = EXCLUDED.age,
-       sex        = EXCLUDED.sex,
-       goals      = EXCLUDED.goals,
-       updated_at = NOW()`,
-    [userKey, email || null, discordId || null, age || null, sex || null, goals || null]
+       age            = EXCLUDED.age,
+       sex            = EXCLUDED.sex,
+       goals          = EXCLUDED.goals,
+       prior_peptides = EXCLUDED.prior_peptides,
+       updated_at     = NOW()`,
+    [userKey, email || null, discordId || null, age || null, sex || null, goals || null, priorPeptidesValue]
   );
 
   return res.status(200).json({ ok: true });

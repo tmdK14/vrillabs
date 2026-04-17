@@ -109,15 +109,42 @@ function BiomarkerSection({ category, markers }) {
   );
 }
 
-function PeptideCard({ compound, rationale, dosing, priority }) {
+function PeptideCard({ compound, rationale, dosing, priority, goal_alignment, available, product_url }) {
+  const unavailable = available === false;
   return (
-    <div className={`border px-6 py-5 ${PRIORITY_COLORS[priority] || PRIORITY_COLORS.medium}`}>
+    <div className={`border px-6 py-5 ${PRIORITY_COLORS[priority] || PRIORITY_COLORS.medium} ${unavailable ? 'opacity-75 border-dashed' : ''}`}>
       <div className="flex items-start justify-between mb-3">
-        <h4 className="text-[15px] font-bold tracking-wide text-white">{compound}</h4>
+        <div className="flex items-center gap-2 flex-wrap">
+          <h4 className="text-[15px] font-bold tracking-wide text-white">{compound}</h4>
+          {unavailable && (
+            <span className="text-[9px] tracking-[0.18em] uppercase text-white/50 border border-dashed border-white/25 px-2 py-0.5">
+              Not carried
+            </span>
+          )}
+        </div>
         <span className="text-[9px] tracking-[0.2em] uppercase text-white/25 mt-0.5">{priority}</span>
       </div>
+      {Array.isArray(goal_alignment) && goal_alignment.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          {goal_alignment.map((g, i) => (
+            <span key={i} className="text-[9px] tracking-[0.18em] uppercase text-white/60 border border-white/15 px-1.5 py-0.5 font-mono">
+              {g}
+            </span>
+          ))}
+        </div>
+      )}
       <p className="text-[12px] text-white/50 leading-relaxed mb-3">{rationale}</p>
       <p className="text-[11px] text-white/30 font-mono tracking-wide">{dosing}</p>
+      {available && product_url && (
+        <a
+          href={product_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-block mt-3 text-[10px] tracking-[0.20em] uppercase text-white/55 hover:text-white/85 border-b border-white/20 pb-0.5 font-mono"
+        >
+          View on shop →
+        </a>
+      )}
     </div>
   );
 }
@@ -321,6 +348,16 @@ function ResultsState({ data, username }) {
             <p className="text-[13px] text-white/35 leading-relaxed mb-6 max-w-2xl">
               {peptide_stack.summary}
             </p>
+          )}
+          {peptide_stack.cart_url && (
+            <a
+              href={peptide_stack.cart_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 text-[11px] tracking-[0.22em] uppercase text-white border border-white/40 hover:border-white/70 bg-white/[0.04] px-6 py-3 mb-5 transition-colors font-mono"
+            >
+              Buy this stack on vrilpeptides.shop →
+            </a>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-white/[0.04]">
             {(peptide_stack.stack || []).map((item, i) => (

@@ -336,10 +336,29 @@ export async function generateBloodworkPDF({ data, username }) {
     }
 
     peptide_stack.stack.forEach((item) => {
-      const titleLines = splitText(item.compound || '', textWidth - 24);
+      const titleBase = item.compound || '';
+      const title = item.available === false ? `${titleBase}  (not carried)` : titleBase;
+      const goalText = Array.isArray(item.goal_alignment) && item.goal_alignment.length
+        ? `GOALS: ${item.goal_alignment.join(' · ').toUpperCase()}`
+        : '';
+      const shopLine = item.available && item.product_url ? `Shop: ${item.product_url}` : '';
+
+      const titleLines = splitText(title, textWidth - 24);
+      const goalLines = goalText ? splitText(goalText, textWidth - 24) : [];
       const rationaleLines = splitText(item.rationale || '', textWidth - 24);
       const dosingLines = splitText(item.dosing || '', textWidth - 24);
-      const cardHeight = 22 + lineHeight(11, titleLines) + lineHeight(11, rationaleLines) + lineHeight(9, dosingLines) + 18;
+      const shopLines = shopLine ? splitText(shopLine, textWidth - 24) : [];
+
+      const goalBlockHeight = goalLines.length ? lineHeight(9, goalLines) + 4 : 0;
+      const shopBlockHeight = shopLines.length ? lineHeight(9, shopLines) + 4 : 0;
+
+      const cardHeight = 22
+        + lineHeight(11, titleLines)
+        + goalBlockHeight
+        + lineHeight(11, rationaleLines)
+        + lineHeight(9, dosingLines)
+        + shopBlockHeight
+        + 18;
 
       if (ensureSpace(cardHeight + 10)) {
         y += 12;
@@ -359,19 +378,51 @@ export async function generateBloodworkPDF({ data, username }) {
       doc.setTextColor(...INK);
       doc.text(titleLines, marginLeft + 16, y + 15);
 
-      const rationaleY = y + 15 + lineHeight(11, titleLines) + 2;
+      let cursorY = y + 15 + lineHeight(11, titleLines) + 2;
+
+      if (goalLines.length) {
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(7);
+        doc.setTextColor(...FAINT);
+        doc.text(goalLines, marginLeft + 16, cursorY);
+        cursorY += goalBlockHeight;
+      }
+
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(8);
       doc.setTextColor(...MID);
-      doc.text(rationaleLines, marginLeft + 16, rationaleY);
+      doc.text(rationaleLines, marginLeft + 16, cursorY);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(7.5);
       doc.setTextColor(...FAINT);
-      doc.text(dosingLines, marginLeft + 16, y + cardHeight - 12);
+      const dosingY = y + cardHeight - 12 - (shopBlockHeight || 0);
+      doc.text(dosingLines, marginLeft + 16, dosingY);
+
+      if (shopLines.length) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(...MID);
+        doc.text(shopLines, marginLeft + 16, y + cardHeight - 6);
+      }
 
       y += cardHeight + 10;
     });
+
+    if (peptide_stack.cart_url) {
+      const cartLabel = 'Cart: ' + peptide_stack.cart_url;
+      const cartLines = splitText(cartLabel, textWidth);
+      const cartHeight = lineHeight(10, cartLines) + 6;
+      if (ensureSpace(cartHeight + 6)) {
+        y += 12;
+        drawPeptideHeading();
+      }
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8);
+      doc.setTextColor(...INK);
+      doc.text(cartLines, marginLeft, y + 10);
+      y += cartHeight + 6;
+    }
   }
 
   const disclaimer = 'This report is produced using advanced analytical methods for research and informational use only. It is not medical advice. Always consult a licensed physician before making health or supplementation decisions. · VRIL Labs - vrillabs.com';

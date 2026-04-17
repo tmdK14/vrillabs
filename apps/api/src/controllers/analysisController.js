@@ -4,7 +4,7 @@ const os              = require('os');
 const db              = require('../db');
 const storage         = require('../services/storageService');
 const { sendAnalysisReady } = require('../services/emailService'); // eslint-disable-line
-const { analyzeBloodwork, analyzeBloodworkFromBuffer, extractBiomarkersFromBuffer } = require('../services/analysisService');
+const { analyzeBloodwork, analyzeBloodworkFromBuffer, extractBiomarkersFromBuffer, regeneratePeptideStack } = require('../services/analysisService');
 const { normalizeBiohackerResult } = require('../utils/biohackerResult');
 const ENGINE_DIST = path.join(__dirname, '..', '..', 'vendor', 'vril-biohacker-engine', 'dist');
 const { analyzeBiohackerLab }  = require(path.join(ENGINE_DIST, 'index.js'));
@@ -47,6 +47,33 @@ function assertUuid(value, fieldName) {
     err.statusCode = 400;
     throw err;
   }
+}
+
+/**
+ * Normalize patientContext from a request body. Multipart forms deliver it as a
+ * stringified JSON field; JSON bodies deliver it as an object. Either way we
+ * return { age, sex, goals[], priorPeptides } or null.
+ */
+function readPatientContext(body) {
+  if (!body) return null;
+  const raw = body.patientContext;
+  if (!raw) return null;
+
+  let ctx = raw;
+  if (typeof raw === 'string') {
+    try { ctx = JSON.parse(raw); }
+    catch { return null; }
+  }
+  if (!ctx || typeof ctx !== 'object') return null;
+
+  return {
+    age:           ctx.age != null && ctx.age !== '' ? Number(ctx.age) || null : null,
+    sex:           typeof ctx.sex === 'string' ? ctx.sex : null,
+    goals:         Array.isArray(ctx.goals) ? ctx.goals.filter(Boolean) : [],
+    priorPeptides: typeof ctx.priorPeptides === 'string' && ctx.priorPeptides.trim()
+      ? ctx.priorPeptides.trim()
+      : null,
+  };
 }
 
 async function getOwnedBiohackerAnalysis(analysisId, auth, columns) {
@@ -569,11 +596,14 @@ async function baselineScan(req, res) {
     console.warn('[baselineScan] Submission record failed (continuing):', err.message);
   }
 
+  const patientContext = readPatientContext(req.body);
+
   // Step 2: run analysis synchronously from the buffer
   const result = await analyzeBloodworkFromBuffer({
     buffer:       req.file.buffer,
     mimetype:     req.file.mimetype,
     peptideStack: true,
+    patientContext,
   });
 
   if (!result.biomarkers?.length) {
@@ -632,7 +662,19 @@ async function baselineScanFromSubmission(req, res) {
   }
   const sub = subRows[0];
 
-  // Return cached analysis if one already exists
+  const patientContext = readPatientContext(req.body);
+  const hasPatientContext = !!(
+    patientContext && (
+      (patientContext.goals && patientContext.goals.length) ||
+      patientContext.priorPeptides ||
+      patientContext.age ||
+      patientContext.sex
+    )
+  );
+
+  // Return cached analysis if one already exists AND the caller didn't send
+  // fresh patient context. When context is supplied we rebuild the peptide
+  // stack (cheap) using the cached biomarkers — no need to re-extract the PDF.
   const { rows: existing } = await db.query(
     `SELECT biomarkers, insights, peptide_stack, overall_score, biological_age
      FROM bloodwork_analyses
@@ -643,17 +685,46 @@ async function baselineScanFromSubmission(req, res) {
   );
   if (existing.length > 0) {
     const r = existing[0];
-    return res.status(200).json({
-      success: true,
-      data: {
-        biomarkers:     r.biomarkers    || [],
-        insights:       r.insights      || [],
-        peptide_stack:  r.peptide_stack || null,
-        overall_score:  r.overall_score,
-        biological_age: r.biological_age,
-      },
-      submissionId,
-    });
+    if (!hasPatientContext) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          biomarkers:     r.biomarkers    || [],
+          insights:       r.insights      || [],
+          peptide_stack:  r.peptide_stack || null,
+          overall_score:  r.overall_score,
+          biological_age: r.biological_age,
+        },
+        submissionId,
+      });
+    }
+
+    if (Array.isArray(r.biomarkers) && r.biomarkers.length > 0) {
+      const refreshed = await regeneratePeptideStack({
+        biomarkers: r.biomarkers,
+        patientContext,
+      });
+      try {
+        await db.query(
+          `UPDATE bloodwork_analyses SET peptide_stack = $1
+           WHERE submission_id = $2 AND status = 'complete'`,
+          [refreshed ? JSON.stringify(refreshed) : null, submissionId]
+        );
+      } catch (err) {
+        console.warn('[baselineScanFromSubmission] peptide refresh persist failed:', err.message);
+      }
+      return res.status(200).json({
+        success: true,
+        data: {
+          biomarkers:     r.biomarkers    || [],
+          insights:       r.insights      || [],
+          peptide_stack:  refreshed,
+          overall_score:  r.overall_score,
+          biological_age: r.biological_age,
+        },
+        submissionId,
+      });
+    }
   }
 
   // Download file from storage and run analysis
@@ -666,6 +737,7 @@ async function baselineScanFromSubmission(req, res) {
     buffer,
     mimetype,
     peptideStack: true,
+    patientContext,
   });
 
   if (!result.biomarkers?.length) {

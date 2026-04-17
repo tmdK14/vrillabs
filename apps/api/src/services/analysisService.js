@@ -9,6 +9,11 @@
 
 const Anthropic = require('@anthropic-ai/sdk');
 const storage   = require('./storageService');
+const {
+  findInCatalog,
+  buildCartUrl,
+  catalogForPrompt,
+} = require('../data/peptideCatalog');
 
 let _client = null;
 function getClient() {
@@ -53,28 +58,40 @@ Rules:
 - Return null for biological_age if fewer than 10 biomarkers are found`;
 
 const PEPTIDE_SYSTEM = `You are a peptide and performance optimization specialist with deep knowledge of research peptides.
-Given a set of biomarker results, produce a personalized peptide stack recommendation.
+
+Your job: produce a personalized peptide stack driven — in strict priority order — by:
+  1. The patient's stated GOALS (primary driver). The stack must be obviously aligned with these goals.
+  2. The patient's BIOMARKER RESULTS (corroborating signal and safety check).
+  3. AGE and SEX (dose considerations, hormonal baseline).
+  4. PRIOR PEPTIDE USAGE (avoid positioning compounds they've already run as "starter"; consider rotation, synergy, or advanced adjuncts).
+
+You will be given a list of peptides carried by the partner shop. PREFER those compounds when goal/biomarker fit is roughly equal to an off-catalog alternative. If an off-catalog peptide is clearly the best fit for the patient's goals and biomarkers, you may include it — we'll flag it as not carried downstream.
+
 Return ONLY valid JSON — no markdown, no prose.
 
 Return this exact shape:
 {
   "stack": [
     {
-      "compound": "BPC-157",
-      "rationale": "Elevated CRP indicates systemic inflammation — BPC-157 has shown potent anti-inflammatory effects.",
-      "dosing": "250–500mcg daily, subcutaneous or oral",
-      "priority": "high"
+      "compound": "BPC-157 + TB-500",
+      "rationale": "Patient's Recovery goal plus elevated CRP (2.1 mg/L) indicates systemic inflammation and connective-tissue strain — this blend accelerates tissue repair and reduces inflammatory signalling.",
+      "dosing": "250–500mcg of each daily, subcutaneous, 4-week cycle",
+      "priority": "high",
+      "goal_alignment": ["Recovery", "Performance"]
     }
   ],
-  "summary": "Your panel shows elevated inflammation and suboptimal testosterone. This stack targets those vectors directly."
+  "summary": "Goals: Recovery + Performance. Your panel shows elevated inflammation and suboptimal testosterone — this stack targets both directly. Research use only."
 }
 
 Rules:
 - priority must be: "high", "medium", or "low"
 - Include 3–6 compounds maximum
-- Rationale must reference specific biomarker values from the results
+- goal_alignment must be a non-empty array drawn from the patient's stated goals (use exact goal labels from the input); if no goals were provided, use []
+- EVERY rationale must cite either (a) a specific biomarker value from the results OR (b) an explicit stated goal. Generic "supports recovery" statements are not acceptable.
+- If the patient has prior peptide experience, acknowledge it in rationale where relevant (e.g., "building on your prior BPC-157 cycle…")
 - Always add a disclaimer note in the summary that this is for research purposes only
-- Focus on research peptides with established safety profiles`;
+- Focus on research peptides with established safety profiles
+- When the catalog has a product that clearly matches (e.g., user needs GH-axis support → CJC-1295 + Ipamorelin blend), use the catalog's exact canonical name so downstream matching works`;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -90,6 +107,76 @@ function parseJSON(text) {
     err.statusCode = 422;
     throw err;
   }
+}
+
+/**
+ * Build the user message for the peptide-stack prompt. Combines biomarker results,
+ * patient context (goals/age/sex/prior usage), and the shop catalog.
+ */
+function buildPeptideUserMessage({ biomarkers, patientContext }) {
+  const ctx = patientContext || {};
+  const age       = ctx.age != null && ctx.age !== '' ? String(ctx.age)       : 'not provided';
+  const sex       = ctx.sex                                ? String(ctx.sex)       : 'not provided';
+  const goals     = Array.isArray(ctx.goals) && ctx.goals.length
+    ? ctx.goals.join(', ')
+    : 'none specified — use biomarkers only';
+  const priorPep  = ctx.priorPeptides && String(ctx.priorPeptides).trim()
+    ? String(ctx.priorPeptides).trim()
+    : 'none';
+
+  const biomarkerSummary = (biomarkers || [])
+    .map(b => `${b.name}: ${b.value} ${b.unit} (${b.status})`)
+    .join('\n');
+
+  return [
+    'Patient context:',
+    `- Age: ${age}`,
+    `- Sex: ${sex}`,
+    `- Goals (primary drivers): ${goals}`,
+    `- Prior peptide usage: ${priorPep}`,
+    '',
+    'Biomarker results:',
+    biomarkerSummary || '(no biomarkers extracted)',
+    '',
+    'Available peptides at partner shop (prefer these when goal/biomarker fit is equal):',
+    catalogForPrompt(),
+    '',
+    'Generate the personalized peptide stack.',
+  ].join('\n');
+}
+
+/**
+ * Enrich a raw peptide-stack response from Claude by matching each item against
+ * the shop catalog and building a pre-filled cart URL for the available items.
+ */
+function enrichPeptideStack(raw) {
+  if (!raw || !Array.isArray(raw.stack)) return raw;
+
+  const stack = raw.stack.map(item => {
+    const match = findInCatalog(item?.compound);
+    return {
+      ...item,
+      goal_alignment: Array.isArray(item?.goal_alignment) ? item.goal_alignment : [],
+      available:      !!match,
+      product_slug:   match ? match.slug : null,
+      product_url:    match ? match.url  : null,
+    };
+  });
+
+  const availableSlugs = [];
+  const seen = new Set();
+  for (const s of stack) {
+    if (s.available && s.product_slug && !seen.has(s.product_slug)) {
+      availableSlugs.push(s.product_slug);
+      seen.add(s.product_slug);
+    }
+  }
+
+  return {
+    ...raw,
+    stack,
+    cart_url: buildCartUrl(availableSlugs),
+  };
 }
 
 async function downloadFileAsBase64(s3Key) {
@@ -115,9 +202,10 @@ async function downloadFileAsBase64(s3Key) {
  * @param {string} opts.s3Key           - Supabase storage path
  * @param {string} opts.mimetype        - application/pdf | image/jpeg | image/png
  * @param {boolean} opts.peptideStack   - whether to generate peptide recommendations
+ * @param {object=} opts.patientContext - { age, sex, goals[], priorPeptides }
  * @returns {object} { biomarkers, overall_score, biological_age, insights, peptide_stack }
  */
-async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
+async function analyzeBloodwork({ s3Key, mimetype, peptideStack, patientContext }) {
   const client = getClient();
 
   // Download file from Supabase and encode as base64
@@ -185,22 +273,18 @@ async function analyzeBloodwork({ s3Key, mimetype, peptideStack }) {
 
   // Step 2: Generate peptide stack if requested
   if (peptideStack && extracted.biomarkers?.length > 0) {
-    const biomarkerSummary = extracted.biomarkers
-      .map(b => `${b.name}: ${b.value} ${b.unit} (${b.status})`)
-      .join('\n');
-
     const peptideResponse = await client.messages.create({
       model:      'claude-opus-4-5',
       max_tokens: 2048,
       system:     PEPTIDE_SYSTEM,
       messages: [{
         role:    'user',
-        content: `Here are the patient's biomarker results:\n\n${biomarkerSummary}\n\nGenerate a personalized peptide stack.`,
+        content: buildPeptideUserMessage({ biomarkers: extracted.biomarkers, patientContext }),
       }],
     });
 
     const peptideText = peptideResponse.content.find(b => b.type === 'text')?.text || '';
-    peptideResult     = parseJSON(peptideText);
+    peptideResult     = enrichPeptideStack(parseJSON(peptideText));
   }
 
   return {
@@ -290,9 +374,10 @@ async function extractBiomarkersFromBuffer({ buffer, mimetype }) {
  * @param {Buffer}  opts.buffer      - raw file bytes
  * @param {string}  opts.mimetype    - application/pdf | image/jpeg | image/png
  * @param {boolean} opts.peptideStack - whether to generate peptide recommendations
+ * @param {object=} opts.patientContext - { age, sex, goals[], priorPeptides }
  * @returns {object} { biomarkers, overall_score, biological_age, insights, peptide_stack }
  */
-async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack }) {
+async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack, patientContext }) {
   const client = getClient();
   const base64Data = buffer.toString('base64');
 
@@ -333,19 +418,18 @@ async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack }) {
 
   // Step 2: Peptide stack (if requested and we have biomarkers)
   if (peptideStack && extracted.biomarkers?.length > 0) {
-    const biomarkerSummary = extracted.biomarkers
-      .map(b => `${b.name}: ${b.value} ${b.unit} (${b.status})`)
-      .join('\n');
-
     const peptideResponse = await client.messages.create({
       model:      'claude-opus-4-5',
       max_tokens: 2048,
       system:     PEPTIDE_SYSTEM,
-      messages: [{ role: 'user', content: `Here are the patient's biomarker results:\n\n${biomarkerSummary}\n\nGenerate a personalized peptide stack.` }],
+      messages: [{
+        role:    'user',
+        content: buildPeptideUserMessage({ biomarkers: extracted.biomarkers, patientContext }),
+      }],
     });
 
     const peptideText = peptideResponse.content.find(b => b.type === 'text')?.text || '';
-    peptideResult     = parseJSON(peptideText);
+    peptideResult     = enrichPeptideStack(parseJSON(peptideText));
   }
 
   return {
@@ -357,4 +441,37 @@ async function analyzeBloodworkFromBuffer({ buffer, mimetype, peptideStack }) {
   };
 }
 
-module.exports = { analyzeBloodwork, analyzeBloodworkFromBuffer, extractBiomarkersFromBuffer };
+/**
+ * Regenerate just the peptide-stack portion for an already-extracted set of
+ * biomarkers. Used when we have cached biomarkers but the patient context has
+ * changed (e.g., new goals) and we want a refreshed stack without re-parsing
+ * the PDF.
+ * @param {object} opts
+ * @param {Array}  opts.biomarkers      - previously extracted biomarkers
+ * @param {object=} opts.patientContext - { age, sex, goals[], priorPeptides }
+ * @returns {object|null} enriched peptide_stack or null
+ */
+async function regeneratePeptideStack({ biomarkers, patientContext }) {
+  if (!Array.isArray(biomarkers) || biomarkers.length === 0) return null;
+  const client = getClient();
+
+  const peptideResponse = await client.messages.create({
+    model:      'claude-opus-4-5',
+    max_tokens: 2048,
+    system:     PEPTIDE_SYSTEM,
+    messages: [{
+      role:    'user',
+      content: buildPeptideUserMessage({ biomarkers, patientContext }),
+    }],
+  });
+
+  const peptideText = peptideResponse.content.find(b => b.type === 'text')?.text || '';
+  return enrichPeptideStack(parseJSON(peptideText));
+}
+
+module.exports = {
+  analyzeBloodwork,
+  analyzeBloodworkFromBuffer,
+  extractBiomarkersFromBuffer,
+  regeneratePeptideStack,
+};

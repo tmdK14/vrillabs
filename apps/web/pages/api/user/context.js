@@ -32,11 +32,11 @@ export default async function handler(req, res) {
     }
 
     // PUT
-    const { age, sex, goals } = req.body || {};
+    const { age, sex, goals, priorPeptides } = req.body || {};
     const apiRes = await fetch(`${API}/user/context`, {
       method: 'PUT',
       headers,
-      body: JSON.stringify({ age, sex, goals }),
+      body: JSON.stringify({ age, sex, goals, priorPeptides }),
     });
     const data = await apiRes.json().catch(() => ({}));
     return res.status(apiRes.status).json(data);

@@ -226,6 +226,13 @@ const migrations = [
       CREATE INDEX IF NOT EXISTS idx_user_profiles_discord   ON user_profiles(discord_id);
     `,
   },
+  {
+    name: '012_user_profiles_prior_peptides',
+    sql: `
+      ALTER TABLE user_profiles
+        ADD COLUMN IF NOT EXISTS prior_peptides TEXT;
+    `,
+  },
 ];
 
 const orderedMigrations = [...migrations].sort((a, b) => a.name.localeCompare(b.name));
