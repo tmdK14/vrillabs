@@ -235,11 +235,6 @@ function BaselineResultsState({ result, onReset, patientName }) {
             Your Bloodwork<br />
             <span style={{ color: 'rgba(255,255,255,0.60)' }}>Results</span>
           </h1>
-          {biological_age != null && (
-            <p style={{ fontSize: '13px', color: 'rgba(255,255,255,0.58)', marginTop: '12px' }}>
-              Biological age estimate: <span style={{ color: 'rgba(255,255,255,0.88)' }}>{biological_age}</span>
-            </p>
-          )}
         </div>
 
         {overall_score != null && (
