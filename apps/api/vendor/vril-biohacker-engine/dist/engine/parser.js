@@ -41,6 +41,20 @@ function parseAnalysisResponse(raw) {
         const message = err instanceof Error ? err.message : String(err);
         throw new Error(`Failed to parse Claude response as JSON: ${message}\n\nCleaned response (first 500 chars):\n${cleaned.slice(0, 500)}`);
     }
+    // Normalize Claude variants → schema-expected values before validation
+    try {
+        if (Array.isArray(parsed?.monitoredIssues)) {
+            for (const issue of parsed.monitoredIssues) {
+                if (Array.isArray(issue?.markers)) {
+                    for (const m of issue.markers) {
+                        if (m.status === 'inRange') m.status = 'normal';
+                        if (m.status === 'in_range') m.status = 'normal';
+                        if (m.status === 'outOfRange') m.status = 'out_of_range';
+                    }
+                }
+            }
+        }
+    } catch { /* normalisation is best-effort */ }
     try {
         return analysis_schema_1.AnalysisResultSchema.parse(parsed);
     }
