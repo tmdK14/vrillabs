@@ -862,9 +862,6 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
 
           {/* Baseline Scan */}
           <div style={{ flex: 1, padding: 'clamp(24px, 6vw, 56px)', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column' }}>
-            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '20px' }}>
-              Mode 01
-            </p>
             <h2 style={{ fontFamily: 'var(--f-sans)', fontSize: 'clamp(22px, 2.8vw, 34px)', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', lineHeight: 1, marginBottom: '16px' }}>
               Baseline Scan
             </h2>
@@ -898,9 +895,6 @@ function FormState({ onBaselineScan, onDeepDecode, hasInitialTest, savedContext,
 
           {/* Deep Decode */}
           <div style={{ flex: 1, padding: 'clamp(24px, 6vw, 56px)', display: 'flex', flexDirection: 'column' }}>
-            <p style={{ fontFamily: 'var(--f--mono)', fontSize: '10px', letterSpacing: '0.3em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.38)', marginBottom: '20px' }}>
-              Mode 02
-            </p>
             <h2 style={{ fontFamily: 'var(--f-sans)', fontSize: 'clamp(22px, 2.8vw, 34px)', fontWeight: 900, letterSpacing: '-0.03em', color: '#ffffff', lineHeight: 1, marginBottom: '16px' }}>
               Deep Decode
             </h2>

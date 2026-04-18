@@ -146,21 +146,21 @@ export default function LandingPage() {
             <Step
               number="01"
               title="Submit your bloodwork"
-              body="Upload your lab results. Any format, any provider — no preparation required."
+              body="Upload your lab results. Any provider. No preparation required."
               delay={0}
               visible={processVisible}
             />
             <Step
               number="02"
               title="Precision analysis"
-              body="Every biomarker is decoded, cross-referenced, and structured into a personalized optimization framework."
+              body="Your biomarkers, decoded into a structured system."
               delay={120}
               visible={processVisible}
             />
             <Step
               number="03"
-              title="Receive your protocol"
-              body="A complete protocol — peptides, interventions, and a structured follow-up plan. Delivered instantly."
+              title="Your protocol"
+              body="Peptides, interventions, and follow-up. Ready instantly."
               delay={240}
               visible={processVisible}
             />
