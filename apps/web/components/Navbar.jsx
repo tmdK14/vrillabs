@@ -5,7 +5,7 @@ import { useSession, signOut } from 'next-auth/react';
 const NAV_LINKS = [
   { label: 'HOW IT WORKS', href: '/how-it-works',                   external: false },
   { label: 'LAB',          href: '/flow',                            external: false },
-  { label: 'SHOP',         href: 'https://vrilpeptides.shop',        external: true  },
+  { label: 'SHOP',         href: 'https://vrilpeptides.com/',        external: true  },
   { label: 'GITHUB',       href: 'https://github.com/devrilled/vril-ai', external: true },
   { label: 'CONTACT',      href: 'https://discord.gg/W2f4wnnSwF',     external: true  },
 ];
