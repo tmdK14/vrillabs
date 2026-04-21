@@ -1,14 +1,14 @@
 /**
  * peptideCatalog.js
  *
- * Static catalog of peptide products currently carried at https://vrilpeptides.shop.
+ * Static catalog of peptide products currently carried at https://vrilpeptides.com.
  * Claude's peptide recommendations are matched against this list so we can flag
  * availability and build a pre-filled cart URL for one-click checkout.
  *
  * Keep slugs URL-safe and stable — the shop consumes them in ?cart=<csv>&checkout=1.
  */
 
-const SHOP_ORIGIN = 'https://vrilpeptides.shop';
+const SHOP_ORIGIN = 'https://vrilpeptides.com';
 
 const CATALOG = [
   // ── Longevity ──────────────────────────────────────────────────────────────

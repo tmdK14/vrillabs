@@ -356,7 +356,7 @@ function ResultsState({ data, username }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2.5 text-[11px] tracking-[0.22em] uppercase text-white border border-white/40 hover:border-white/70 bg-white/[0.04] px-6 py-3 mb-5 transition-colors font-mono"
             >
-              Buy this stack on vrilpeptides.shop →
+              Buy this stack on vrilpeptides.com →
             </a>
           )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-white/[0.04]">

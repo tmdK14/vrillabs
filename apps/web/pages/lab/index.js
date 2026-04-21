@@ -342,7 +342,7 @@ function BaselineResultsState({ result, onReset, patientName }) {
                 background: 'rgba(255,255,255,0.04)', transition: 'all 0.2s',
               }}
             >
-              Buy this stack on vrilpeptides.shop
+              Buy this stack on vrilpeptides.com
               <svg width="12" height="12" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
               </svg>
